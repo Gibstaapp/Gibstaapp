@@ -6,7 +6,7 @@ import { beerRepo, repo, DEFAULT_PROFILE, type BeerArea } from '../db.ts';
 import { BEER_STATUS_SOURCES, REGIONS, regionAt, type RegionId } from '@gib/shared';
 import { haversineMiles } from '../pricing/engine.ts';
 import { fetchOsmVenues } from './osm.ts';
-import { crawlVenueSites } from './websites.ts';
+import { crawlVenueSites, deepCrawl } from './websites.ts';
 import { inGreece } from '../hours.ts';
 
 /**
@@ -211,7 +211,8 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
     // and a quarter of them each day (they keep their last prices in between), so the daily run stays short.
     const day = Math.floor(Date.now() / 86400_000);
     const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-    const skipRest = new Set(rest.filter((v, i) => i >= MAX_RESTAURANTS || (v.source === 'osm' && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
+    // A deep sweep reads every restaurant at once.
+    const skipRest = new Set(deepCrawl() ? [] : rest.filter((v, i) => i >= MAX_RESTAURANTS || (v.source === 'osm' && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
     inUse = inUse.filter((v) => !skipRest.has(v.id));
     statuses.push({ source: placesSrc, ok: !osmFail, stores: inUse.length, products: 0, error: osmFail, finishedAt: at() });
 
@@ -233,7 +234,7 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
 
 async function readSites(venues: BeerVenue[], currency: 'USD' | 'EUR', source: SourceStatus['source'], logFn: (m: string) => void): Promise<SourceStatus> {
   try {
-    const r = await crawlVenueSites(venues, logFn, 12, currency);
+    const r = await crawlVenueSites(venues, logFn, deepCrawl() ? 24 : 12, currency);
     beerRepo.replaceWebsiteFor(r.readIds, r.prices, r.happyHours);
     if (r.closedIds.length) beerRepo.removeVenues(r.closedIds);
     return { source, ok: true, stores: r.sitesWithInfo, products: r.prices.length + r.happyHours.length, finishedAt: at() };

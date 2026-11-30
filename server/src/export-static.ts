@@ -24,6 +24,7 @@ import { config } from './config.ts';
 import { refreshAll } from './refresh.ts';
 import { LAUNCH_AREAS, applySeed, refreshBeer } from './beer/refresh.ts';
 import { rankItems } from './pricing/engine.ts';
+import { isNotBeer } from './beer/not-beer.ts';
 import { mergeResults } from './normalize.ts';
 import { repairPackWeight } from './sanitize.ts';
 import './sources/register.ts';
@@ -134,7 +135,8 @@ const weedFiles = Object.entries(WEED_FILES).map(([region, file]) => {
 });
 const home = DEFAULT_PROFILE;
 // Restaurants go in only when their own menu shows beer prices or a happy hour; food at most 10 per place.
-const allPrices = beerRepo.prices().filter((p) => p.source !== 'user');
+// Website prices saved before a not-beer rule existed (soft drinks, wine...) are left out of the site too.
+const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && p.category !== 'food' && isNotBeer(p.item, p.snippet)));
 const allHh = beerRepo.happyHours();
 const beerInfo = new Set([...allPrices.filter((p) => p.category !== 'food').map((p) => p.venueId), ...allHh.map((h) => h.venueId)]);
 const beerVenues = beerRepo.venues().filter((v) => v.kind !== 'restaurant' || beerInfo.has(v.id));
