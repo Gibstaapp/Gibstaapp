@@ -1,5 +1,5 @@
 import type { Audience, Deal, DealConditions, DealTarget, DeliveryOption, Product, Store } from '@gib/shared';
-import type { Page } from 'playwright';
+import type { Page, Request } from 'playwright';
 import type { SearchArea, SourceAdapter, SourceResult } from './types.ts';
 import { config } from '../config.ts';
 import { withContext, pause } from './browser.ts';
@@ -12,12 +12,18 @@ import { dutchieHoursToOsm } from '../hours.ts';
  * How it works (verified Nov 2026):
  *  - dutchie.com sits behind Cloudflare, which rejects Node's fetch (403) but lets a real browser through.
  *    So we open dutchie.com once in Playwright and run every GraphQL call with fetch() *inside* that page.
- *  - Dutchie's frontend uses persisted queries (hashes change on deploys), but its Apollo servers also accept
- *    ad-hoc queries. We send our own slim queries, which is far smaller/faster than the persisted ones
- *    (FilteredProducts persisted = ~5MB per 100 products) and doesn't depend on hashes:
+ *  - The dispensary search still accepts our own slim ad-hoc query:
  *      /graphql        filteredDispensaries(filter: {nearLat, nearLng, distance, ...})
- *      /api-2/graphql  filteredProducts(filter: {...}, page, perPage)   (perPage is capped at 100 server-side)
- *      /api-2/graphql  filteredSpecials(filter: {dispensaryId, current: true})
+ *  - Since ~Nov 27 2026 catalog queries (products, specials) must be persisted queries: an ad-hoc POST gets
+ *    403 "Anonymous catalog queries must be sent as persisted queries". The frontend sends them as Apollo
+ *    persisted-query GETs: ?operationName=FilteredProducts&variables={...}&extensions={persistedQuery:{sha256Hash}}.
+ *    The hash is sha256 of the frontend's query text, computed in the browser (it is not a literal in the JS
+ *    bundle) and it changes when Dutchie changes the query; the path moves too (/api-2/graphql, /api-3/graphql).
+ *    So each run opens one dispensary's specials page and reads the hash + path off the page's own
+ *    FilteredProducts / FilteredSpecials requests (`discoverPersisted`), then sends those with our variables:
+ *      FilteredProducts  {productsFilter: {...}, page, perPage}   (perPage is capped at 100 server-side; ~600KB/page)
+ *      FilteredSpecials  {specialsFilter: {dispensaryId, current: true}}
+ *    An unknown hash answers HTTP 200 {"errors":[{"message":"PersistedQueryNotFound"}]}.
  *  - Menu sale prices (recSpecialPrices) already include today's active "sale" specials, so those become
  *    Product.salePrice. Specials become Deals when they add information: day-of-week sales, bundles, BOGOs,
  *    spend thresholds. Targets (POS brand/category/product ids) are resolved against the store's own products.
@@ -48,31 +54,135 @@ function gqlLiteral(v: unknown): string {
   return JSON.stringify(v);
 }
 
-type Gql = (path: '/graphql' | '/api-2/graphql', query: string, variables?: Record<string, unknown>) => Promise<any>;
+/** Ad-hoc query (still allowed for the dispensary search). */
+type Gql = (path: '/graphql', query: string, variables?: Record<string, unknown>) => Promise<any>;
+/** Persisted query, sent the way the frontend sends it. */
+type PersistedGql = (operationName: CatalogOp, variables: Record<string, unknown>) => Promise<any>;
+
+/** fetch() inside the dutchie.com page (Cloudflare lets the browser through, not Node), with retries. */
+async function callInPage(page: Page, url: string, body?: string): Promise<any> {
+  let lastErr = '';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await page.evaluate(async ({ url, body }) => {
+      try {
+        const headers = { 'content-type': 'application/json', accept: 'application/json' };
+        const r = await fetch(url, body == null ? { headers } : { method: 'POST', headers, body });
+        return { status: r.status, text: await r.text() };
+      } catch (e) {
+        return { status: 0, text: String(e) };
+      }
+    }, { url, body: body ?? null }).catch((e: Error) => ({ status: 0, text: e.message })); // e.g. page navigated mid-call
+    if (res.status === 200) {
+      const j = JSON.parse(res.text);
+      if (j.errors?.length && !j.data) throw new Error(`GraphQL: ${j.errors.map((e: any) => e.message).join('; ').slice(0, 300)}`);
+      return j.data;
+    }
+    lastErr = `HTTP ${res.status}: ${res.text.slice(0, 150).replace(/\s+/g, ' ')}`;
+    if (res.status === 400 || /persisted quer/i.test(res.text)) break; // query error / not allowed; retrying won't help
+    await pause(2000 + attempt * 3000);
+  }
+  throw new Error(lastErr);
+}
 
 function makeGql(page: Page): Gql {
-  return async (path, query, variables) => {
-    let lastErr = '';
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const res = await page.evaluate(async ({ url, query, variables }) => {
-        try {
-          const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ query, variables }) });
-          return { status: r.status, text: await r.text() };
-        } catch (e) {
-          return { status: 0, text: String(e) };
-        }
-      }, { url: ORIGIN + path, query, variables: variables ?? {} });
-      if (res.status === 200) {
-        const j = JSON.parse(res.text);
-        if (j.errors?.length && !j.data) throw new Error(`GraphQL: ${j.errors.map((e: any) => e.message).join('; ').slice(0, 300)}`);
-        return j.data;
-      }
-      lastErr = `HTTP ${res.status}: ${res.text.slice(0, 150).replace(/\s+/g, ' ')}`;
-      if (res.status === 400) break; // query error; retrying won't help
-      await pause(2000 + attempt * 3000);
-    }
-    throw new Error(lastErr);
+  return (path, query, variables) => callInPage(page, ORIGIN + path, JSON.stringify({ query, variables: variables ?? {} }));
+}
+
+function makePersistedGql(page: Page, ops: Partial<Record<CatalogOp, PersistedOp>>): PersistedGql {
+  return (operationName, variables) => {
+    const op = ops[operationName];
+    if (!op) return Promise.reject(new Error(`no persisted-query hash for ${operationName}`));
+    return callInPage(page, ORIGIN + persistedUrl(op, operationName, variables));
   };
+}
+
+// ---------- persisted queries ----------
+
+/** Catalog operations Dutchie only answers as persisted queries. */
+export const CATALOG_OPS = ['FilteredProducts', 'FilteredSpecials'] as const;
+export type CatalogOp = (typeof CATALOG_OPS)[number];
+export interface PersistedOp { path: string; hash: string }
+
+/**
+ * Last hashes seen (Nov 30 2026), used only when reading them off the live page fails. If Dutchie has changed
+ * the query since, these answer PersistedQueryNotFound and the stores fail (the source then keeps its old data).
+ */
+const FALLBACK_OPS: Record<CatalogOp, PersistedOp> = {
+  FilteredProducts: { path: '/api-2/graphql', hash: '91c683bfbce943059b6c958264577c1cff4a2623889a1c9db0be4a10ca7afd35' },
+  FilteredSpecials: { path: '/api-2/graphql', hash: 'a00b825e01321b2814010dc39783d574706c5e3d86e0fa166d42d3de8aacbbc7' },
+};
+
+/** Operation name, GraphQL path and sha256 hash of one of the frontend's persisted-query GET requests; null for anything else. */
+export function parsePersistedRequest(url: string): ({ operationName: string } & PersistedOp) | null {
+  let u: URL;
+  try { u = new URL(url); } catch { return null; }
+  if (!/^\/(?:api-\d+\/)?graphql$/.test(u.pathname)) return null;
+  const operationName = u.searchParams.get('operationName');
+  let hash: unknown;
+  try { hash = JSON.parse(u.searchParams.get('extensions') ?? 'null')?.persistedQuery?.sha256Hash; } catch { return null; }
+  if (!operationName || typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash)) return null;
+  return { operationName, path: u.pathname, hash };
+}
+
+/** Path + query string of a persisted-query GET, as Apollo's persisted-query link builds it. */
+export function persistedUrl(op: PersistedOp, operationName: string, variables: Record<string, unknown>): string {
+  const qs = new URLSearchParams({
+    operationName,
+    variables: JSON.stringify(variables),
+    extensions: JSON.stringify({ persistedQuery: { version: 1, sha256Hash: op.hash } }),
+  });
+  return `${op.path}?${qs}`;
+}
+
+/** FilteredProducts variables, in the shape dutchie.com's menu sends them. */
+export function productsVariables(dispensaryId: string, med: boolean, page: number): Record<string, unknown> {
+  return {
+    includeEnterpriseSpecials: false,
+    productsFilter: {
+      dispensaryId, pricingType: med ? 'med' : 'rec', strainTypes: [], subcategories: [], Status: 'Active', types: PRODUCT_TYPES,
+      useCache: true, isDefaultSort: true, sortBy: 'popularSortIdx', sortDirection: 1,
+      bypassOnlineThresholds: false, ignoreQuantityThresholds: false, isKioskMenu: false,
+      removeProductsBelowOptionThresholds: true, platformType: 'ONLINE_MENU', preOrderType: null,
+    },
+    page,
+    perPage: PER_PAGE,
+  };
+}
+
+/** FilteredSpecials variables (specials running now). */
+export function specialsVariables(dispensaryId: string): Record<string, unknown> {
+  return { includeEnterpriseSpecials: false, specialsFilter: { dispensaryId, current: true, platformType: 'ONLINE_MENU', preOrderType: null } };
+}
+
+/**
+ * Open a dispensary's specials page (it loads both products and specials) and read the hash + path of the page's
+ * own catalog requests. Tries a few dispensaries in case one page doesn't load; missing ones fall back to FALLBACK_OPS.
+ */
+async function discoverPersisted(page: Page, cNames: string[], log: (msg: string) => void): Promise<Record<CatalogOp, PersistedOp>> {
+  const found: Partial<Record<CatalogOp, PersistedOp>> = {};
+  const complete = () => CATALOG_OPS.every((op) => found[op]);
+  const onRequest = (req: Request) => {
+    const p = parsePersistedRequest(req.url());
+    if (p && (CATALOG_OPS as readonly string[]).includes(p.operationName)) found[p.operationName as CatalogOp] ??= { path: p.path, hash: p.hash };
+  };
+  page.on('request', onRequest);
+  try {
+    for (const cName of cNames.slice(0, 3)) {
+      await page.goto(`${ORIGIN}/dispensary/${cName}/specials`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+        .catch((e: Error) => log(`menu page ${cName} didn't load: ${e.message.split('\n')[0]}`));
+      for (let t = 0; t < 40 && !complete(); t++) await page.waitForTimeout(500);
+      if (complete()) break;
+    }
+  } finally {
+    page.off('request', onRequest);
+  }
+  const ops = {} as Record<CatalogOp, PersistedOp>;
+  for (const op of CATALOG_OPS) {
+    if (found[op]) ops[op] = found[op]!;
+    else { ops[op] = FALLBACK_OPS[op]; log(`couldn't read the ${op} hash from dutchie.com; trying the last known one`); }
+  }
+  log(`persisted queries: ${CATALOG_OPS.map((op) => `${op} ${ops[op].path} ${ops[op].hash.slice(0, 12)}…`).join(', ')}`);
+  return ops;
 }
 
 // ---------- raw shapes (only the fields we select) ----------
@@ -116,13 +226,6 @@ interface RawProduct {
   medicalOnly?: boolean | null; recOnly?: boolean | null;
 }
 
-const PRODUCT_FIELDS = `id Name cName brandName brandId type subcategory strainType Options Prices recPrices medicalPrices recSpecialPrices medicalSpecialPrices
-  THCContent { unit range } measurements { netWeight { unit values } } special
-  specialData { saleSpecials { specialId specialName eligibleProductOptions } }
-  POSMetaData { canonicalID canonicalBrandId canonicalCategoryId activeBatchTags { tagId } canonicalProductTags { tagId }
-    children { canonicalID option canonicalEffectivePotencyMg activeBatchTags { tagId } } }
-  medicalOnly recOnly`;
-
 interface RawCriteria {
   productGroup?: string | null;
   brandIds?: string[] | null; brandNames?: string[] | null;
@@ -148,16 +251,6 @@ interface RawSpecial {
   discountBundle?: { enabled?: boolean | null; discountType?: string | null; value?: string | null; applyTo?: string | null } | null;
   totalSpend?: { enabled?: boolean | null; minimumSpend?: number | null } | null;
 }
-
-const MATCH = `productGroup brandIds brandNames categoryIds categoryNames subcategoryIds subcategoryNames productIds enterpriseProductIds inventoryTags`;
-const EXCL = `${MATCH} weights weightOperator matchOperator`;
-const SALE_FIELDS = `${MATCH} weights weightOperator discountAmount discountType exclusions { ${EXCL} }`;
-const COND_FIELDS = `${MATCH} weights weightOperator exclusions { ${EXCL} } totalQuantity { enabled quantity } totalSpend { enabled minimumSpend }`;
-const REWARD_FIELDS = `${SALE_FIELDS} totalQuantity { enabled quantity } applicationRules { applicationType comparisonOperator quantity }`;
-const SPECIAL_FIELDS = `_id active specialType name menuDisplayName menuDisplayDescription description menuType stackingMode
-  isRecurring recurring { days startTime endTime } startStamp endStamp
-  saleDiscounts { ${SALE_FIELDS} } bogoConditions { ${COND_FIELDS} } bogoRewards { ${REWARD_FIELDS} }
-  itemsForAPrice { enabled value } discountBundle { enabled discountType value applyTo } totalSpend { enabled minimumSpend }`;
 
 // ---------- small helpers ----------
 
@@ -668,18 +761,11 @@ function dealsOf(specials: RawSpecial[], refs: OptionRef[], store: Store, med: b
 
 // ---------- adapter ----------
 
-async function fetchProducts(gql: Gql, d: RawDispensary, med: boolean): Promise<RawProduct[]> {
+async function fetchProducts(pq: PersistedGql, d: RawDispensary, med: boolean): Promise<RawProduct[]> {
   const all: RawProduct[] = [];
   const seen = new Set<string>();
   for (let page = 0; page < MAX_PAGES; page++) {
-    const filter = {
-      dispensaryId: d.id, pricingType: med ? 'med' : 'rec', Status: 'Active', types: PRODUCT_TYPES,
-      removeProductsBelowOptionThresholds: true, isKioskMenu: false, platformType: 'ONLINE_MENU', bypassOnlineThresholds: false,
-    };
-    // Variables (not literals) here: the filter has enum fields (pricingType) and variables coerce strings to enums.
-    const data = await gql('/api-2/graphql',
-      `query($f: productsFilterInput, $page: Int, $perPage: Int) { filteredProducts(filter: $f, page: $page, perPage: $perPage) { products { ${PRODUCT_FIELDS} } queryInfo { totalCount totalPages } } }`,
-      { f: filter, page, perPage: PER_PAGE });
+    const data = await pq('FilteredProducts', productsVariables(d.id, med, page));
     const fp = data?.filteredProducts;
     const items: RawProduct[] = fp?.products ?? [];
     for (const it of items) if (!seen.has(it.id)) { seen.add(it.id); all.push(it); } // pages can overlap
@@ -690,9 +776,8 @@ async function fetchProducts(gql: Gql, d: RawDispensary, med: boolean): Promise<
   return all;
 }
 
-async function fetchSpecials(gql: Gql, d: RawDispensary): Promise<RawSpecial[]> {
-  const filter = { dispensaryId: d.id, current: true, platformType: 'ONLINE_MENU' };
-  const data = await gql('/api-2/graphql', `{ filteredSpecials(filter: ${gqlLiteral(filter)}) { specials { ${SPECIAL_FIELDS} } } }`);
+async function fetchSpecials(pq: PersistedGql, d: RawDispensary): Promise<RawSpecial[]> {
+  const data = await pq('FilteredSpecials', specialsVariables(d.id));
   return data?.filteredSpecials?.specials ?? [];
 }
 
@@ -732,16 +817,18 @@ async function run(page: Page, area: SearchArea, log: (msg: string) => void): Pr
     .sort((a, b) => a.miles - b.miles)
     .slice(0, MAX_STORES);
   log(`${raws.length} dispensaries returned, ${candidates.length} within ${area.radiusMiles} mi`);
+  if (!candidates.length) return { stores: [], products: [], deals: [] };
+  const pq = makePersistedGql(page, await discoverPersisted(page, candidates.map((c) => c.d.cName), log));
 
   const stores: Store[] = [], products: Product[] = [], deals: Deal[] = [];
   const now = new Date();
   await pool(candidates, CONCURRENCY, async ({ d, store, miles }) => {
     const med = !d.recDispensary && !!d.medicalDispensary;
     try {
-      const rawProducts = await fetchProducts(gql, d, med);
+      const rawProducts = await fetchProducts(pq, d, med);
       await pause();
       let specials: RawSpecial[] = [];
-      try { specials = await fetchSpecials(gql, d); } catch (e) { log(`${store.name}: specials failed: ${(e as Error).message}`); }
+      try { specials = await fetchSpecials(pq, d); } catch (e) { log(`${store.name}: specials failed: ${(e as Error).message}`); }
       const refs = rawProducts.flatMap((p) => productsOf(p, store, d.cName, med));
       const storeDeals = dealsOf(specials, refs, store, med, now, log);
       stores.push(store);

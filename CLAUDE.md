@@ -68,5 +68,6 @@ Two developers each work with their own Claude Code on this repo. Use a branch +
 - **100-mile rule (weed only):** no weed shop farther than `MAX_RESULT_MILES` (100) from the home area code is ever shown. The beer locator has no such limit: it searches around wherever the phone is (GPS), or the home area code without GPS. Prices are always in the place's own currency (`regionAt`), so Athens is always €.
 - **Beer price parsing** is strict on purpose (`server/test/accuracy.test.ts` holds real snippets that used to produce wrong prices). Add the snippet as a test when you find a new bad one.
 - **Weed sources** (Weedmaps/Eaze) scrape with Playwright and are fragile. A failed source keeps its previous data.
+- **Dutchie menus** (products, specials) only answer persisted queries since Nov 2026. Each run reads the current hash and API path off a dispensary's own menu page (`discoverPersisted` in `sources/dutchie.ts`); never hard-code them except as the logged fallback.
 - **Jane specials** of unknown types (`bulk_pricing`, brand...) cover only the products their title names (category words, the store's brands); one whose products can't be told is skipped, never applied to the whole menu.
 - Don't commit anything under `server/data/`, `tools/`, APKs or logs.
