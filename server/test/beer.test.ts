@@ -56,6 +56,12 @@ describe('extractHappyHour', () => {
 });
 
 describe('hours', () => {
+  it("hours that used to loop forever (Wine Vault & Bistro, froze the beer page on Nov 30) answer quickly", () => {
+    const t = Date.now();
+    const s = openState('Th-Fr 17:30+; Sa 17:00+ || "for events or by appointment"', new Date(2026, 10, 30, 15, 0));
+    expect(s.isOpen).toBe(false);
+    expect(Date.now() - t).toBeLessThan(2000);
+  }, 5000);
   it('opening_hours state and past-midnight windows', () => {
     expect(openState('Mo-Su 11:00-02:00', WED_4PM).isOpen).toBe(true);
     expect(openState('Mo-Su 11:00-02:00', SAT_1AM).isOpen).toBe(true);

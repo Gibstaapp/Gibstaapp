@@ -50,7 +50,9 @@ export function openState(value: string | undefined, now = new Date(), where?: {
   if (!oh) return { isOpen: null };
   try {
     const isOpen = oh.getState(now);
-    const next = oh.getNextChange(now) as Date | undefined;
+    // Always give the search an end: without one, some hours (e.g. "Th-Fr 17:30+; Sa 17:00+ || \"by appointment\"")
+    // make the library loop forever, which froze the whole beer page on phones.
+    const next = oh.getNextChange(now, new Date(now.getTime() + 8 * 24 * 3600_000)) as Date | undefined;
     if (!next) return { isOpen, label: isOpen ? 'Open 24/7' : 'Closed' };
     const minsLeft = (next.getTime() - now.getTime()) / 60_000;
     const sameDay = next.toDateString() === now.toDateString() || minsLeft < 12 * 60;
