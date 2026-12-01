@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BeerVenue } from '@gib/shared';
-import { collapseTwins, gatePlace, mergeOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
+import { collapseTwins, gatePlace, keepKnown, mergeOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
 
 const row = (o: Partial<OverturePlaceRow> = {}): OverturePlaceRow => ({
   id: 'abc', name: 'The Rusty Anchor', category: 'bar', status: 'open', confidence: 0.92, nsources: 2, websites: ['https://rustyanchor.com/'], lat: 47.61, lng: -122.33, ...o,
@@ -87,5 +87,19 @@ describe('adding them next to OpenStreetMap places', () => {
   it('never touches OpenStreetMap or hand-entered places', () => {
     const mine = [osm(), osm({ id: 'seed:1', name: 'Hand Entered', source: 'seed' })];
     expect(mergeOverture(mine, []).remove).toEqual([]);
+  });
+});
+
+describe('keepKnown: a rebuild must not wipe what was learned about an Overture place', () => {
+  const plain = (id: string, name: string): BeerVenue => ({ id: `overture:${id}`, name, kind: 'bar', lat: 32.7, lng: -117.1, source: 'overture', website: 'https://x.test', websiteSource: 'overture' });
+  it('keeps hours, phone and city read earlier (The Cordova Bar lost its hours at every rebuild)', () => {
+    const stored = { ...plain('1', 'The Cordova Bar'), openingHours: 'Tu 17:00-24:00', phone: '+1-619-555-0100', city: 'San Diego' };
+    const [out] = keepKnown([plain('1', 'The Cordova Bar')], [stored]);
+    expect(out).toMatchObject({ openingHours: 'Tu 17:00-24:00', phone: '+1-619-555-0100', city: 'San Diego', website: 'https://x.test' });
+  });
+  it('a new place is added as it is, and Overture\'s own address wins when it has one', () => {
+    const fresh = plain('2', 'New Bar');
+    expect(keepKnown([fresh], [])).toEqual([fresh]);
+    expect(keepKnown([{ ...plain('3', 'X'), address: 'new' }], [{ ...plain('3', 'X'), address: 'old' }])[0].address).toBe('new');
   });
 });

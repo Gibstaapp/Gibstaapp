@@ -103,3 +103,22 @@ export function mergeOverture(existing: BeerVenue[], places: Gated[]): { add: Be
   const remove = existing.filter((v) => v.source === 'overture' && !keep.has(v.id)).map((v) => v.id);
   return { add, remove };
 }
+
+/**
+ * Overture places are re-added on every rebuild of the data. A place already stored keeps what was learned about it since (opening
+ * hours read from its own website, phone, city, address): the plain Overture record has none of those and would wipe them out.
+ */
+export function keepKnown(add: BeerVenue[], existing: BeerVenue[]): BeerVenue[] {
+  const byId = new Map(existing.map((v) => [v.id, v]));
+  return add.map((a) => {
+    const old = byId.get(a.id);
+    if (!old) return a;
+    return {
+      ...a,
+      ...(old.openingHours ? { openingHours: old.openingHours } : {}),
+      ...(old.phone ? { phone: old.phone } : {}),
+      ...(old.city ? { city: old.city } : {}),
+      ...(old.address && !a.address ? { address: old.address } : {}),
+    };
+  });
+}

@@ -29,6 +29,10 @@ on:
         description: 'Refresh prices too (takes ~15-30 min)'
         type: boolean
         default: true
+      all_restaurants:
+        description: 'Read every restaurant this run (not a quarter of them); slower'
+        type: boolean
+        default: false
       city:
         description: 'Which city to refresh (each has its own refresh)'
         type: choice
@@ -141,6 +145,7 @@ jobs:
           npx tsx src/export-static.ts ../web/dist/data
         env:
           REFRESH: ${{ steps.mode.outputs.refresh != 'true' && steps.mode.outputs.refresh || '' }}
+          READ_ALL_RESTAURANTS: ${{ github.event.inputs.all_restaurants == 'true' && '1' || '' }}
           GIB_DB: ${{ runner.temp }}/snapshot.db
           PREV_URL: ${{ env.SITE_URL }}
           PC_DATA_URL: ${{ env.PC_DATA_URL }}

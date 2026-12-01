@@ -26,7 +26,7 @@ import { config } from './config.ts';
 import { refreshAll } from './refresh.ts';
 import { LAUNCH_AREAS, applySeed, refreshBeer } from './beer/refresh.ts';
 import { rankItems } from './pricing/engine.ts';
-import { isNotBeer, keepEvidenced } from './beer/not-beer.ts';
+import { dropNonBeerWebsitePrices } from './beer/not-beer.ts';
 import { withStatedSize } from './beer/size.ts';
 import { collapseTwins } from './beer/overture.ts';
 import { otherCityPage } from './beer/other-city.ts';
@@ -168,18 +168,13 @@ const elsewhere = (x: { venueId: string; source: string; sourceUrl?: string }) =
   const v = venueById.get(x.venueId);
   return !!v && x.source === 'website' && otherCityPage(x.sourceUrl, regionAt(v).id, v.website);
 };
-// A restaurant's price counts as beer only when something on its menu shows it is a beer (see hasBeerEvidence).
-const evidencedByVenue = new Map<string, Set<unknown>>();
-{
-  const groups = new Map<string, ReturnType<typeof beerRepo.prices>>();
-  for (const p of beerRepo.prices()) {
-    if (p.source !== 'website' || !isBeerPrice(p) || isNotBeer(p.item, p.snippet) || venueById.get(p.venueId)?.kind !== 'restaurant') continue;
-    (groups.get(p.venueId) ?? groups.set(p.venueId, []).get(p.venueId)!).push(p);
-  }
-  for (const [vid, ps] of groups) evidencedByVenue.set(vid, keepEvidenced(ps));
-}
-const noEvidence = (p: { venueId: string; source: string }) => evidencedByVenue.has(p.venueId) && p.source === 'website' && !evidencedByVenue.get(p.venueId)!.has(p);
-const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && isBeerPrice(p) && (isNotBeer(p.item, p.snippet) || noEvidence(p)))).filter((p) => !elsewhere(p)).map(withStatedSize);
+// A restaurant's price counts as beer only when something on its menu shows it is a beer (see hasBeerEvidence). One pass, one list.
+const filtered = dropNonBeerWebsitePrices(beerRepo.prices().filter((p) => p.source !== 'user'), (vid) => venueById.get(vid)?.kind === 'restaurant', isBeerPrice);
+// Safety net: a filter bug once removed every restaurant price and nobody saw it. Normally this removes about 2% of the website beer
+// prices; if it removes a third, something is wrong, so the export stops and the old data stays online.
+if (filtered.considered >= 200 && filtered.notBeer + filtered.noEvidence > filtered.considered * 0.33) throw new Error(`[export] the beer filters would remove ${filtered.notBeer + filtered.noEvidence} of ${filtered.considered} website beer prices: not publishing`);
+console.log(`[export] beer filters: ${filtered.notBeer} not beer, ${filtered.noEvidence} restaurant prices with no sign of beer, of ${filtered.considered} website beer prices`);
+const allPrices = filtered.kept.filter((p) => !elsewhere(p)).map(withStatedSize);
 const allHh = beerRepo.happyHours().filter((h) => !elsewhere(h));
 const beerInfo = new Set([...allPrices.filter((p) => p.category !== 'food').map((p) => p.venueId), ...allHh.map((h) => h.venueId)]);
 // One place listed twice (map point + building outline, two Overture records) is shown once; its prices follow the copy that stays.
