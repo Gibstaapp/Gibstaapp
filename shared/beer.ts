@@ -12,6 +12,8 @@ export interface BeerVenue {
   address?: string;
   city?: string;
   website?: string;
+  /** Where `website` came from. Missing = OpenStreetMap's own tag. 'overture' = found by matching the place to Overture Maps (server/website-hints.json). */
+  websiteSource?: 'overture';
   phone?: string;
   openingHours?: string;    // OpenStreetMap opening_hours syntax, e.g. "Mo-Fr 11:00-02:00; Sa,Su 10:00-02:00"
   source: 'osm' | 'seed' | 'user';

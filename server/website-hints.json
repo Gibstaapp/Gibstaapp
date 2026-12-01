@@ -1,0 +1,5479 @@
+{
+ "release": "2026-11-18.0",
+ "generatedAt": "2026-12-01T01:09:16.434Z",
+ "license": "Websites from Overture Maps Foundation places (release 2026-11-18.0). Every source record is licensed CDLA-Permissive-2.0, Apache-2.0 or CC0-1.0; see https://docs.overturemaps.org/attribution/",
+ "hints": [
+  {
+   "id": "osm:node/10000660272",
+   "url": "http://www.irishexit.com",
+   "name": "The Irish Exit Pub",
+   "overtureId": "f8472dc6-5648-4757-b4f0-505d677216f6",
+   "confidence": 0.99,
+   "metres": 31
+  },
+  {
+   "id": "osm:node/1001443032",
+   "url": "https://www.vistavillagepubca.com",
+   "name": "Vista Village Pub",
+   "overtureId": "b00f3273-c8fc-4e56-98e0-b7ddac7c3993",
+   "confidence": 0.97,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/10073955920",
+   "url": "http://12thstreetalehouse.com",
+   "name": "12th Street Ale House",
+   "overtureId": "ec0593d8-3823-4236-9270-9ae0c5a74de8",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/10101226877",
+   "url": "http://www.northbartribeca.com",
+   "name": "North Bar",
+   "overtureId": "a939c92e-d009-403c-b5ac-6bacecbfe890",
+   "confidence": 0.99,
+   "metres": 16
+  },
+  {
+   "id": "osm:node/10270699211",
+   "url": "http://holidaycocktaillounge.bar",
+   "name": "Holiday Cocktail Lounge",
+   "overtureId": "11a84364-454a-4caf-b500-35f57f514ba0",
+   "confidence": 0.94,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/10695076877",
+   "url": "https://www.taogroup.com",
+   "name": "The Highlight Room",
+   "overtureId": "89a87141-2960-4bf1-ab29-f05a5671749d",
+   "confidence": 0.99,
+   "metres": 17
+  },
+  {
+   "id": "osm:node/10748500017",
+   "url": "https://www.brewsology.com/jerseycity",
+   "name": "902 Brewing Co",
+   "overtureId": "d478c11e-9999-42a5-9039-308a1253dc58",
+   "confidence": 0.99,
+   "metres": 13
+  },
+  {
+   "id": "osm:node/10759352797",
+   "url": "http://wynwoodnyc.com",
+   "name": "Wynwood",
+   "overtureId": "ace9bece-273f-40f2-8090-d018263c5ece",
+   "confidence": 0.77,
+   "metres": 45
+  },
+  {
+   "id": "osm:node/10759831075",
+   "url": "http://www.joebroadways.com",
+   "name": "Joe Broadway's Billiards & Sports Pub",
+   "overtureId": "9f7a78a0-671f-40e4-bf15-76802fd08e7e",
+   "confidence": 0.96,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/10822958806",
+   "url": "https://astorbargrill.netwaiter.com/jersey-city/about",
+   "name": "Astor Bar & Grill",
+   "overtureId": "4d375a92-84f2-4db2-864b-7f6436fbd864",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/10838775155",
+   "url": "https://superburritonyc.com/320-club",
+   "name": "320 Club",
+   "overtureId": "6fd711c4-522c-400a-b645-c437581709e8",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/10885671406",
+   "url": "http://stjardimnyc.com",
+   "name": "St Jardim",
+   "overtureId": "ef1e1217-d64a-4935-8f0c-c09daf00bee4",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/10897850842",
+   "url": "http://www.nightshadebrooklyn.com",
+   "name": "Nightshade",
+   "overtureId": "7c475c54-643c-4ccd-b494-c1acb2427d78",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/10914011505",
+   "url": "http://www.pourhouseoceanside.com",
+   "name": "Pour House",
+   "overtureId": "e796362c-dfff-4177-8d60-f607841d8150",
+   "confidence": 0.99,
+   "metres": 24
+  },
+  {
+   "id": "osm:node/10968067879",
+   "url": "http://www.abbabar.com",
+   "name": "Abba Bar & Grill",
+   "overtureId": "a9e07ea3-7bf9-4f1a-a45a-89f1a428762e",
+   "confidence": 0.97,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/10983030181",
+   "url": "http://bedstuybarbs.com",
+   "name": "Barb's",
+   "overtureId": "c39ba57c-31bf-4d53-88bc-0ae1b4c516c6",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/11010933605",
+   "url": "http://bluemountainheightsnyc.com",
+   "name": "Blue Mountain Heights",
+   "overtureId": "50f3a953-4ab1-4936-93f2-fa27586d8e3b",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/11045290905",
+   "url": "http://www.workingclasssd.com",
+   "name": "Working Class",
+   "overtureId": "ed74a078-a0a3-43be-8c26-fb42ec92b52f",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/11045538347",
+   "url": "http://www.theblasketpub.com",
+   "name": "The Blasket",
+   "overtureId": "a4c266cf-189b-472f-a457-6da3db674078",
+   "confidence": 0.95,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/11060509643",
+   "url": "http://www.garagekitchenbar.com",
+   "name": "GARAGE Kitchen + Bar",
+   "overtureId": "90555902-c0b5-4be6-bb2d-7fbe77882ef5",
+   "confidence": 0.99,
+   "metres": 13
+  },
+  {
+   "id": "osm:node/11060671605",
+   "url": "http://www.archerbar.com",
+   "name": "The Archer",
+   "overtureId": "46946c49-ec97-41b9-9efc-607dc80a9998",
+   "confidence": 0.99,
+   "metres": 54
+  },
+  {
+   "id": "osm:node/11063835466",
+   "url": "http://www.hiddenriversbk.com",
+   "name": "Hidden Rivers",
+   "overtureId": "245fad13-a7bf-4010-a73a-276f312dee1b",
+   "confidence": 0.24,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/11079239445",
+   "url": "https://galeriebarnyc.com",
+   "name": "Galerie Bar",
+   "overtureId": "f7bd75cf-c0fd-4b4d-983e-ae083e529036",
+   "confidence": 0.96,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/11084164914",
+   "url": "http://www.irishamericanpubnyc.com",
+   "name": "The Irish American Pub",
+   "overtureId": "ce4aca48-697f-4bed-b3dd-0d9b1dcb42ea",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/11117676696",
+   "url": "http://jackdiamondsnyc.com",
+   "name": "Jack Diamond's",
+   "overtureId": "8b5b08e4-6890-4207-aa06-fd8b841fe369",
+   "confidence": 0.96,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/11162304268",
+   "url": "http://www.malachysirishpub.com",
+   "name": "Malachys Irish Pub",
+   "overtureId": "f565c055-7ea8-434b-bb28-8102b1cd3387",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/11189423585",
+   "url": "https://lucysretiredsurfers.com",
+   "name": "Lucy's",
+   "overtureId": "448e5bd3-3bb2-4568-ab8a-a9ce52e67bbe",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/11208744396",
+   "url": "http://www.spliteightsnyc.com",
+   "name": "Split Eights",
+   "overtureId": "e8ebe67f-cd01-435a-90d4-853d9da6bf46",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/11267212398",
+   "url": "http://www.18thwardbrewing.com",
+   "name": "18th Ward Brewing",
+   "overtureId": "08aa1ebf-78f1-4468-b38f-fb19dda78467",
+   "confidence": 0.99,
+   "metres": 19
+  },
+  {
+   "id": "osm:node/11289622635",
+   "url": "http://www.mcginleysquare-jerseycity.com",
+   "name": "McGinley Square Pub",
+   "overtureId": "93bfe0bf-6ceb-4d46-ba91-166f431748e7",
+   "confidence": 1,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/11328372069",
+   "url": "http://www.lelabar.com",
+   "name": "Lelabar",
+   "overtureId": "09bfa831-dcb3-4559-9fb9-d1f229442bc3",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/11360985469",
+   "url": "http://www.bin71.com",
+   "name": "Bin 71",
+   "overtureId": "7fdf0574-91f8-46bb-a6a3-faf32d3bded1",
+   "confidence": 0.98,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/11404844857",
+   "url": "https://timeoutsportstavern.com",
+   "name": "Time Out Sports Tavern",
+   "overtureId": "f3838f57-74fb-4f63-ba20-9dbe5c54461d",
+   "confidence": 0.99,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/11406758866",
+   "url": "https://cigarcavesd.com",
+   "name": "Cigar Cave",
+   "overtureId": "45ee802b-82c8-4be4-ac1f-dacd9d3683d8",
+   "confidence": 0.99,
+   "metres": 21
+  },
+  {
+   "id": "osm:node/11462657455",
+   "url": "https://www.hendricksonsnyc.com",
+   "name": "Hendrickson's",
+   "overtureId": "4dad1bfd-2383-455b-8390-c0b3ed59ed69",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/11483291661",
+   "url": "http://mccaffreys.com",
+   "name": "McCaffrey and Burke Bar and Grill",
+   "overtureId": "eb34e8f0-57b3-4379-a231-8d9e55ce3f13",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/11483327317",
+   "url": "http://irishwhiskeybarnyc.com",
+   "name": "Irish Whiskey Bar",
+   "overtureId": "ca824607-5047-4cc6-98b6-8c03d58307f0",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/11484261985",
+   "url": "http://www.redoaknyc.com",
+   "name": "Red Oak",
+   "overtureId": "5f6d9b9c-1931-4dbd-8411-a656ecb9f6c5",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/11496582570",
+   "url": "http://www.noelbar.gr",
+   "name": "Noel",
+   "overtureId": "c42fb4e7-426b-4177-8224-e91eb2a3c541",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/11667208280",
+   "url": "http://mother-pugs-saloon.paqe.io",
+   "name": "Mother Pug's Saloon",
+   "overtureId": "b8d419f3-c4e0-46bb-a683-c20ade35ed8c",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/11667208379",
+   "url": "http://officialdochennigans.com",
+   "name": "Doc Hennigans",
+   "overtureId": "d853f11d-4a15-468b-b627-9d1494fe5e90",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/11729195306",
+   "url": "http://greatsofcraft.com",
+   "name": "The Greats Of Craft",
+   "overtureId": "524a9f94-7f99-4ec5-a980-920d40347944",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/11748179933",
+   "url": "http://thelionsbar.com",
+   "name": "The Lions Bar & Grill",
+   "overtureId": "81e37341-6c5f-4fe4-bd6e-21b15a6d44e9",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/11753614457",
+   "url": "https://www.wakuwakuny.com",
+   "name": "Oldies",
+   "overtureId": "6ddfd705-30b7-4d98-a23d-56f4b7944a65",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/11793906891",
+   "url": "http://laterrazadelasexta.blogspot.com",
+   "name": "La Terraza Pub",
+   "overtureId": "5146d23a-e1a7-4579-b6a4-6566a34dfee1",
+   "confidence": 0.98,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/11793906892",
+   "url": "https://www.berlintijuas89.mx",
+   "name": "Berlin 89",
+   "overtureId": "a14ef2d5-c914-4994-9850-4fb930b78f37",
+   "confidence": 0.77,
+   "metres": 33
+  },
+  {
+   "id": "osm:node/11842272663",
+   "url": "http://tiapol.com",
+   "name": "Tia Pol",
+   "overtureId": "6d91ca50-3cfa-46ab-80b5-06ba385083e6",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/11844522999",
+   "url": "http://trailerparklounge.com",
+   "name": "Trailer Park Lounge",
+   "overtureId": "fbc2539b-c9fe-4742-8a90-6c4dbadfa831",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/11863282182",
+   "url": "https://seduction.edan.io",
+   "name": "Seduction",
+   "overtureId": "140f15a0-9bb1-4fc5-85e7-e1d4f1e6f8fc",
+   "confidence": 0.92,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/11867332330",
+   "url": "http://www.mckeonspub.com",
+   "name": "McKeon's Bar and Restaurant",
+   "overtureId": "9207977e-3fd2-449d-9bb1-0414ff96ff96",
+   "confidence": 0.97,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/11867332952",
+   "url": "http://www.keanesbar.com",
+   "name": "Keane’s Bar & Restaurant",
+   "overtureId": "dd96a4b3-5735-4d5c-903d-0a5138106a09",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/11867334578",
+   "url": "https://moriartysbarrestaurant.netwaiter.com",
+   "name": "moriartys bar and restaurant",
+   "overtureId": "640c7c92-d770-451f-9c78-1ae482aa5fdb",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/11867340953",
+   "url": "https://ned-devines-ny.hub.biz",
+   "name": "Ned Devine's Saloon",
+   "overtureId": "f337e1b8-0278-41f5-8d49-30f15bbffb2d",
+   "confidence": 1,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/11867341454",
+   "url": "http://www.allyourneedsinc.com",
+   "name": "Fagan's Ale House",
+   "overtureId": "95e582ec-e942-4302-b0b0-4b3c7da4b4d4",
+   "confidence": 1,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/11872565844",
+   "url": "https://www.theindependentnyc.com",
+   "name": "The Independent",
+   "overtureId": "7516485f-eea9-49ff-9813-1e5f4c5e8ac2",
+   "confidence": 1,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/11921190969",
+   "url": "http://www.fallbrewingcompany.com",
+   "name": "Fall Brewing Company South Park Taproom",
+   "overtureId": "47521550-b819-4ec7-a819-838767165f6c",
+   "confidence": 0.85,
+   "metres": 17
+  },
+  {
+   "id": "osm:node/11959321244",
+   "url": "https://www.proletariatny.com",
+   "name": "Proletariat",
+   "overtureId": "1ea9a174-a356-4617-a3a2-28c392e4e10e",
+   "confidence": 0.96,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/12037313253",
+   "url": "http://ohanlonsbar.placeweb.site",
+   "name": "O'Hanlons Bar",
+   "overtureId": "a4b5a061-1534-4915-9714-81d434543095",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/12077153664",
+   "url": "http://cabocantina.com",
+   "name": "Cabo Cantina",
+   "overtureId": "697e91d4-8d91-4660-a8b2-4279ef43e0b8",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/12077349398",
+   "url": "http://www.tavernatthebeach.com",
+   "name": "Tavern at the Beach",
+   "overtureId": "0717db85-f382-4fbb-b854-e5ded61c0b81",
+   "confidence": 0.9,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/12089777959",
+   "url": "http://www.falseidoltiki.com",
+   "name": "False Idol",
+   "overtureId": "c9d03b3a-e830-4de0-9bfb-2180ece3daa1",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/12146940536",
+   "url": "https://understorybar.com",
+   "name": "Understory Bar",
+   "overtureId": "1b41237d-4775-4f43-9b68-d565da5b5fc9",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/12150641967",
+   "url": "http://www.thespottedowltavern.com",
+   "name": "The Spotted Owl Tavern",
+   "overtureId": "c1415fdc-6738-4a73-adef-829f7d2dc835",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/12162738618",
+   "url": "https://thelocalbar4104.wixsite.com/website",
+   "name": "The Local Bar",
+   "overtureId": "9db4e829-dd4d-44c8-941a-55dbc4ee6160",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/12168922023",
+   "url": "http://www.maggiehalls.com",
+   "name": "Maggie Hall's",
+   "overtureId": "c5ad41f7-54e9-43e1-b63d-72819de296f1",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/12182993601",
+   "url": "http://www.brokies.gr",
+   "name": "Brokies all day moodbar",
+   "overtureId": "d23011eb-f408-4c43-be96-c67e0e1e7fd1",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/12197339079",
+   "url": "http://www.chewthefatnyc.com",
+   "name": "Chew The Fat: Bar, Lounge, And Grill",
+   "overtureId": "2e5af6b9-0cea-43ec-b249-3f24339cd1f2",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/12202298681",
+   "url": "https://esthers-place-nj.hub.biz",
+   "name": "Esther's Place",
+   "overtureId": "8157c474-9bef-4f9b-aef2-8b2af498914f",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/12212728898",
+   "url": "https://newthrivingny.com",
+   "name": "New Thriving Restaurant",
+   "overtureId": "7b2278c2-9aea-44ba-b4d0-7055f91c6698",
+   "confidence": 0.96,
+   "metres": 18
+  },
+  {
+   "id": "osm:node/12216579887",
+   "url": "http://tropical-jade-2.edan.io",
+   "name": "Tropical Jade 2",
+   "overtureId": "a4a6be05-8cb9-41f8-93f7-854e39b42512",
+   "confidence": 0.95,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/12216995926",
+   "url": "http://www.letloveinn.com",
+   "name": "The LetLove Inn",
+   "overtureId": "0daaa785-e0fc-4c2d-b7a3-d6ca33a5a2b3",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/12228535732",
+   "url": "http://www.stephensgreenpublichouse.com",
+   "name": "Stephen's Green",
+   "overtureId": "570c5ffa-af4f-4578-9b69-67c6dcbc7cc1",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/12233745005",
+   "url": "https://thebeerspotandgrill.com",
+   "name": "The Beer Spot & Grill",
+   "overtureId": "5424db40-ef9c-48a4-bde3-814b319d3bc7",
+   "confidence": 0.99,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/12245055257",
+   "url": "https://porta23.com",
+   "name": "Porta 23",
+   "overtureId": "fdb04f6b-a64a-4b24-966d-317fbf98931e",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/12254052901",
+   "url": "http://www.petitpaulette.com",
+   "name": "Petit Paulette",
+   "overtureId": "27c967d4-5ba9-4e58-b160-c597b2756d16",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/12269398149",
+   "url": "http://www.selva.nyc",
+   "name": "Selva",
+   "overtureId": "4537e320-1f33-45f8-9032-de5746f85d8a",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/12300150547",
+   "url": "http://www.thespotteddognyc.com",
+   "name": "The Spotted Dog",
+   "overtureId": "270f76f6-7269-4421-8c50-f0c8650dd04f",
+   "confidence": 1,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/12324826490",
+   "url": "https://protectorbrewery.com/locations/hide-site",
+   "name": "Protector Brewery",
+   "overtureId": "f55acaa9-e262-42ed-bebf-f14a64819a18",
+   "confidence": 0.99,
+   "metres": 37
+  },
+  {
+   "id": "osm:node/12324923075",
+   "url": "http://www.misterparadisenyc.com",
+   "name": "Mister Paradise",
+   "overtureId": "17a6dbab-a5a5-448f-aa48-3df6aa50ea4d",
+   "confidence": 0.95,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/12324933016",
+   "url": "https://www.theheadlesswidow.com",
+   "name": "The Headless Widow",
+   "overtureId": "432093ac-282e-4f4c-bc5e-fe6b8f80b62c",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/12327498679",
+   "url": "https://www.drbrendan.com",
+   "name": "St. Dymphna's",
+   "overtureId": "f597088e-f164-49df-aa32-8ee5ac08cd47",
+   "confidence": 0.96,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/12334487669",
+   "url": "http://thelastresortnyc.com",
+   "name": "The Last Resort",
+   "overtureId": "6b3ff12d-5c90-4ff8-b638-4807050d4bc6",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/12335788854",
+   "url": "https://yawningcobranyc.com",
+   "name": "Yawning Cobra",
+   "overtureId": "68f2f1ff-ca83-4f35-a864-125c749537c6",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/12365512172",
+   "url": "http://www.vigbar.com",
+   "name": "Vig Bar",
+   "overtureId": "a4c32047-4e28-4eee-a542-b75d974a2382",
+   "confidence": 0.97,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/12366551501",
+   "url": "http://overstory-nyc.com",
+   "name": "Overstory",
+   "overtureId": "8f5fae18-6418-4e9d-bd44-ea89d551080a",
+   "confidence": 0.99,
+   "metres": 33
+  },
+  {
+   "id": "osm:node/12368232318",
+   "url": "http://internationalbarnyc.com",
+   "name": "International Bar",
+   "overtureId": "736af9d3-4026-4585-bce3-cd69bd60f0d5",
+   "confidence": 0.93,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/12385679574",
+   "url": "http://www.oneillsstatenisland.com",
+   "name": "O'Neill's",
+   "overtureId": "8bffdaef-6609-4099-9b2f-9a84a48b08c3",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/12389258451",
+   "url": "http://apt5ny.com",
+   "name": "Apartment 5",
+   "overtureId": "8fdaa091-88cf-4451-a588-4efbe89dde4e",
+   "confidence": 0.52,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/12408563088",
+   "url": "https://www.cousinlarrys.com",
+   "name": "Cousin Larry's",
+   "overtureId": "6b7280c7-cd12-48ac-aa3c-e5af50231f1b",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/12450362420",
+   "url": "http://www.shadesofgreenpubnyc.com",
+   "name": "Shades of Green Pub & Restaurant",
+   "overtureId": "f58d6bdd-9929-4d43-8538-f536d5612e26",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/12456225880",
+   "url": "http://www.deanospub.com",
+   "name": "Deano's Pub East",
+   "overtureId": "51be85bc-d9f7-489c-a8f7-5fc17f8b7eb8",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/12460348821",
+   "url": "http://originalswanbar.com",
+   "name": "Swan Bar",
+   "overtureId": "96d6689b-bf20-43d0-a504-e184444a0842",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/12460348824",
+   "url": "https://www.airconditionedlounge.com",
+   "name": "Air Conditioned Lounge",
+   "overtureId": "da230216-7fa3-4f77-8552-929c8710bf85",
+   "confidence": 0.97,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/12460348826",
+   "url": "http://fallbrewingcompany.com",
+   "name": "Fall Brewing Company",
+   "overtureId": "0f6ecbaf-1f59-460d-9d91-276a9d28709d",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/12495149301",
+   "url": "http://tommybahama.com",
+   "name": "Tommy Bahama Marlin Bar",
+   "overtureId": "595d89ee-24c4-44b6-bf03-758a6032f4ce",
+   "confidence": 0.97,
+   "metres": 49
+  },
+  {
+   "id": "osm:node/12505169929",
+   "url": "https://el-palo-restaurant-corporation.hub.biz",
+   "name": "El Palo",
+   "overtureId": "b7017299-1c3e-4b84-9f3c-95f2646b487f",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/12533959601",
+   "url": "https://theredpavilion.com",
+   "name": "The Red Pavilion",
+   "overtureId": "a0bbbeb3-6bcf-41c5-add3-3cfb8c716a10",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/12540015997",
+   "url": "http://bignosekatesbar.com",
+   "name": "Big Nose Kate's Saloon",
+   "overtureId": "8c253c91-82cf-4d2e-8490-3e3e5f358394",
+   "confidence": 0.97,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/12542984188",
+   "url": "http://www.blueandgoldhomes.com",
+   "name": "Blue & Gold Tavern",
+   "overtureId": "74369307-691f-47ef-a1f7-7bfa1aa8c62c",
+   "confidence": 1,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/12544339981",
+   "url": "http://murphyspubnyc.com",
+   "name": "Murphys Irish Pub",
+   "overtureId": "d1fafa05-50a4-4b57-a701-0271676ca951",
+   "confidence": 0.25,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/12594065265",
+   "url": "https://www.barolivernyc.com",
+   "name": "Bar Oliver",
+   "overtureId": "787956c3-a7c6-48d4-8980-25186c17880a",
+   "confidence": 0.77,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/12628589897",
+   "url": "https://enotecadasalvatore.gr",
+   "name": "Enoteca da Salvatore",
+   "overtureId": "363b3bfd-4351-4e3d-8016-2738219574f4",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/12631743740",
+   "url": "https://www.thesoccertavern.com",
+   "name": "Soccer Tavern",
+   "overtureId": "a60caa0d-1a53-49fd-b014-7fe7f4266763",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/12635027167",
+   "url": "http://upstairsbar.com",
+   "name": "Up Stairs",
+   "overtureId": "efee78ca-6eae-4d4a-813b-d346edc2707b",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/12647599582",
+   "url": "https://www.tipsymermaid.gr",
+   "name": "Tipsy Mermaid",
+   "overtureId": "0c04293a-a74c-47fc-a607-f3818d500b6e",
+   "confidence": 0.75,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/12674202672",
+   "url": "https://langolodellavilleta.com",
+   "name": "L’Angolo Della Villetta",
+   "overtureId": "5a0a8e55-81dc-4d90-9bf4-f57035b49857",
+   "confidence": 0.96,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/1269564004",
+   "url": "http://www.cresskilltavernnj.com",
+   "name": "Cresskill Tavern",
+   "overtureId": "66eab81b-a67e-4fe0-bce4-ab9eea0159c2",
+   "confidence": 0.96,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/12720658654",
+   "url": "https://www.romeosnyc.com",
+   "name": "Romeo's",
+   "overtureId": "c7164749-69e0-4c18-be07-c9554d9ea33f",
+   "confidence": 0.96,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/12758300328",
+   "url": "http://www.thecornerbarnyc.com",
+   "name": "The Corner Bar",
+   "overtureId": "19ada764-d098-4617-8eda-7e7f5ebaf872",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/12840841893",
+   "url": "http://redlionpub.gr",
+   "name": "Red Lion Pub",
+   "overtureId": "f749bbd4-6e66-402d-b082-3e45afaba66b",
+   "confidence": 1,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/12852100098",
+   "url": "https://doylescorner.com",
+   "name": "Doyle's Corner",
+   "overtureId": "537bafcb-cf14-4f52-a0cd-688a49f93372",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/12912843001",
+   "url": "https://www.youngbloodsucks.com",
+   "name": "Young Blood",
+   "overtureId": "7deaea95-f443-462e-b393-5503375e1235",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/12917458454",
+   "url": "http://lolitanewyorkcity.com",
+   "name": "LOLITA",
+   "overtureId": "c184736f-8a8a-4d69-9437-42e4d91524b4",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/12926687501",
+   "url": "http://www.templebarnyc.com",
+   "name": "Temple Bar",
+   "overtureId": "671614cb-4096-40fa-b8fd-a31942d2d3f4",
+   "confidence": 0.99,
+   "metres": 20
+  },
+  {
+   "id": "osm:node/1292794350",
+   "url": "http://www.parkavenuetavern.com",
+   "name": "Park Avenue Tavern",
+   "overtureId": "87d3227e-e2fa-407b-a677-3d1847fbcc08",
+   "confidence": 0.99,
+   "metres": 13
+  },
+  {
+   "id": "osm:node/12964696425",
+   "url": "https://ralphssportsbarsi.com",
+   "name": "Ralph's Sports Bar",
+   "overtureId": "d80f0f99-d69e-4ef1-9cf2-0d7f34e79bcf",
+   "confidence": 1,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/12973789901",
+   "url": "https://www.230-fifth.com/event-space-nyc",
+   "name": "230 Fifth Rooftop Bar",
+   "overtureId": "49e00359-89ec-4f76-a4e6-f73f8035ce2f",
+   "confidence": 0.95,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/12993142663",
+   "url": "http://dantiguanyc.com",
+   "name": "D'antigua",
+   "overtureId": "c947fe07-4858-49c8-83f1-c4f847c70350",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/13040315380",
+   "url": "https://shop.killsboro.com",
+   "name": "Kills Boro Brewing Co",
+   "overtureId": "813938e4-cf98-41ed-8aee-cdd5101d285a",
+   "confidence": 0.95,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/13046516901",
+   "url": "http://www.brooklynkura.com",
+   "name": "Brooklyn Kura",
+   "overtureId": "70770698-8b4f-4546-bb90-cc321c73b473",
+   "confidence": 0.97,
+   "metres": 20
+  },
+  {
+   "id": "osm:node/13046555801",
+   "url": "https://www.gunhillbrewing.com",
+   "name": "Gun Hill Publick House",
+   "overtureId": "9833ed4c-0a7c-4bcc-a031-30cd4d45cb9d",
+   "confidence": 0.99,
+   "metres": 30
+  },
+  {
+   "id": "osm:node/13070933044",
+   "url": "http://www.thecanucknyc.com",
+   "name": "The Canuck",
+   "overtureId": "136e6d81-8753-4be9-beaa-6a705b51f80e",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/1308407381",
+   "url": "http://www.mcgovernstavern.com",
+   "name": "McGovern's Tavern",
+   "overtureId": "bb28015e-aab3-4746-9023-7dbd9308faa6",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/13092862301",
+   "url": "http://www.heteroclito.gr",
+   "name": "heteroclito",
+   "overtureId": "5f167fcd-b0b9-4abd-88e7-d859145bc5a1",
+   "confidence": 1,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/13107945801",
+   "url": "http://www.draught55.com",
+   "name": "Draught 55",
+   "overtureId": "2020ccf6-8762-4e24-8d41-a86b81934e83",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/13191522480",
+   "url": "http://randallmanortavern.net",
+   "name": "Randall Manor Tavern",
+   "overtureId": "a6f54ca8-dd97-47a4-8678-0d82694ebc87",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/13203997801",
+   "url": "https://www.docks-cocktail-lounge.edan.io",
+   "name": "Dock's Cocktail Lounge",
+   "overtureId": "d0c7224c-3c18-4b78-ac31-8d5f54a63e53",
+   "confidence": 0.88,
+   "metres": 22
+  },
+  {
+   "id": "osm:node/13424738063",
+   "url": "https://www.purebrewing.org",
+   "name": "Pure Project",
+   "overtureId": "1a15442a-ba19-4e7d-bd9c-923918f3d079",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/13444487187",
+   "url": "https://westcoastbbqandbrew.com",
+   "name": "West Coast Smoke and Tap House",
+   "overtureId": "56f65764-daf7-48f1-9e55-ac6652a5c82d",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/13460669718",
+   "url": "https://www.therogersgarden.com",
+   "name": "The Rogers Garden",
+   "overtureId": "78017bc5-742e-4ba1-911f-dfd94395c1ed",
+   "confidence": 0.96,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/13563215324",
+   "url": "http://www.joesbarnyc.com",
+   "name": "Joe's Bar and Grill",
+   "overtureId": "03f7c4f1-ae40-4989-95b6-6ddbe7cbab94",
+   "confidence": 0.94,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/13568754314",
+   "url": "https://www.northparkbeerco.com",
+   "name": "North Park Beer Company",
+   "overtureId": "c5d3c326-6d33-460c-974e-8c473a9d06bd",
+   "confidence": 1,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/13571588429",
+   "url": "http://www.thepennantbar.com",
+   "name": "The Pennant",
+   "overtureId": "667d7326-2d77-4ee2-9be8-c02ea15c6f6e",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/13588260299",
+   "url": "http://www.loulouloungenyc.com",
+   "name": "Lou Lou Lounge",
+   "overtureId": "4b54c4be-cc27-4c58-bb5d-70f5c0992386",
+   "confidence": 0.97,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/13722533250",
+   "url": "http://www.air.bar",
+   "name": "Air Bar",
+   "overtureId": "5cf1830f-7af6-4a21-aaca-a6d0fecf719c",
+   "confidence": 1,
+   "metres": 28
+  },
+  {
+   "id": "osm:node/13792857501",
+   "url": "http://www.gossipbarnyc.com",
+   "name": "Gossip",
+   "overtureId": "7ae75f0a-a2ec-4369-a139-8c22b9793d70",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/13811443102",
+   "url": "http://www.bigbar.gr",
+   "name": "Big bar",
+   "overtureId": "546b256e-76ea-43d9-afae-e2f7c2080b7e",
+   "confidence": 0.98,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/13829652109",
+   "url": "http://cromptonalehouse.com",
+   "name": "Crompton Ale House",
+   "overtureId": "337ab45a-d36f-4926-8505-391ea5bd0fc6",
+   "confidence": 0.99,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/13854067401",
+   "url": "http://www.sourmenabrew.gr",
+   "name": "Sourmena Brew Taproom",
+   "overtureId": "2aec2331-cf30-4bb5-8ffb-5706ec7a97cd",
+   "confidence": 0.66,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/13891314939",
+   "url": "https://www.focalpoint.beer",
+   "name": "Focal Point Beer Co",
+   "overtureId": "5cfea185-cea8-422d-8880-77aedb4c86a8",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/13939409463",
+   "url": "http://www.protectorbrewery.com",
+   "name": "Protector Brewery",
+   "overtureId": "a6d11443-3946-41e9-8bf9-036d984d58e7",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/14020909265",
+   "url": "https://www.akbhotelbar.com/location/new-york",
+   "name": "AKB, a hotel bar",
+   "overtureId": "1f4dbda9-d28a-4292-844b-f46a3530a435",
+   "confidence": 0.96,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/14039830299",
+   "url": "https://poolhousesd.com",
+   "name": "The Pool House",
+   "overtureId": "d7432a30-64f3-413d-82ab-2694e21998a9",
+   "confidence": 0.99,
+   "metres": 19
+  },
+  {
+   "id": "osm:node/14127538594",
+   "url": "http://dontcallmeshirley.nyc",
+   "name": "Don’t Call Me Shirley",
+   "overtureId": "bb66c621-ad84-4d3f-b407-a499406baa9b",
+   "confidence": 0.65,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/14133312122",
+   "url": "http://midnightblue.nyc",
+   "name": "Midnight Blue",
+   "overtureId": "eabbc717-132c-4c57-b540-f107e4171f94",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/14190644501",
+   "url": "https://willywall.com",
+   "name": "The Honorable William Wall",
+   "overtureId": "9c198b4d-30c4-427a-87df-6572609aa14d",
+   "confidence": 0.9,
+   "metres": 21
+  },
+  {
+   "id": "osm:node/14193898738",
+   "url": "http://www.blackhorsebrooklyn.com",
+   "name": "Black Horse Pub",
+   "overtureId": "d4a92bce-7b10-480f-b6ff-aa716b1f512e",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/14197708201",
+   "url": "http://www.littlemorenyc.com",
+   "name": "Little More",
+   "overtureId": "5b1c5af0-a0c2-42f7-acab-3a7a59a019e9",
+   "confidence": 0.97,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/14271777180",
+   "url": "https://gotoroccos.com",
+   "name": "Rocco's Sports & Rec",
+   "overtureId": "589295a3-8c5c-47ad-988a-618bfd73a767",
+   "confidence": 1,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/14291052786",
+   "url": "https://themuleandthepig.gr",
+   "name": "The Mule & The Pig",
+   "overtureId": "e6c95418-d5d9-491a-85b6-550115885d05",
+   "confidence": 1,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/14313805701",
+   "url": "https://witchinghourbk.com",
+   "name": "Witching Hour",
+   "overtureId": "32d3fa92-8901-4664-8e0e-877dc4d0e402",
+   "confidence": 1,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/14313847101",
+   "url": "http://www.philsbrooklyn.com",
+   "name": "Phil’s",
+   "overtureId": "91392642-8fa1-438e-9b0a-790d8697c544",
+   "confidence": 0.96,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/14322304501",
+   "url": "http://www.rowhouseharlem.com",
+   "name": "Row House",
+   "overtureId": "898d47fc-e601-4de9-9deb-7600313fd868",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/14329915702",
+   "url": "http://www.dublinyard.com",
+   "name": "The Dublin Yard",
+   "overtureId": "80d829da-8f35-4e54-82f7-ff5df558356b",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/14365878538",
+   "url": "https://relaxloungenyc.com",
+   "name": "Relax Lounge",
+   "overtureId": "3949d8c7-5dd7-4636-baf1-5abe5b5eab95",
+   "confidence": 0.9,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/14381778601",
+   "url": "http://www.stafiliwinecafe.com",
+   "name": "Stafili Wine Cafe",
+   "overtureId": "0e29e731-a1e1-43d2-8ef7-c2405907b75b",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/14392620764",
+   "url": "http://www.totowanj.org/Murphy.html",
+   "name": "Murph's Tavern",
+   "overtureId": "9bf38685-5e2e-4104-addc-befd41a9f5ea",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/1451291376",
+   "url": "http://www.karlstrauss.com",
+   "name": "Karl Strauss Brewing Company",
+   "overtureId": "2336257e-e239-4ca3-87b8-6592bbd09a35",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/1499578385",
+   "url": "http://balboastaphouse.com/about-us",
+   "name": "Balboa's Tap House",
+   "overtureId": "ae2f5b76-55c1-42e2-bf10-d126a4c5b566",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/1585033979",
+   "url": "http://www.killarneyrose.com",
+   "name": "Killarney Rose",
+   "overtureId": "08cab50b-c252-4388-b374-fc1ca6490859",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/1637060098",
+   "url": "http://www.thegrassskirt.com",
+   "name": "The Grass Skirt",
+   "overtureId": "90301b62-5287-48b8-bfad-a0b3ae0cef71",
+   "confidence": 0.99,
+   "metres": 32
+  },
+  {
+   "id": "osm:node/1642772578",
+   "url": "http://beardedladybrooklyn.com",
+   "name": "Bearded Lady",
+   "overtureId": "252c643b-5c7b-4fe3-8a47-1eae694f7099",
+   "confidence": 0.97,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/1708721821",
+   "url": "http://www.albatrossastoria.com",
+   "name": "Albatross Bar",
+   "overtureId": "86ca0b79-5683-4be0-bf71-beb128db4ede",
+   "confidence": 0.97,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/1778306929",
+   "url": "http://www.counterpointsd.com",
+   "name": "counterpoint",
+   "overtureId": "616a8a2f-12d2-49ca-89e1-e6b7c2193de5",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/1809560797",
+   "url": "http://www.tigertigertavern.com",
+   "name": "Tiger! Tiger!",
+   "overtureId": "85ab90ed-de08-4b0c-b7c7-2d03d2d60773",
+   "confidence": 0.97,
+   "metres": 22
+  },
+  {
+   "id": "osm:node/1899033650",
+   "url": "http://www.westendnyc.com",
+   "name": "West End Bar & Grill",
+   "overtureId": "c9ad2667-fb3a-40c1-98ab-7a0d212b90ce",
+   "confidence": 0.95,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/1974497762",
+   "url": "http://www.fiestacantina.net",
+   "name": "Fiesta Cantina",
+   "overtureId": "59753f8e-27ee-4d5f-9eac-dbb97acf1053",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/2015482687",
+   "url": "https://www.sonnyscorner.com",
+   "name": "Sonny's Corner",
+   "overtureId": "11c41505-817c-4699-9c7a-7fb294a5a245",
+   "confidence": 0.77,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/2017270047",
+   "url": "http://www.dillingersny.com",
+   "name": "Dillingers Pub & Grill",
+   "overtureId": "0ff66fa4-3f50-4443-ab1a-9bf7dff3fcbd",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/2051116435",
+   "url": "https://afterdark.gr",
+   "name": "After Dark",
+   "overtureId": "0f2c3b60-70b9-48ea-b9a1-bba7dddad26a",
+   "confidence": 0.12,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/2123472747",
+   "url": "http://earinn.com",
+   "name": "Ear Inn",
+   "overtureId": "bf08156f-c8a9-4508-8981-704986fdc2d9",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/2244654779",
+   "url": "https://www.82stanton.com",
+   "name": "82 Stanton",
+   "overtureId": "19a0daa1-452d-4baa-8780-592dc5a63e16",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/2259025798",
+   "url": "http://blackbirdsbar.com",
+   "name": "Blackbird's",
+   "overtureId": "7642c21a-2bb6-4968-a7c1-19153aab062c",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/2275557556",
+   "url": "http://www.bouquetbk.com",
+   "name": "Bouquet",
+   "overtureId": "f5e99131-da85-4244-b6b9-ee761f094660",
+   "confidence": 0.97,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/2414042931",
+   "url": "http://www.blarneystonesandiego.com",
+   "name": "Blarney Stone Pub",
+   "overtureId": "2b5a3869-0a23-459f-a189-94f06da062ff",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/2465888776",
+   "url": "http://www.skinnydennisbar.com",
+   "name": "Skinny Dennis",
+   "overtureId": "fae62ee7-4a79-4259-ab7f-206e660838ea",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/2465889352",
+   "url": "https://www.theleveenyc.com",
+   "name": "The Levee",
+   "overtureId": "8bfd7d85-ceae-43a3-a648-899ebd483115",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/2494057260",
+   "url": "https://tipsygrapeny.com",
+   "name": "Tipsy Grape",
+   "overtureId": "ec3162e6-eca3-4deb-8f62-14bc15389d23",
+   "confidence": 0.92,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/2494312443",
+   "url": "http://thebinc.com",
+   "name": "The Binc",
+   "overtureId": "64052ca3-5c4b-40e8-8efa-e26907657016",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/2494344468",
+   "url": "http://www.steinys.pub",
+   "name": "Steiny's Pub",
+   "overtureId": "65112089-5c1d-43c1-a107-b5eaa28212a5",
+   "confidence": 0.93,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/2510927727",
+   "url": "http://www.brooklynmotorinn.com",
+   "name": "Brooklyn Inn",
+   "overtureId": "491dce62-5b2f-4ca0-b48d-49e1dd68d45b",
+   "confidence": 0.97,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/2547114825",
+   "url": "https://www.jackdawnyc.com",
+   "name": "Jackdaw",
+   "overtureId": "ed64399f-4db2-40b4-9bbf-296153ff6497",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/2549953101",
+   "url": "http://www.oscarwildenyc.com",
+   "name": "Oscar Wilde",
+   "overtureId": "5c5a0ea6-03cb-40f2-9b55-dc7e8f961f9c",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/2550057133",
+   "url": "http://www.beergarageny.com",
+   "name": "The Beer Garage",
+   "overtureId": "d7896304-de42-4fc2-9a38-0cb921ca0d5c",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/2550551525",
+   "url": "https://www.bosconyc.com",
+   "name": "Bosco",
+   "overtureId": "40ba36ea-3f51-45e8-9ca6-929fa880facc",
+   "confidence": 0.96,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/2551197359",
+   "url": "http://www.parsonsalehouse.com",
+   "name": "Parsons Ale House",
+   "overtureId": "d75df930-526b-4cd4-9a78-ba785d27ff56",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/2552658193",
+   "url": "http://iloveskinflints.com",
+   "name": "Skinflints",
+   "overtureId": "41148f50-1c03-44bf-a7bf-43e548534e7e",
+   "confidence": 0.96,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/2555126662",
+   "url": "https://www.eightwoeightwo.com",
+   "name": "8282",
+   "overtureId": "e8b82984-b670-404d-8eb3-c773b3d5d1b0",
+   "confidence": 0.95,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/2557326685",
+   "url": "http://www.blackwellsnyc.com",
+   "name": "Blackwells",
+   "overtureId": "f2f34468-50ce-4335-b873-39902c034dd1",
+   "confidence": 1,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/2561577765",
+   "url": "http://www.mycoralbrooklyn.com",
+   "name": "My Coral Restaurant",
+   "overtureId": "cb7e756c-8a70-45fe-8c83-30657a4f9963",
+   "confidence": 0.96,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/2562379306",
+   "url": "http://www.themaidenlane.com",
+   "name": "Maiden Lane",
+   "overtureId": "44374793-dff0-4fa4-9266-52aa62672b2e",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/2567561003",
+   "url": "http://www.ledivenyc.com",
+   "name": "Le Dive",
+   "overtureId": "e2bcf40a-c2f4-4f15-bde6-8e743d71d1d9",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/2568566984",
+   "url": "http://lonewolftribe.com",
+   "name": "Lone Wolf",
+   "overtureId": "d46dad11-5863-4d8a-92ef-b1cf47ae8e7a",
+   "confidence": 0.96,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/2568918199",
+   "url": "https://www.thebarlowbar.com",
+   "name": "The Barlow",
+   "overtureId": "f6d25c8b-415e-4af1-81d0-bbbaec59f789",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/2573098441",
+   "url": "http://www.brandedsaloon.com",
+   "name": "Branded Saloon",
+   "overtureId": "af54feb2-04c6-4dad-99a0-08e65bad1145",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/2573098476",
+   "url": "http://www.sweetpollynyc.com",
+   "name": "Sweet Polly",
+   "overtureId": "5026076f-7b61-424e-b066-dc5322c7194f",
+   "confidence": 0.95,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/2609126216",
+   "url": "https://www.roughdraftbrew.com",
+   "name": "Rough Draft Brewing Company",
+   "overtureId": "f04ae0b2-1c3f-4eae-8b86-ef5fe57e6216",
+   "confidence": 0.96,
+   "metres": 26
+  },
+  {
+   "id": "osm:node/2611290567",
+   "url": "http://www.idahobarnyc.com",
+   "name": "Idaho",
+   "overtureId": "258c0020-e498-4929-8a18-c4a70732e86e",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/2618009994",
+   "url": "https://villagewineshopnj.wixsite.com/villagewineshop",
+   "name": "Village Wine Shop",
+   "overtureId": "9256f212-f457-46b6-b387-892f612f1111",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/2696719558",
+   "url": "http://www.librarybarnyc.com",
+   "name": "The Library",
+   "overtureId": "32a27488-c9bb-4739-b55c-18b8da8a60d4",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/2703424235",
+   "url": "https://tracksbargrill.com",
+   "name": "Tracks",
+   "overtureId": "1fd118ba-2715-4ed1-8c37-441a624990a0",
+   "confidence": 0.98,
+   "metres": 18
+  },
+  {
+   "id": "osm:node/2703424308",
+   "url": "http://www.mustangharrys.com",
+   "name": "Mustang Harry's",
+   "overtureId": "5d4b12b0-caa7-4152-8da2-f74781741cab",
+   "confidence": 0.98,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/2704104179",
+   "url": "http://fitzgeraldspub.nyc",
+   "name": "Fitzgerald's Pub",
+   "overtureId": "a4e19ce2-b83c-4f56-8762-0fa338a569fe",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/2708095649",
+   "url": "http://peninsula.com",
+   "name": "Salon de Ning",
+   "overtureId": "22f58eb0-b125-4dd8-aa2d-827ca3b8b717",
+   "confidence": 0.92,
+   "metres": 0
+  },
+  {
+   "id": "osm:node/2708133540",
+   "url": "http://www.facesandnames.com",
+   "name": "Faces & Names",
+   "overtureId": "341c04ec-13a9-455b-803b-7709e1134e79",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/2709702288",
+   "url": "https://www.feilenyc.com",
+   "name": "Féile",
+   "overtureId": "099c2d4d-a2b9-4137-9f8b-e2cb4f470527",
+   "confidence": 0.98,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/2709860764",
+   "url": "http://www.divebarnyc.com",
+   "name": "DBL",
+   "overtureId": "dc6e69e5-ac35-4843-b93f-f49df93f9ad6",
+   "confidence": 1,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/2709955296",
+   "url": "https://www.theredstache.com",
+   "name": "The Red Stache",
+   "overtureId": "e7e07921-0ad6-4418-ae28-5cc8c0813763",
+   "confidence": 1,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/2713484783",
+   "url": "http://biltbarbk.com",
+   "name": "Bilt Bar",
+   "overtureId": "25ebc650-65d7-4f62-b6a5-53403a9d4bd6",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/2716011967",
+   "url": "http://www.stregisnewyork.com",
+   "name": "King Cole Bar",
+   "overtureId": "40f8f2df-27e7-4a8d-a934-c0b2310c7333",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/2717293852",
+   "url": "http://www.therumhousenyc.com",
+   "name": "The Rum House",
+   "overtureId": "d77deb66-178d-4271-af69-e467ff1a9aeb",
+   "confidence": 1,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/2717355367",
+   "url": "http://russianvodkaroom.com",
+   "name": "Russian Vodka Room",
+   "overtureId": "8df2d9e0-42e7-45d6-9ec7-beb9b33abad2",
+   "confidence": 0.94,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/2718064490",
+   "url": "https://verowinebar.com",
+   "name": "Vero Social",
+   "overtureId": "66ddae9a-cd12-49bc-ba65-b65068dd68a7",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/2750466834",
+   "url": "http://www.nellysgastropub.gr",
+   "name": "Nelly's Gastro Pub",
+   "overtureId": "27a756cf-44ca-4c93-84bd-ab038908a56e",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/2758640953",
+   "url": "http://florentinbistro.com",
+   "name": "Florentin",
+   "overtureId": "c71ce95c-7551-458a-b5d2-b5c26fe129b7",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/2761822752",
+   "url": "http://www.alisonny.com",
+   "name": "Alison",
+   "overtureId": "e36e3970-db83-4f0d-b4e8-bb08d6441824",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/2765742254",
+   "url": "http://barawine.com",
+   "name": "Barawine",
+   "overtureId": "061bbcf9-d93b-4c44-92e1-61e88fe333d3",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/2824828390",
+   "url": "http://www.broadstonenyc.com",
+   "name": "Broadstone Bar & Kitchen",
+   "overtureId": "04f14d25-9f5f-470b-bb9f-ced14a9ed1fd",
+   "confidence": 1,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/2827514083",
+   "url": "http://www.seaborneredhook.com",
+   "name": "Seaborne",
+   "overtureId": "cb072087-1ca5-49c5-96a1-f07588513f1d",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/2838510036",
+   "url": "http://sweetsciencebklyn.com",
+   "name": "Sweet Science",
+   "overtureId": "a5a08935-37ea-4c4f-a370-691e56b46719",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/2839699816",
+   "url": "http://jackstaproom.com",
+   "name": "George & Jack's Tap Room",
+   "overtureId": "35411feb-15b6-46cc-9763-663266a4ef9e",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/2839699882",
+   "url": "http://www.hoteldelmano.com",
+   "name": "Hotel Delmano",
+   "overtureId": "333ef331-a114-4329-a559-f0b9d0dd26d7",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/2839887895",
+   "url": "http://www.heavenandearthbk.com",
+   "name": "Heaven & Earth",
+   "overtureId": "9c7018a2-99cd-4380-b063-4998a4488ed3",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/2842857594",
+   "url": "http://allswellnyc.com",
+   "name": "Allswell",
+   "overtureId": "b69d6df9-1106-4b1d-a5bf-e64ff388483b",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/2843008352",
+   "url": "http://themoonlightmilegpt.com",
+   "name": "The Moonlight Mile",
+   "overtureId": "4521e803-dce6-4606-8cd6-7d7620e237dc",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/2844732803",
+   "url": "http://www.barbershop.org",
+   "name": "Charlies Sports Bar",
+   "overtureId": "1f06726b-db27-4432-b0f8-743ddea4c2ef",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/2844759182",
+   "url": "http://wildgoosenyc.com",
+   "name": "The Wild Goose Pub",
+   "overtureId": "94df8b22-1461-45d0-b769-f71360725e4e",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/2844991194",
+   "url": "http://www.claretwinebar.com",
+   "name": "Claret Wine Bar",
+   "overtureId": "4d09f0a1-ecb2-467e-b12c-86f5da4e25a4",
+   "confidence": 0.99,
+   "metres": 16
+  },
+  {
+   "id": "osm:node/2844992953",
+   "url": "https://www.sangerhall.com",
+   "name": "Sanger Hall",
+   "overtureId": "56c9087d-7200-4e75-a0b9-58d0aaa6ec8a",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/2846942591",
+   "url": "http://luke-kellys-bar.jany.io",
+   "name": "Kelly's Bar",
+   "overtureId": "e0a038d3-db10-444d-b02b-615ff5682e9d",
+   "confidence": 0.95,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/2853015999",
+   "url": "https://www.infamouslic.com",
+   "name": "The Infamous",
+   "overtureId": "5a2fe191-8c52-456a-81c4-aa9388e755bd",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/2853184678",
+   "url": "http://mosaicastoria.com",
+   "name": "Mosaic",
+   "overtureId": "35119f10-6a28-46ec-be3a-61aa07ea93b3",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/2887637806",
+   "url": "http://jamesonspubrbny.com",
+   "name": "Jamesons Pub",
+   "overtureId": "32f7c702-55ba-4322-b4f8-3559455f36b9",
+   "confidence": 0.96,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/2887884744",
+   "url": "http://www.pairidaeza.gr",
+   "name": "Pairidaeza",
+   "overtureId": "f21186f4-6f84-410c-9e36-a2ab5ef0620f",
+   "confidence": 0.98,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/2895921313",
+   "url": "https://watermarkny.com",
+   "name": "Watermark",
+   "overtureId": "2c624975-fe18-4b00-a653-39d99537336b",
+   "confidence": 0.98,
+   "metres": 22
+  },
+  {
+   "id": "osm:node/2897876739",
+   "url": "http://southsnyc.com",
+   "name": "Souths",
+   "overtureId": "b50453e1-d683-4880-a768-1ebd51f4061b",
+   "confidence": 0.92,
+   "metres": 44
+  },
+  {
+   "id": "osm:node/2918770595",
+   "url": "http://sweetbkbar.com",
+   "name": "Sweet Brooklyn Bar",
+   "overtureId": "dabd1f23-4edc-47cd-a5ea-160675363465",
+   "confidence": 0.95,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/3003918342",
+   "url": "https://www.banterbrooklyn.com",
+   "name": "Banter",
+   "overtureId": "600ef8eb-e813-4325-9374-62d009028010",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/3079037404",
+   "url": "http://www.cassidysnyc.com",
+   "name": "Cassidys Pub",
+   "overtureId": "ec6c256e-d318-48de-bc73-8f806007b7f1",
+   "confidence": 0.99,
+   "metres": 16
+  },
+  {
+   "id": "osm:node/3154231936",
+   "url": "http://www.mosftgreene.com",
+   "name": "Mo's Bar and Lounge",
+   "overtureId": "aae128be-d064-47a0-9c65-aec3fffa04d6",
+   "confidence": 0.97,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/3212413922",
+   "url": "https://hellorpm.com",
+   "name": "Emma Peel Room",
+   "overtureId": "c1210c44-cd57-4cc1-9100-e5872ab49253",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/3246839596",
+   "url": "http://www.americanwhiskeynyc.com",
+   "name": "American Whiskey",
+   "overtureId": "028c3fcf-9121-4488-9401-82fa6cff3342",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/3246839597",
+   "url": "https://www.beerculture.nyc/beerculture",
+   "name": "Beer Culture",
+   "overtureId": "8cf622ca-36ea-43c4-8afa-04e64c346eda",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/3262539829",
+   "url": "http://www.riposonyc.com",
+   "name": "Riposo 72",
+   "overtureId": "9e07cead-1a7d-4a04-8b84-6df80b7d4243",
+   "confidence": 0.96,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/3445556239",
+   "url": "https://oggispizzaexpress.com",
+   "name": "Oggi's Pizza Express",
+   "overtureId": "a82f52c6-ec45-4498-87f9-8caf9d4d9c5f",
+   "confidence": 0.96,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/3451050931",
+   "url": "http://mothersruinnyc.com",
+   "name": "Mother's Ruin",
+   "overtureId": "6fd638e7-35b1-4243-8f5e-7eee5d218c15",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/3464907619",
+   "url": "http://darlingthebar.com",
+   "name": "Darling",
+   "overtureId": "7b054fa2-9e5b-41a8-9381-08004a452113",
+   "confidence": 0.96,
+   "metres": 17
+  },
+  {
+   "id": "osm:node/3497534427",
+   "url": "http://reservoirbar.com",
+   "name": "Reservoir",
+   "overtureId": "281e4896-a88d-4189-ab94-e0ecb92d38e5",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/356358180",
+   "url": "https://www.sdflicks.com",
+   "name": "Flicks",
+   "overtureId": "4605c0f6-ccae-4c29-b294-bf6c59853723",
+   "confidence": 0.95,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/365317142",
+   "url": "http://www.petesplacelamesa.com",
+   "name": "Pete's Place",
+   "overtureId": "a7c4d3f0-3811-4ecb-b4c5-9dbc3f394269",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/365317148",
+   "url": "http://www.redwingbar.com",
+   "name": "Redwing Bar & Grill",
+   "overtureId": "97a35d09-5d08-4f22-90f9-6e2f03dfe555",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/365317186",
+   "url": "http://www.thereunionpub.com",
+   "name": "The Reunion Pub",
+   "overtureId": "47ae5195-b36e-4459-8d03-a69a9d5d67b6",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/365317205",
+   "url": "http://www.princesspub.com",
+   "name": "Princess Pub & Grille",
+   "overtureId": "a2346d30-cc57-4df3-bba7-92b926301f7d",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/365317217",
+   "url": "http://www.theouldsod.com",
+   "name": "The Ould Sod",
+   "overtureId": "f032edf6-b712-4a68-b899-f9611427713a",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/365317230",
+   "url": "https://meetatshooters.com",
+   "name": "Shooters Cocktails",
+   "overtureId": "9a89b38a-2cf1-4bf9-be3d-e9a5844635b0",
+   "confidence": 0.99,
+   "metres": 31
+  },
+  {
+   "id": "osm:node/365317255",
+   "url": "http://www.casinoinnbar.com",
+   "name": "Casino Inn Bar & Grill",
+   "overtureId": "ba086859-625b-4597-85f2-8fe79f688c62",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/365317258",
+   "url": "http://www.smittysdowntown.com",
+   "name": "Smitty's Downtown",
+   "overtureId": "bf8bd9c9-8045-4bf2-928e-237e642ae328",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/365317261",
+   "url": "http://www.srolounge.com",
+   "name": "SRO Lounge",
+   "overtureId": "f6e2acc7-c4c2-48ef-b516-ecb0d4811525",
+   "confidence": 1,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/365317267",
+   "url": "http://dirksniteclub.com",
+   "name": "Dirk's Niteclub",
+   "overtureId": "9e6d5ba2-c552-419b-a671-215022671ff7",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/365317277",
+   "url": "http://www.bullpenbar.com",
+   "name": "Bullpen Tavern",
+   "overtureId": "860adca2-28ee-4cfd-94a6-069a4e0d8e76",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/365317282",
+   "url": "http://www.cassstbar.com",
+   "name": "Cass Street Bar & Grill",
+   "overtureId": "d812b5a3-e134-4df5-9429-1d9c6981c579",
+   "confidence": 0.96,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/365317324",
+   "url": "http://www.thrusterslounge.com",
+   "name": "Thrusters Lounge",
+   "overtureId": "4713f493-2fd3-4bc0-bcfe-fbc50c5aa6e1",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/365317370",
+   "url": "http://drink-sandiego.com",
+   "name": "Conway's Irish Pub",
+   "overtureId": "9600a355-4751-45f8-a5f4-e3a4df09096f",
+   "confidence": 0.98,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/365317373",
+   "url": "https://the-stagecoachinn.com",
+   "name": "The Stagecoach Inn",
+   "overtureId": "a3a7abc7-f1ce-456e-8271-ac5e7a190f98",
+   "confidence": 1,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/365317470",
+   "url": "http://www.truenorthtavern.com",
+   "name": "True North Tavern",
+   "overtureId": "53c95cef-7f17-4d28-9ad0-6c09817932df",
+   "confidence": 0.99,
+   "metres": 17
+  },
+  {
+   "id": "osm:node/365317474",
+   "url": "http://iloverookies.com",
+   "name": "Rookies Sports Bar",
+   "overtureId": "3954d081-1035-4f90-84b8-a22649c53be1",
+   "confidence": 0.99,
+   "metres": 30
+  },
+  {
+   "id": "osm:node/365317499",
+   "url": "http://www.sandiegoeagle.com",
+   "name": "San Diego Eagle",
+   "overtureId": "fc202a60-d9d0-473d-a998-b1386f904596",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/365317503",
+   "url": "https://the-shanty.hub.biz",
+   "name": "The Shanty",
+   "overtureId": "a03f37e9-7ab7-407c-a2ea-afc760e46f57",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/365317508",
+   "url": "http://www.thebeachcomber.com",
+   "name": "Beachcomber",
+   "overtureId": "338a2c3e-575b-4a7c-9db4-81ba37161a93",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/365317521",
+   "url": "https://champs-lounge-ca.hub.biz",
+   "name": "Champ's Lounge",
+   "overtureId": "4656f538-b20c-4141-9b20-a9aed7a16072",
+   "confidence": 0.99,
+   "metres": 24
+  },
+  {
+   "id": "osm:node/365317555",
+   "url": "https://silverfoxloungepb.com",
+   "name": "The Silver Fox Lounge",
+   "overtureId": "a6e52afc-962e-46b6-a502-9e9ba269fbc5",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/365317560",
+   "url": "http://www.islandsportsandspirits.com",
+   "name": "Island Sports & Spirits",
+   "overtureId": "5cc8237f-7f62-46a5-a53a-f8e6ac96269f",
+   "confidence": 0.92,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/365317564",
+   "url": "https://instant-replay-ca-2.hub.biz",
+   "name": "Instant Replay",
+   "overtureId": "c96fd5c1-9147-4254-b9ce-6d4c2712a309",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/365317589",
+   "url": "http://nunuscocktails.com",
+   "name": "Nunu's Tavern",
+   "overtureId": "5a305c9a-805b-4b51-b36a-f8347779a67c",
+   "confidence": 0.97,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/365317593",
+   "url": "http://onedoornorthsd.com",
+   "name": "One Door North",
+   "overtureId": "d8dc2820-d563-4c6d-9df9-be988d168caf",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/365317596",
+   "url": "https://el-uno-bar.hub.biz",
+   "name": "El Uno Bar",
+   "overtureId": "d37cf84d-d26f-4cd0-ab91-e0e31548735c",
+   "confidence": 0.96,
+   "metres": 33
+  },
+  {
+   "id": "osm:node/365317616",
+   "url": "http://www.kcbbq.net",
+   "name": "Kansas City Barbeque",
+   "overtureId": "758fb48b-b580-4f10-bcb2-d1e2b33d15c9",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/365317621",
+   "url": "https://www.pbavenue.com",
+   "name": "PB Avenue",
+   "overtureId": "db0efa39-7a94-4960-9796-6c9ae789cdab",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/365317631",
+   "url": "http://www.chicoclub1940.com",
+   "name": "Chico Club",
+   "overtureId": "6684d33a-8c30-4fc5-9a44-d972869aca78",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/365317644",
+   "url": "http://normscocktails.bzfs.com",
+   "name": "Norm's Cocktails",
+   "overtureId": "4602053c-1fc9-432b-a469-89b9bca35594",
+   "confidence": 0.97,
+   "metres": 26
+  },
+  {
+   "id": "osm:node/365317653",
+   "url": "http://www.thealleycarlsbad.com",
+   "name": "The Alley",
+   "overtureId": "34184087-15c7-40fb-a1af-9b61aac60a6d",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/365317668",
+   "url": "http://aeroclubbar.com",
+   "name": "Aero Club Bar",
+   "overtureId": "56aebfc3-f66a-4e5d-9b91-177b5dc15173",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/365317679",
+   "url": "http://www.theleucadianbar.com",
+   "name": "The Leucadian Bar",
+   "overtureId": "bddca4d7-c717-4b5f-af15-18efe8dd6765",
+   "confidence": 0.97,
+   "metres": 0
+  },
+  {
+   "id": "osm:node/365317713",
+   "url": "http://dannyspalmbargrill.food87.com",
+   "name": "Danny's Palm Bar & Grill",
+   "overtureId": "7f808d05-0ee0-43b7-882d-d94888bd4e6f",
+   "confidence": 0.99,
+   "metres": 19
+  },
+  {
+   "id": "osm:node/365317776",
+   "url": "http://theloftbarsandiego.com",
+   "name": "The Loft",
+   "overtureId": "7297f5da-07ca-4a1e-b7f0-d2d9c33d6543",
+   "confidence": 0.99,
+   "metres": 24
+  },
+  {
+   "id": "osm:node/365317784",
+   "url": "http://tiltedstick.online",
+   "name": "The Tilted Stick Bar & Grill",
+   "overtureId": "a5c619ce-fb55-445b-997a-c8925cef24b6",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/365317809",
+   "url": "http://www.elagave.com",
+   "name": "El Agave Restaurant & Tequileria",
+   "overtureId": "dbb62890-2aef-4822-97a3-d7f4b90e77fb",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/365317873",
+   "url": "http://www.deanospub.com",
+   "name": "Deano's Pub",
+   "overtureId": "39347030-0f99-46c5-8a44-3df67e2d13cc",
+   "confidence": 0.99,
+   "metres": 17
+  },
+  {
+   "id": "osm:node/365317927",
+   "url": "http://www.cheerssandiego.com",
+   "name": "Cheers",
+   "overtureId": "28b98df5-bc11-4df9-b153-fefd4821362c",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/365318058",
+   "url": "http://cheersramona.com",
+   "name": "Cheers of Ramona",
+   "overtureId": "5d5337b1-e644-4d21-824e-c4b3d52bacb6",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/365318089",
+   "url": "http://www.theholdingcompanyob.com",
+   "name": "The Holding Company",
+   "overtureId": "b03d6208-0e78-4f9d-ac31-d91d5c4bfb03",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/365318106",
+   "url": "http://scotlandyard.net",
+   "name": "Scotland Yard - The Pub",
+   "overtureId": "e9b5b7c0-8d0c-4831-bef2-3dbf9d3d8c04",
+   "confidence": 0.97,
+   "metres": 13
+  },
+  {
+   "id": "osm:node/365318116",
+   "url": "http://www.greatwallexpress.com",
+   "name": "Great Wall Express",
+   "overtureId": "740675c9-2d48-4204-876b-90aa59e16e97",
+   "confidence": 0.95,
+   "metres": 16
+  },
+  {
+   "id": "osm:node/365318129",
+   "url": "http://www.hearthhousesd.com",
+   "name": "Hearth House",
+   "overtureId": "319ee363-9a01-4a7c-b2b2-86eb7891d496",
+   "confidence": 0.99,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/365318132",
+   "url": "https://www.cricketspub.com",
+   "name": "Cricket's Pub",
+   "overtureId": "78038824-327f-44d0-80b6-3a7bf0404961",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/365318142",
+   "url": "http://hi-c-era-tavern.poi.place",
+   "name": "Hi-C-Era Tavern",
+   "overtureId": "d35e7500-aba4-42f8-abb7-82644ed95a2b",
+   "confidence": 0.99,
+   "metres": 133
+  },
+  {
+   "id": "osm:node/365318172",
+   "url": "http://www.theregalbar.com",
+   "name": "The Regal Bar",
+   "overtureId": "ad6c4cde-dca5-4213-a577-49d2691ac4fc",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/365318211",
+   "url": "https://rhythmlounge.co.uk",
+   "name": "The Rhythm Lounge",
+   "overtureId": "ce266670-fe2b-4e27-921e-2dfc8d32c405",
+   "confidence": 0.92,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/365318260",
+   "url": "http://www.sandbarsportsgrill.com",
+   "name": "Sandbar Sports Grill",
+   "overtureId": "29f266c6-a4a9-4466-8991-fecb5183ec2d",
+   "confidence": 0.98,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/365318264",
+   "url": "http://www.numberonefifth.com",
+   "name": "Number One Fifth Avenue",
+   "overtureId": "10afc18b-8c00-4d9b-bd50-3d9cdd542924",
+   "confidence": 0.99,
+   "metres": 18
+  },
+  {
+   "id": "osm:node/365318267",
+   "url": "http://www.politeprovisions.com",
+   "name": "Polite Provisions",
+   "overtureId": "86143b19-3346-4e98-b438-6282cbbc9491",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/365318273",
+   "url": "http://www.redroosterburger.com/about",
+   "name": "Red Rooster",
+   "overtureId": "c7db8314-6262-4e34-a671-a984813e5223",
+   "confidence": 0.96,
+   "metres": 21
+  },
+  {
+   "id": "osm:node/373068398",
+   "url": "http://www.whiskeytavernnyc.com",
+   "name": "Whiskey Tavern",
+   "overtureId": "997faaa7-8b97-4be7-ad09-0dd1b600ddf5",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/3731188495",
+   "url": "http://deadletterno9.com",
+   "name": "Dead Letter No. 9",
+   "overtureId": "136510dc-0769-40ae-b0fd-e861edd2c29d",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/3732382579",
+   "url": "http://www.jpspubsd.com",
+   "name": "JP's Pub",
+   "overtureId": "cd6dbd04-3564-49de-873a-b9ef6b21f691",
+   "confidence": 0.98,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/3785197547",
+   "url": "http://www.redcorkwinebar.com",
+   "name": "RedCork",
+   "overtureId": "eb281b68-6563-4383-982a-763a6a504d65",
+   "confidence": 0.92,
+   "metres": 20
+  },
+  {
+   "id": "osm:node/3786904259",
+   "url": "http://www.arcanabrewing.com",
+   "name": "Arcana Brewing Company",
+   "overtureId": "c85b5d68-b150-4752-99e4-28a5baa43b48",
+   "confidence": 0.56,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/3786904275",
+   "url": "http://carlsbadbrewsupply.com",
+   "name": "Carlsbad Brew Supply",
+   "overtureId": "d79413db-745c-4642-8a8d-4fc4fca8fcf5",
+   "confidence": 0.95,
+   "metres": 39
+  },
+  {
+   "id": "osm:node/3793382404",
+   "url": "http://www.beertime.gr",
+   "name": "beertime",
+   "overtureId": "aa729c9e-c7cb-4e4e-b40e-470f8b321150",
+   "confidence": 1,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/3805299648",
+   "url": "http://hatch-bar.com",
+   "name": "Hatch",
+   "overtureId": "623616d9-683b-49f9-bed5-a528c560df1b",
+   "confidence": 0.64,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/3805305098",
+   "url": "https://selune-bk.com",
+   "name": "Selune",
+   "overtureId": "fa260966-6297-49af-befd-4409bf8b91ef",
+   "confidence": 0.73,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/3814404867",
+   "url": "http://www.lamezcalera.com.mx",
+   "name": "La Mezcalera",
+   "overtureId": "9b38dc12-e105-4d4c-8a37-bfb9ffa98184",
+   "confidence": 1,
+   "metres": 17
+  },
+  {
+   "id": "osm:node/3822494060",
+   "url": "https://thegarretcocteleria.com",
+   "name": "The Garret Cocteleria",
+   "overtureId": "90af82af-5f33-4a6b-bf5e-31ac3964d011",
+   "confidence": 0.92,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/3843181070",
+   "url": "http://tiltwoclub.com",
+   "name": "Til Two Club",
+   "overtureId": "d967a88a-db4c-411b-b931-d864b82cf68c",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/3861834057",
+   "url": "http://www.break-ny.com",
+   "name": "Break Bar",
+   "overtureId": "6985838a-a8ca-4807-84f9-83fef7fdcc2f",
+   "confidence": 0.98,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/3862975263",
+   "url": "http://hellgate-park.edan.io",
+   "name": "Hellgate on the Park",
+   "overtureId": "078f7d4e-d836-4f00-8adf-60438c6677f2",
+   "confidence": 0.92,
+   "metres": 19
+  },
+  {
+   "id": "osm:node/3865144960",
+   "url": "http://michaelscafeny.com",
+   "name": "Michael's Café",
+   "overtureId": "53c53612-4727-4a4b-911d-05adee14f9cb",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/3868380434",
+   "url": "https://apiliotisproject.gr",
+   "name": "Απηλιώτης",
+   "overtureId": "bf5638ec-9493-4600-b5a1-368ba8e2da23",
+   "confidence": 0.96,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/3884039544",
+   "url": "https://www.bottlecraft.com/locations/little-italy-beer-shop",
+   "name": "Bottlecraft Little Italy",
+   "overtureId": "59361394-b23a-400d-923a-5b5bf061d15d",
+   "confidence": 0.97,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/3989950694",
+   "url": "http://www.mousikokafeneio.gr",
+   "name": "ΜΟΥΣΙΚΟ ΚΑΦΕΝΕΙΟ",
+   "overtureId": "7be4833f-0a21-440c-be2a-95a35351b45d",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/4041663181",
+   "url": "http://www.playerssportsbar.com",
+   "name": "Players Sports Bar",
+   "overtureId": "70068fcd-1de1-4f32-b203-cd4c63748c54",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/4112266429",
+   "url": "https://www.fraoula-mikrolimano.com",
+   "name": "Charlotte",
+   "overtureId": "fdb35755-0a16-454e-96aa-3e0624db2e0c",
+   "confidence": 0.77,
+   "metres": 36
+  },
+  {
+   "id": "osm:node/4146329689",
+   "url": "http://www.2ndflooronclinton.com",
+   "name": "2nd Floor on Clinton",
+   "overtureId": "33b344ec-20ba-4f05-8a48-c0967fed8c2c",
+   "confidence": 0.92,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/4146399196",
+   "url": "http://www.employeesonlynyc.com",
+   "name": "Employees Only",
+   "overtureId": "d55c7434-aa93-46c9-aef7-148ba23380f6",
+   "confidence": 0.98,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/4193990751",
+   "url": "http://www.bargreatharry.com",
+   "name": "Bar Great Harry",
+   "overtureId": "e5fb85d1-63fd-45b1-ae25-eb5a34007f9c",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/4203603696",
+   "url": "http://www.comedycellar.com",
+   "name": "Olive Tree Cafe",
+   "overtureId": "de63cc5e-28ea-439d-8682-4aaf5135d944",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/4252801995",
+   "url": "http://amchz.com",
+   "name": "American Cheez",
+   "overtureId": "e6b14cc1-f7d4-46c0-88ca-1b24140da8e2",
+   "confidence": 0.99,
+   "metres": 16
+  },
+  {
+   "id": "osm:node/4269296291",
+   "url": "http://www.foxsportsgrill.com",
+   "name": "Fox Sports San Diego Grill",
+   "overtureId": "304dfedf-c33d-4663-8630-c233b54ff3c8",
+   "confidence": 0.92,
+   "metres": 54
+  },
+  {
+   "id": "osm:node/4285022983",
+   "url": "https://www.nathans-saloon.com",
+   "name": "Nathan's Saloon",
+   "overtureId": "c64ebde2-6fa7-4e41-9e16-ae5a76d3821c",
+   "confidence": 1,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/4285025570",
+   "url": "http://www.panormixbar.com",
+   "name": "Panormix",
+   "overtureId": "eb9a7bbe-0c2f-48ac-8f1e-16ca0a4401fd",
+   "confidence": 1,
+   "metres": 23
+  },
+  {
+   "id": "osm:node/4311005942",
+   "url": "http://yardcafe.blogspot.gr",
+   "name": "Yard cafe",
+   "overtureId": "bd215040-4c6a-4f86-b476-89f78aac4912",
+   "confidence": 0.96,
+   "metres": 19
+  },
+  {
+   "id": "osm:node/4317690789",
+   "url": "http://www.wineisterroir.com",
+   "name": "Terroir at The Porch",
+   "overtureId": "2c2a8917-4d78-47b4-a441-f50f9f590a8b",
+   "confidence": 0.77,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/4324282097",
+   "url": "http://www.trinityplacenyc.com",
+   "name": "Trinity Place",
+   "overtureId": "ddb23507-420f-4b98-a0a8-94ebd2363409",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/4338561744",
+   "url": "https://rayenathens.gr",
+   "name": "Rayen - El Alma de Mexico",
+   "overtureId": "62b51b8a-fd52-4600-98c6-a54271019706",
+   "confidence": 0.94,
+   "metres": 26
+  },
+  {
+   "id": "osm:node/4406520514",
+   "url": "http://westlightnyc.com",
+   "name": "Westlight",
+   "overtureId": "4a26ac67-4843-4b5c-89cc-c64a79ff15ae",
+   "confidence": 0.97,
+   "metres": 21
+  },
+  {
+   "id": "osm:node/4435477389",
+   "url": "http://www.industry-bar.com",
+   "name": "Industry Bar",
+   "overtureId": "44b50ac8-7d8a-4fc1-9564-6859569bcd2b",
+   "confidence": 0.99,
+   "metres": 32
+  },
+  {
+   "id": "osm:node/4466440189",
+   "url": "http://www.dominiesnyc.com/astoria",
+   "name": "Dominie's",
+   "overtureId": "ab059ac3-af88-4312-9023-0f0c5d93b916",
+   "confidence": 0.95,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/4505202243",
+   "url": "http://minibarbrooklyn.com",
+   "name": "Minibar",
+   "overtureId": "965c73ea-604a-4cec-9fa1-b4b5723f52d7",
+   "confidence": 0.93,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/4541801291",
+   "url": "http://paulsbarbrooklyn.com",
+   "name": "Paul's",
+   "overtureId": "fdead43b-20c5-4bcf-8b40-1727a9ac4fd3",
+   "confidence": 0.96,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/4681739598",
+   "url": "http://www.oldtownbar.com",
+   "name": "Old Town Bar",
+   "overtureId": "f4e70fec-46e4-4523-884b-571f9467b158",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/4751257721",
+   "url": "http://www.farrellsofbrooklyn.com",
+   "name": "Farrell's Bar & Grill",
+   "overtureId": "785d1205-7edb-42bc-b778-2cfc47e4e78c",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/4837023039",
+   "url": "http://justjakes.com",
+   "name": "Just Jake's",
+   "overtureId": "5e887fdf-c7cb-45e0-90d9-20db67d11fe1",
+   "confidence": 0.98,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/4852890305",
+   "url": "http://www.battlemagebrewing.com",
+   "name": "BattleMage Brewing Company",
+   "overtureId": "0bca30ec-77f1-4da7-8fd5-852b3dcd4c7b",
+   "confidence": 0.99,
+   "metres": 13
+  },
+  {
+   "id": "osm:node/4852919671",
+   "url": "http://www.belchingbeaver.com",
+   "name": "Belching Beaver",
+   "overtureId": "500836ca-5a20-4b49-9ac7-f78a79e73274",
+   "confidence": 0.97,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/4871935414",
+   "url": "http://www.insert.gr",
+   "name": "Αρχάγγελος",
+   "overtureId": "e6f4b584-fce3-4abb-95c6-f888db41e4e4",
+   "confidence": 0.97,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/4884161241",
+   "url": "http://www.wheelers-sheepshead.dinehere.us",
+   "name": "Wheeler's Restaurant",
+   "overtureId": "8f34f48f-3ddc-40b0-9c98-aaa13bf6dd43",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/4892915276",
+   "url": "http://lasoireedevotanique.gr",
+   "name": "La Soiree De Votanique",
+   "overtureId": "4ccd0d4f-ff07-4951-9a85-21328915226d",
+   "confidence": 0.98,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/4899917021",
+   "url": "https://www.eatrippers.com",
+   "name": "Rippers",
+   "overtureId": "28d11db4-3949-4c2e-8c18-349290d0ab17",
+   "confidence": 1,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/4909127626",
+   "url": "http://www.mezzebarnyc.com",
+   "name": "Mezze Bar",
+   "overtureId": "5cac13bb-b82f-4579-93a1-99960ace4ef2",
+   "confidence": 0.92,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/4921358325",
+   "url": "http://drinkbk.nyc",
+   "name": "Drink",
+   "overtureId": "d5b165f9-ea31-4363-aff6-31af78494ef9",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/4932661729",
+   "url": "https://wavelengthbrewco.com",
+   "name": "Wavelength Brewing Company",
+   "overtureId": "c270649e-01ca-49f4-b434-2e0f93617f7e",
+   "confidence": 0.92,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/4943234578",
+   "url": "http://www.malqueridatj.com/index.php/en/ubicacion",
+   "name": "Bar La Malquerida",
+   "overtureId": "0cd93f64-52e5-4158-9aaa-e3f875058e40",
+   "confidence": 0.96,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/4943234581",
+   "url": "http://www.laschavelasbar.com",
+   "name": "Las Chavelas Bar",
+   "overtureId": "99db57a5-5447-4cbc-a089-cd236cd4e8d0",
+   "confidence": 0.98,
+   "metres": 27
+  },
+  {
+   "id": "osm:node/4943234583",
+   "url": "http://lacarretabar1.placeweb.site",
+   "name": "La Carreta Bar",
+   "overtureId": "98417ba2-6fe1-49a6-819b-5e0be1e6db68",
+   "confidence": 0.97,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/4951697321",
+   "url": "http://www.pomobk.com",
+   "name": "Pomo",
+   "overtureId": "39d7dccf-8331-474b-8234-890bf949b15a",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/5004045121",
+   "url": "http://www.legion.org",
+   "name": "American Legion Post 398",
+   "overtureId": "b2e18685-a239-4740-baed-2332b53c3761",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/5060971530",
+   "url": "https://oceanbeach.gr/arxiki",
+   "name": "Ocean Beach Bar",
+   "overtureId": "7fb3ee76-1518-4dd0-bf70-45566baa6372",
+   "confidence": 0.92,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5070272323",
+   "url": "https://donovansny.com",
+   "name": "Donovan's Pub",
+   "overtureId": "8bd7ac76-5fc3-4f76-80d8-647223031770",
+   "confidence": 1,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/5082226540",
+   "url": "http://www.barrierbrewing.com",
+   "name": "Barrier Brewing Co",
+   "overtureId": "ef0bc5b4-64c5-4bd3-bc6b-a638abf5a082",
+   "confidence": 0.94,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/5087638556",
+   "url": "http://www.artbar.com",
+   "name": "Art Bar",
+   "overtureId": "884bf47b-fc5c-45bf-b548-3351c3ccfee7",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5087641962",
+   "url": "http://thechelseabell.com",
+   "name": "The Chelsea Bell",
+   "overtureId": "afa83e1c-6941-4176-9faf-2cdbe28b4539",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/5093178523",
+   "url": "http://bulbapgrill.com",
+   "name": "Bulbap Grill",
+   "overtureId": "df3d3530-7f52-46c7-9f3f-ce37ac101033",
+   "confidence": 0.97,
+   "metres": 23
+  },
+  {
+   "id": "osm:node/5102233257",
+   "url": "http://mooneyspublichouse.com",
+   "name": "Mooney's Public House",
+   "overtureId": "755a358b-b8a6-40c8-b977-98b73be5e72c",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5134065491",
+   "url": "http://www.firststopinqueens.com",
+   "name": "First Stop Bar & Grill",
+   "overtureId": "f6625383-e671-4ecf-9915-9b7dafc71cb2",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/5136306087",
+   "url": "http://www.wolfhoundnyc.com",
+   "name": "The Wolfhound",
+   "overtureId": "536cc759-f89a-47c0-a7a0-30f23725f76e",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/5149722061",
+   "url": "http://kweenastoria.com",
+   "name": "Kween",
+   "overtureId": "c5f1caae-24cf-46af-a102-5add735832b1",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5161793928",
+   "url": "http://www.basesloadedbar.com",
+   "name": "Bases Loaded Sports Bar",
+   "overtureId": "3428be14-e765-4edd-b832-27f93ad105da",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5175580524",
+   "url": "http://bronxrestaurantguide.com",
+   "name": "Doyle's Pub",
+   "overtureId": "6ff595cf-be9e-4c8a-93cb-03520b578aeb",
+   "confidence": 0.92,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5211691721",
+   "url": "http://www.amplifiedales.com",
+   "name": "Amplified Ale Works",
+   "overtureId": "e9f2d1e7-a72c-4ef2-96f2-cfb89c96f5de",
+   "confidence": 0.22,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5211691722",
+   "url": "https://www.americanjunkiesd.com",
+   "name": "American Junkie",
+   "overtureId": "d462c56e-68ab-4ca4-9188-430ad174110d",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/5213278665",
+   "url": "http://www.cafebaltazar.com",
+   "name": "Cafe Baltazar",
+   "overtureId": "9a860c4d-95a2-4d7a-9a57-8af4a9aa635a",
+   "confidence": 0.92,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/5227425024",
+   "url": "https://thorn.beer",
+   "name": "Thorn Brewing Co.",
+   "overtureId": "e622e2cc-0bd3-4bac-b519-80edabcd28f3",
+   "confidence": 0.94,
+   "metres": 18
+  },
+  {
+   "id": "osm:node/5265748974",
+   "url": "http://bxlrestaurants.com/bxl-zoute.html",
+   "name": "BXL Zoute",
+   "overtureId": "3251d51f-f521-436a-a12f-f08266e44643",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/5286448323",
+   "url": "http://www.kingtaibar.com",
+   "name": "King Tai",
+   "overtureId": "8b0b6d2a-7c60-4df9-a90d-396aec11d27c",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/5298910427",
+   "url": "http://piecesbar.com",
+   "name": "Pieces",
+   "overtureId": "1d13fbc5-2ed6-47b7-8a2a-548ed5156f1c",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5316372809",
+   "url": "https://www.united.com/web/en-US/content/travel/airport/lounge/default.aspx",
+   "name": "United Club",
+   "overtureId": "618bba68-490f-4685-a339-f0e5efa583b9",
+   "confidence": 0.97,
+   "metres": 16
+  },
+  {
+   "id": "osm:node/5350120087",
+   "url": "http://sweet-janes.com",
+   "name": "Sweet Jane's",
+   "overtureId": "2a3c6b1a-a563-4ff9-9f1a-c9d43e0f0266",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5364834478",
+   "url": "http://www.theridgewoodalehouse.net",
+   "name": "The Ridgewood Ale House",
+   "overtureId": "1326e836-a02e-42ca-ab98-d69c41a8a98d",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5365011095",
+   "url": "https://the-windjammer-ny.hub.biz",
+   "name": "The Windjammer",
+   "overtureId": "5433924d-10dc-4df8-b50a-3f5c08a80eb3",
+   "confidence": 1,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/5365021889",
+   "url": "http://www.cozycornerbar.com",
+   "name": "Cozy Corner",
+   "overtureId": "582135e1-5be4-4a07-8812-c067d0e1ca1f",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5379604853",
+   "url": "http://www.gordonbennettbar.com",
+   "name": "Gordon Bennett",
+   "overtureId": "04e57e0b-838a-4303-b8f8-74821876616b",
+   "confidence": 0.92,
+   "metres": 27
+  },
+  {
+   "id": "osm:node/5393321622",
+   "url": "http://www.pocha32.com",
+   "name": "Pocha 32",
+   "overtureId": "eef2ed3e-69df-49a6-8dd1-78405438b2f6",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/540396338",
+   "url": "http://www.suntavernrosellepark.com",
+   "name": "Sun Tavern",
+   "overtureId": "44ac0c3c-0419-4a43-9309-8e1c3f644a53",
+   "confidence": 0.99,
+   "metres": 17
+  },
+  {
+   "id": "osm:node/5413554330",
+   "url": "http://monkeyroomnewyork.net",
+   "name": "Monkey Room",
+   "overtureId": "4ecb6403-7989-4ddf-ac95-5f1f2d1fffb3",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/5414820121",
+   "url": "http://poshbarnyc.com",
+   "name": "Posh Bar & Lounge",
+   "overtureId": "d7619a2d-24ba-48a4-98ea-f92abd1d2bf3",
+   "confidence": 0.77,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/5415631321",
+   "url": "http://mickeyspillanes.com",
+   "name": "Mickey Spillane's",
+   "overtureId": "1da5739c-bbb6-4fd4-90c4-7941163c7114",
+   "confidence": 0.98,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/5415642282",
+   "url": "http://www.parnellsnyc.com",
+   "name": "Parnell's Pub & Restaurant",
+   "overtureId": "13f32ec0-b9c4-45ab-a0dd-d0bdce388e6d",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5417719123",
+   "url": "http://theliveoakqueens.yolasite.com",
+   "name": "The Live Oak",
+   "overtureId": "05abe6b8-fbc4-44da-a4a5-cc2093053b03",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5429181224",
+   "url": "http://ritzbarandlounge.com",
+   "name": "The Ritz Bar and Lounge",
+   "overtureId": "21d27bbb-89be-48cb-bf2e-d294b426ed8c",
+   "confidence": 0.97,
+   "metres": 20
+  },
+  {
+   "id": "osm:node/5431114704",
+   "url": "http://rock-a-rolla.com",
+   "name": "Rocka Rolla",
+   "overtureId": "75f72579-043a-41f8-956f-241472a03f27",
+   "confidence": 0.97,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/5487456734",
+   "url": "https://www.littleevas.com",
+   "name": "Little Eva's",
+   "overtureId": "7b28773b-e1fb-478d-80e7-aba7f8225fcc",
+   "confidence": 0.98,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/5487655877",
+   "url": "http://thecoupenyc.com",
+   "name": "The Coupe",
+   "overtureId": "1949c7a2-6fbd-47ac-a507-b4a7aacf5855",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5488607843",
+   "url": "http://www.xerokamoto.com",
+   "name": "Ombra",
+   "overtureId": "abb05ca5-cbd8-4725-9bd2-e7f173c44eea",
+   "confidence": 0.97,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/550357667",
+   "url": "https://backyardpb.com",
+   "name": "Backyard Kitchen And Tap",
+   "overtureId": "5236c635-b16d-4bc4-85a9-01c860a79753",
+   "confidence": 0.95,
+   "metres": 16
+  },
+  {
+   "id": "osm:node/5526365468",
+   "url": "https://www.anaisbk.com",
+   "name": "Anaïs",
+   "overtureId": "d880e70b-cc80-4e2e-902b-3e0144c6e9c4",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/5529581722",
+   "url": "http://www.highdivesd.com",
+   "name": "The High Dive",
+   "overtureId": "f2a7c0b1-5252-464d-a044-c24a27ce0564",
+   "confidence": 0.98,
+   "metres": 41
+  },
+  {
+   "id": "osm:node/5529581788",
+   "url": "http://roomandboard.com",
+   "name": "Cherrybomb",
+   "overtureId": "c37afddf-113c-431d-aff9-7b632b69d53d",
+   "confidence": 0.92,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5544159819",
+   "url": "http://www.union-grounds.com",
+   "name": "Union Grounds",
+   "overtureId": "12b189db-e123-4ac2-a28e-962d2dad5d12",
+   "confidence": 0.98,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/5550510680",
+   "url": "http://www.elmekkahbar.com",
+   "name": "El Mekkah Bar & Grill",
+   "overtureId": "8ae9cd86-1737-4adf-914c-633142c13f6a",
+   "confidence": 1,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/5551498985",
+   "url": "http://themagiciannewyork.gastrobars.com",
+   "name": "The Magician",
+   "overtureId": "588edc70-fdcc-4101-b844-ba084fd7b8e7",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5611435709",
+   "url": "https://www.maloneyscafe.com",
+   "name": "Maloney's",
+   "overtureId": "e36e5f88-7f9e-46a8-8fa1-5b13496f8487",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/5611592928",
+   "url": "http://www.hartleysnyc.com",
+   "name": "Hartley's",
+   "overtureId": "93a74d2f-7263-4b5a-b609-dcbc00261117",
+   "confidence": 0.96,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5618087854",
+   "url": "http://www.metmuseum.org",
+   "name": "The Great Hall Balcony Cafe",
+   "overtureId": "72d1efae-267d-415c-8b49-b99c31c7acdc",
+   "confidence": 0.92,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/5642451767",
+   "url": "https://cuba-libre.gr",
+   "name": "Cuba Libre",
+   "overtureId": "7151ba9f-01b1-467e-b276-687fc29886ac",
+   "confidence": 0.93,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5642451768",
+   "url": "http://www.tapfield.gr",
+   "name": "Tapfield",
+   "overtureId": "a9c182d0-6976-4e6f-a821-fd5b2f92753e",
+   "confidence": 1,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5642483154",
+   "url": "http://www.okalosolykos.com",
+   "name": "Ο Καλός ο Λύκος",
+   "overtureId": "fb0c92c1-b38f-40e2-8349-21c8b86f63ca",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/5642537836",
+   "url": "http://tramps.ocnk.net",
+   "name": "Tramp",
+   "overtureId": "4d615513-83ae-4325-9b80-c75a3b43e8d6",
+   "confidence": 0.1,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/5642537853",
+   "url": "http://www.aliarman.gr",
+   "name": "A Liar Man",
+   "overtureId": "f2fa4568-71be-4e9f-a522-377e519be082",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5658795721",
+   "url": "http://www.nybarexam.org",
+   "name": "Winners Bar",
+   "overtureId": "d3a8355b-adf7-4915-8dd4-adff0aa93aef",
+   "confidence": 1,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/5662016327",
+   "url": "https://the-shannon-rose-ny.hub.biz",
+   "name": "The Shannon Rose Pub",
+   "overtureId": "8de8f33d-467d-4963-bffa-11a6da45b67a",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/566470081",
+   "url": "https://www.cigarlamesaca.com",
+   "name": "Hoffer's Cigar Bar",
+   "overtureId": "eb7bcfef-4a11-47f5-b7b1-1c4bc063c45f",
+   "confidence": 0.99,
+   "metres": 25
+  },
+  {
+   "id": "osm:node/5678495255",
+   "url": "http://www.enlightenmentwines.com",
+   "name": "Honey's",
+   "overtureId": "eae1bf2d-8894-44dc-b51e-bce2b8687c1b",
+   "confidence": 0.99,
+   "metres": 38
+  },
+  {
+   "id": "osm:node/5683379031",
+   "url": "http://www.thegafnyc.com",
+   "name": "The Gaf",
+   "overtureId": "a2a5e278-1482-474c-beca-95a3cbaf9500",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/5687593715",
+   "url": "https://alfonsos-bar.hub.biz",
+   "name": "Alfonso's Bar",
+   "overtureId": "9abd386c-cd77-4abc-9352-efeb2aae5579",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5698095834",
+   "url": "https://hub-again-bar.hub.biz",
+   "name": "Hub Again Bar",
+   "overtureId": "bc7b1376-9c4d-4eeb-adfe-7eec08094f62",
+   "confidence": 1,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/5709100551",
+   "url": "https://liffy-11-bar.hub.biz",
+   "name": "Liffy II Bar",
+   "overtureId": "ce135cbd-d074-429d-af6b-a45d637534a3",
+   "confidence": 0.99,
+   "metres": 25
+  },
+  {
+   "id": "osm:node/5709611765",
+   "url": "http://www.fantasticrestaurantnyc.com",
+   "name": "fantastic lounge",
+   "overtureId": "846a08db-b659-4593-9e5e-649bb376ca54",
+   "confidence": 0.77,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/5711713030",
+   "url": "http://tabucafeny.com",
+   "name": "Tabu",
+   "overtureId": "e209e33c-6b35-4bcd-8f66-b607f26223e7",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/5715957219",
+   "url": "http://filthydiamondbk.com",
+   "name": "Filthy Diamond",
+   "overtureId": "22b5187b-7d78-43ff-a5fc-23b6bc0a2fb2",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5721473937",
+   "url": "http://www.courtyardalehouse.com",
+   "name": "The Courtyard Ale House",
+   "overtureId": "63d10daf-d023-4f50-ad86-902cd7406c60",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/5733104444",
+   "url": "http://www.chow.com",
+   "name": "Catalina Lounge",
+   "overtureId": "16909440-c03c-406e-91e7-94b60a5db231",
+   "confidence": 0.97,
+   "metres": 19
+  },
+  {
+   "id": "osm:node/5733123577",
+   "url": "http://www.livewirebar.com",
+   "name": "Live Wire",
+   "overtureId": "1e9298ac-3a4b-4ee4-bf4f-e07de5284f31",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5754840578",
+   "url": "http://www.daltonsbarnyc.com",
+   "name": "Dalton's Bar & Grill",
+   "overtureId": "26f2df72-cdb6-4566-b1da-b3e2b767ce18",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5756089922",
+   "url": "http://taqueriastmarksplacenewyork.mybistro.online",
+   "name": "Taqueria St. Marks Place",
+   "overtureId": "be465b3d-1239-4711-a129-46e27599a61d",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/5777945555",
+   "url": "https://buttermilk-bar.hub.biz",
+   "name": "Buttermilk Bar",
+   "overtureId": "ffa9bd80-1a61-44dd-9cdd-5d6e971366cf",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5806583255",
+   "url": "https://www.patentpendingnyc.com",
+   "name": "Patent Pending",
+   "overtureId": "d467bbe6-c84e-4258-9b65-1eb53c521d40",
+   "confidence": 0.98,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/5810746758",
+   "url": "https://www.flyingfoxtavern.com",
+   "name": "The Flying Fox Tavern",
+   "overtureId": "14297e83-a422-4865-aded-3f37e92b81dc",
+   "confidence": 0.97,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5811536128",
+   "url": "http://www.manoverboardbar.com",
+   "name": "Man Overboard Bar",
+   "overtureId": "8984b9d7-0cfb-49f7-b8f1-e59182d43baf",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/5837304268",
+   "url": "http://kinanmbarlounge.com",
+   "name": "Kinanm Lounge",
+   "overtureId": "3be0b89a-3642-46c0-8d10-f6664c3e7d49",
+   "confidence": 0.97,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/5837304282",
+   "url": "http://www.weatherupnyc.com",
+   "name": "Weather Up",
+   "overtureId": "8ab55273-470a-4be9-8320-a523a3f6ade6",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/5844606724",
+   "url": "http://www.onestarnyc.com",
+   "name": "One Star",
+   "overtureId": "4ded47f8-a03b-4d37-8f9d-61b163cadfff",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/5847402986",
+   "url": "https://balzem.com",
+   "name": "Balzem",
+   "overtureId": "187fb2a8-9aad-4939-9fb3-424771b8a745",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5870511658",
+   "url": "http://www.groundswellbrew.com",
+   "name": "Groundswell Brewing Company",
+   "overtureId": "e5f88162-7c23-4800-9607-6b6476272853",
+   "confidence": 0.97,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/5870511675",
+   "url": "http://www.chulavistabrewery.com",
+   "name": "Chula Vista Brewery",
+   "overtureId": "8be68cfc-3b55-4ad0-a0d7-a8f7cd47baa5",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5889477161",
+   "url": "http://www.theastoriatavern.com",
+   "name": "Astoria Tavern",
+   "overtureId": "9f146c99-833c-4868-b920-3042450d0983",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/5897657085",
+   "url": "http://www.thecorkandcraft.com",
+   "name": "The Cork and Craft",
+   "overtureId": "ddd4c3a1-4778-4c76-ad3c-eb5b38535db6",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5932590518",
+   "url": "http://www.maggiereillys.com",
+   "name": "Maggie Reilly's",
+   "overtureId": "788cc489-bdfa-499e-ac64-290afa59c264",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/596227912",
+   "url": "http://www.parkandrecsd.com",
+   "name": "Park & Rec",
+   "overtureId": "4d05f61d-56bc-4b9c-ae51-702501170960",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/596594460",
+   "url": "http://www.kairoa.com",
+   "name": "Kairoa Brewing Company",
+   "overtureId": "e5d2f1c0-8806-4b89-817f-55a35d53acc8",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/596629342",
+   "url": "http://www.novakombucha.com",
+   "name": "Nova Easy Kombucha",
+   "overtureId": "48e16a40-7099-4f7c-ae06-d16c0d487aa1",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/596650915",
+   "url": "http://kilowatt.beer",
+   "name": "Kilowatt Brewing",
+   "overtureId": "11b58cfd-b42d-4ad3-837e-641451d52eca",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/596806788",
+   "url": "http://www.localteambuilder.com/villagepub",
+   "name": "Village Pub",
+   "overtureId": "8f0ec5c9-9626-4158-99f5-d81fccf327a5",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/597068228",
+   "url": "https://www.littlebirdbrewing.com",
+   "name": "Little Bird Brewing",
+   "overtureId": "70b9c2af-6425-4a01-8868-1433a802504c",
+   "confidence": 0.97,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/5976326498",
+   "url": "http://www.small8.gr",
+   "name": "Small8",
+   "overtureId": "3f773e15-86c6-4500-8c36-473f6f7c38af",
+   "confidence": 0.94,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/5976446885",
+   "url": "http://jsqlounge.com",
+   "name": "JSQ Lounge",
+   "overtureId": "204d599a-071e-43ad-bede-7f91f0bb3130",
+   "confidence": 0.88,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/5978556699",
+   "url": "http://www.londonmartinco.com",
+   "name": "London & Martin Co.",
+   "overtureId": "9638cb15-e320-423d-9c7f-658fb02352f0",
+   "confidence": 1,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/5978556750",
+   "url": "https://www.cedarlocal.com",
+   "name": "Cedar Local",
+   "overtureId": "b964ee46-208d-4cd2-8c4e-7061d43dae03",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/5978556751",
+   "url": "http://thebaronessbar.com",
+   "name": "The Baroness Bar",
+   "overtureId": "4256868a-6738-49ae-94bd-2fe2af0b504c",
+   "confidence": 0.96,
+   "metres": 92
+  },
+  {
+   "id": "osm:node/5978557699",
+   "url": "http://theainsworth.com",
+   "name": "The Ainsworth",
+   "overtureId": "1f9a663a-585c-4dd3-93ea-4e548cc7ab96",
+   "confidence": 0.92,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/5987486732",
+   "url": "http://www.usdirectory.com",
+   "name": "Zombie Hut",
+   "overtureId": "3d093e80-42f3-4b21-b1f3-03be8a800a23",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5987486736",
+   "url": "http://www.barelydisfigured.com",
+   "name": "Barely Disfigured",
+   "overtureId": "ae544ccd-07fd-464f-bd5d-092bf909659d",
+   "confidence": 0.95,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/5994163586",
+   "url": "https://www.theshantyatnydc.com",
+   "name": "The Shanty",
+   "overtureId": "89042340-00b9-4d11-a6c7-1894bfd8b81d",
+   "confidence": 0.92,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/5994163587",
+   "url": "http://www.littlebranch.net",
+   "name": "Little Branch",
+   "overtureId": "d920c264-45eb-45f9-ab6a-60a5606c2ccb",
+   "confidence": 0.97,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/6001617585",
+   "url": "http://cocteleriamixteca.com",
+   "name": "Mixteca",
+   "overtureId": "cd61d818-dd57-4447-ac7a-92d8aae52b0c",
+   "confidence": 0.95,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/6030861392",
+   "url": "http://doubledownsaloon.com",
+   "name": "Double Down Saloon",
+   "overtureId": "14dabe09-e900-4ac5-8927-9a056e7d9457",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/6037924843",
+   "url": "http://seawitchnyc.com",
+   "name": "Sea Witch",
+   "overtureId": "c1c52bf6-4ab6-4120-9cf6-41106166a51e",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/6040039686",
+   "url": "http://www.otgexp.com",
+   "name": "Caps Beer Garden",
+   "overtureId": "47fea94c-97ee-435e-93fd-e7c8b429ab25",
+   "confidence": 0.96,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/6040041090",
+   "url": "http://www.otgexp.com",
+   "name": "Wanderlust Burger Bar",
+   "overtureId": "d91b2255-700b-436f-9504-478bacaa5ffc",
+   "confidence": 0.98,
+   "metres": 17
+  },
+  {
+   "id": "osm:node/6040041093",
+   "url": "https://www.united.com/web/en-US/content/travel/airport/lounge/default.aspx",
+   "name": "United Club",
+   "overtureId": "7f260db4-9d2b-43ee-bcec-dd7258054c52",
+   "confidence": 0.98,
+   "metres": 132
+  },
+  {
+   "id": "osm:node/6040128292",
+   "url": "https://hub.united.com/united-war-veteran-mission-accomplished-2641229944.html",
+   "name": "United Polaris Lounge",
+   "overtureId": "3f20bbc8-4f71-41eb-a8ae-cee2365d6bc1",
+   "confidence": 0.93,
+   "metres": 32
+  },
+  {
+   "id": "osm:node/6040659907",
+   "url": "http://recklessbrewing.com",
+   "name": "Reckless Brewing Company",
+   "overtureId": "79073ad2-4fdb-496b-bf5b-16a58c9e04a1",
+   "confidence": 0.92,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/6056356311",
+   "url": "http://www.behance.net",
+   "name": "Behan's Public House",
+   "overtureId": "72d10c77-561b-4a2c-b2b6-74f6b1aa105d",
+   "confidence": 0.96,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/6064292203",
+   "url": "http://shakashakatiki.com",
+   "name": "Shaka Shaka Tiki",
+   "overtureId": "2b00d2c4-c82d-45ba-ad8a-eeac717bf521",
+   "confidence": 0.97,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/6066170497",
+   "url": "http://mind.linksfr.ee",
+   "name": "Mind The Gap",
+   "overtureId": "024c8a5a-4359-435f-8758-b97184fdd913",
+   "confidence": 0.75,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/6066170499",
+   "url": "https://spitjack.gr",
+   "name": "Spit Jack",
+   "overtureId": "81e96cf0-3353-4cf3-8a4d-a08ab8162b20",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/6066170694",
+   "url": "http://www.birdman.gr",
+   "name": "Birdman",
+   "overtureId": "222006c9-427b-4358-8a61-bcc120ddbb5f",
+   "confidence": 1,
+   "metres": 18
+  },
+  {
+   "id": "osm:node/6068989553",
+   "url": "https://www.warehouse.gr",
+   "name": "Warehouse edge",
+   "overtureId": "fe5c1924-02c9-4f7a-a50d-4d088a4a3d64",
+   "confidence": 1,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/6107114925",
+   "url": "https://www.laguardiaairport.com",
+   "name": "La Chula",
+   "overtureId": "a5c4cfe5-3b1c-42e8-a4da-a4bd8a5f2135",
+   "confidence": 0.99,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/6140954576",
+   "url": "http://www.thepigandparrot.com/lastresort",
+   "name": "Pig and Parrot Last Resort",
+   "overtureId": "a3c14b75-2021-4b4e-ad4b-11fd49e49702",
+   "confidence": 0.97,
+   "metres": 0
+  },
+  {
+   "id": "osm:node/6157219531",
+   "url": "http://www.thetailornyc.com",
+   "name": "The Tailor Public House",
+   "overtureId": "8e6a16de-72ef-468b-a14c-30f97295a824",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/6169369165",
+   "url": "http://www.athenakekesnyc.com",
+   "name": "Athena Keke’s",
+   "overtureId": "00007251-9d36-4b81-a400-06be103d35ac",
+   "confidence": 0.31,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/617740843",
+   "url": "http://www.therichardsonnyc.com",
+   "name": "The Richardson",
+   "overtureId": "b50a7c49-4f4a-4ab5-a03e-d2ed81885692",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/6191339187",
+   "url": "http://duckduckbar.com",
+   "name": "Duckduck Bar",
+   "overtureId": "3fcdb3f2-0e66-4c05-a473-c955408811f5",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/6193804935",
+   "url": "http://commontheorysd.com",
+   "name": "Common Theory",
+   "overtureId": "396b4278-4902-459e-9875-8a6483055de5",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/6206438191",
+   "url": "http://www.theimmigrantnyc.com",
+   "name": "The Immigrant",
+   "overtureId": "00ea1f07-b695-426d-8731-3f610c91a207",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/6233954065",
+   "url": "http://maxfish.com",
+   "name": "Max Fish",
+   "overtureId": "b05f47af-e6b1-4c60-af88-5dec1cbb324d",
+   "confidence": 0.92,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/6240730849",
+   "url": "http://fullcirclesaloon.com",
+   "name": "Full Circle Saloon",
+   "overtureId": "2f344952-9e30-4c85-9d46-642ffd7879c7",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/6289069948",
+   "url": "http://stoneandrail.com",
+   "name": "Stone & Rail",
+   "overtureId": "ad497f0d-92bd-49f9-b200-8d201119bd3b",
+   "confidence": 0.94,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/6313226245",
+   "url": "https://www.pretzelsandpints.com",
+   "name": "Pretzels & Pints",
+   "overtureId": "789daf6a-9b60-4db7-aea8-ca623ffac976",
+   "confidence": 0.97,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/6313226248",
+   "url": "https://www.pariahbrewingco.com",
+   "name": "Pariah Brewing Co",
+   "overtureId": "52ab3531-102d-4d3c-b318-c2d4673b09fe",
+   "confidence": 0.92,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/6334493686",
+   "url": "https://www.mathildebrooklyn.com",
+   "name": "Mathilde",
+   "overtureId": "2c25a539-46b1-413f-ae14-93e8ad7e4830",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/6357700542",
+   "url": "http://streetwisebar.gr",
+   "name": "Streetwise",
+   "overtureId": "34e74f93-d3d5-4e66-b3d4-5c7b97031386",
+   "confidence": 0.97,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/6374621558",
+   "url": "http://www.gardensocialli.com",
+   "name": "Garden Social",
+   "overtureId": "48bca759-42e0-4be6-a8d4-0ff6061ce2f2",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/6379666403",
+   "url": "http://www.metropolitanbarny.com",
+   "name": "Metropolitan",
+   "overtureId": "d708cb90-d516-4c7a-91b7-5dea8e24e966",
+   "confidence": 0.97,
+   "metres": 0
+  },
+  {
+   "id": "osm:node/6389702965",
+   "url": "http://www.billymarkswest.com",
+   "name": "Billymark's West",
+   "overtureId": "7db69aa5-3221-4bc9-9b61-eb82df3dd8d9",
+   "confidence": 0.96,
+   "metres": 17
+  },
+  {
+   "id": "osm:node/6442303686",
+   "url": "http://www.le-grandcomptoir.com",
+   "name": "Le Grand Comptoir",
+   "overtureId": "b5627fdd-c166-4e24-a02b-627a26e907b6",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/6473236071",
+   "url": "http://www.sophiescuban.com",
+   "name": "Sophie's",
+   "overtureId": "2611c95d-6da3-4604-896e-5612edcf9cf7",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/6509706542",
+   "url": "https://www.agosearch.com/obsession",
+   "name": "Obsession Bar",
+   "overtureId": "b204c493-9a4c-4437-8196-db6b4a3d6c18",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/6542803860",
+   "url": "http://www.peterdillons.com",
+   "name": "Peter Dillon's Pub",
+   "overtureId": "3706b187-b9b2-455c-a94d-f13f6d991c6a",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/6568369185",
+   "url": "https://www.offthewagonnyc.com",
+   "name": "Off The Wagon",
+   "overtureId": "bd92cfc6-81f3-471c-b463-52ea9cabb975",
+   "confidence": 0.95,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/6582825405",
+   "url": "http://www.belchingbeaver.com/ocean-beach",
+   "name": "Belching Beaver Taproom",
+   "overtureId": "2265e603-53c9-4ef7-a731-9195d0e422a0",
+   "confidence": 0.77,
+   "metres": 21
+  },
+  {
+   "id": "osm:node/6582825413",
+   "url": "http://www.californiawildales.com",
+   "name": "California Wild Ales",
+   "overtureId": "1426482f-9811-4b32-a830-978d1b7772ba",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/6585320575",
+   "url": "http://hydeparkbrewing.com/menu",
+   "name": "Brew House",
+   "overtureId": "a41210da-45c0-421b-9c5f-f0977497f8d2",
+   "confidence": 0.98,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/6597932385",
+   "url": "https://refineryrooftop.com",
+   "name": "Refinery Rooftop",
+   "overtureId": "5b99b86e-fd8b-4101-9e6f-d1fe165f38e5",
+   "confidence": 0.97,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/6606700052",
+   "url": "http://thebroadwaytavern.com",
+   "name": "Broadway Tavern",
+   "overtureId": "cf400713-208d-4e41-bedb-e1803040a0ee",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/6611038946",
+   "url": "http://www.gcpub.com",
+   "name": "Moonlight Pub",
+   "overtureId": "fe29d2ba-1d0e-4235-9a45-605f40403db1",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/6622066087",
+   "url": "https://arlohotels.com",
+   "name": "The Water Tower Bar",
+   "overtureId": "07e10e0f-692c-4f82-88b1-7347b82826fc",
+   "confidence": 1,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/6654478985",
+   "url": "http://topofthehyatt.com",
+   "name": "Top of the Hyatt",
+   "overtureId": "62dd1032-4e34-46b2-afdd-e41684d7478f",
+   "confidence": 0.99,
+   "metres": 44
+  },
+  {
+   "id": "osm:node/6684049777",
+   "url": "http://www.brokenlandbar.com",
+   "name": "Broken Land",
+   "overtureId": "259e7449-7d33-4893-9f9b-1b2588dedb7e",
+   "confidence": 0.96,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/6689828325",
+   "url": "http://www.thehuntressbar.com",
+   "name": "The Huntress",
+   "overtureId": "0f67c175-27ab-4841-8bfd-9d37cd5670e3",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/6736601185",
+   "url": "http://domahar-rock-bar.blogspot.gr",
+   "name": "Domahar Rock Bar",
+   "overtureId": "6e79133e-8f4a-45b9-805f-09655f973874",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/6770073712",
+   "url": "http://onieals.com/contact",
+   "name": "Onieal's",
+   "overtureId": "75c71069-d90a-4978-b97b-bd040544285c",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/6770073738",
+   "url": "http://www.moranshoboken.com",
+   "name": "Moran's Pub",
+   "overtureId": "0d2a2435-ce45-4cfe-ad14-611e3834d7af",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/6778205726",
+   "url": "http://louiseandjerrys.com",
+   "name": "Louise & Jerry's",
+   "overtureId": "5efbc22c-3e7e-4e21-942e-5b4319991a2e",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/6779611373",
+   "url": "http://www.farsidetavern.com",
+   "name": "Farside Tavern",
+   "overtureId": "9be65720-a66d-44e0-9f83-62923b64adee",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/6789145026",
+   "url": "http://www.theshannonhoboken.com",
+   "name": "Wilton House",
+   "overtureId": "e973bd58-c3a2-456b-bbb4-a120c55c0a32",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/6789145067",
+   "url": "http://www.corkcitypub.com",
+   "name": "Cork City Pub",
+   "overtureId": "c8d6bf2b-040a-498d-8dcc-589625561bd8",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/6789145072",
+   "url": "http://www.theshannonhoboken.com",
+   "name": "The Shannon",
+   "overtureId": "3986ca31-5670-4296-8d71-f07ee37adf8e",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/6789145073",
+   "url": "http://www.mcswigganshoboken.com",
+   "name": "McSwiggan's Pub",
+   "overtureId": "5360c473-6934-46b2-b2ba-277538c31146",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/6789145074",
+   "url": "http://theferrymanon1st.com",
+   "name": "The Ferry Man on 1st",
+   "overtureId": "31451e96-aee7-467b-a8cd-7e233d46fd83",
+   "confidence": 0.77,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/6789145078",
+   "url": "http://www.mulligansonfirst.com",
+   "name": "Mulligan's Pub",
+   "overtureId": "eaf71a39-ab28-41ff-ad37-6c1278e0f1f5",
+   "confidence": 0.98,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/6793958751",
+   "url": "http://stingrayloungehoboken.com",
+   "name": "Stingray Lounge",
+   "overtureId": "50bce128-caeb-4b40-9940-b330d418ebfa",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/6797680476",
+   "url": "http://www.finneganshoboken.com",
+   "name": "Finnegan's Pub",
+   "overtureId": "bb3c614f-dbab-48ed-ae91-8ed832eb2bdd",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/6797695385",
+   "url": "http://www.mcmahonsbrownstonebar.com",
+   "name": "The Ale House",
+   "overtureId": "b27597ce-3a3b-4140-a231-fcf524c22e88",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/6808483090",
+   "url": "https://monaghansrvcny.com",
+   "name": "Monaghan's Irish Restaurant",
+   "overtureId": "537dd634-1eb6-45f1-8bbd-8d75ada50a50",
+   "confidence": 0.96,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/6833456285",
+   "url": "https://www.deathave.com",
+   "name": "Death Ave",
+   "overtureId": "791a0aa4-0274-4360-946b-73471b12bde8",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/6839024571",
+   "url": "http://www.elsabarnyc.com",
+   "name": "Elsa",
+   "overtureId": "524e7e6a-b914-437c-9855-7b8454b6831d",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/685710405",
+   "url": "http://www.moonshinebeachsd.com",
+   "name": "Moonshine Beach",
+   "overtureId": "be517e69-2d44-4a9c-946c-31b7e85e4dae",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/6864286536",
+   "url": "http://www.billysbeachcafe.com",
+   "name": "Billy's Beach Cafe",
+   "overtureId": "67474f40-ddf3-48f8-8492-a5f35cfaac01",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/6868367154",
+   "url": "https://lastrowbeerbar.gr",
+   "name": "Last Row Beer Bar",
+   "overtureId": "c395ce2f-8687-4e99-824b-f8f02e2e8529",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/6868465785",
+   "url": "https://www.theshepnj.com",
+   "name": "The Shepherd and the Knucklehead",
+   "overtureId": "ff979bb5-8e8d-4610-81c8-dc049e85d9b4",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/6881203612",
+   "url": "http://darkhorservc.com",
+   "name": "The Dark Horse Tavern",
+   "overtureId": "f56c85f6-8b27-42b3-9404-17fe8d90d5f7",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/6917406686",
+   "url": "http://www.skypro.moscow",
+   "name": "Sky Room",
+   "overtureId": "56688875-bafb-40dd-9c4f-05c61894d80e",
+   "confidence": 0.97,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/6920330316",
+   "url": "http://www.thunderhawkbeer.com",
+   "name": "Thunderhawk Alements",
+   "overtureId": "3731a44b-b945-4b3d-ba50-8253c63fc000",
+   "confidence": 0.78,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/6944119885",
+   "url": "http://www.cantinarooftop.com",
+   "name": "Cantina Rooftop",
+   "overtureId": "e2d6b555-8703-44e8-b785-a9aea8d359b7",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/6960179302",
+   "url": "https://www.croxley.com",
+   "name": "Croxley's Ale House",
+   "overtureId": "19de2de2-5c79-4745-bde9-ccf3eb43ad6c",
+   "confidence": 0.95,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/6972311270",
+   "url": "http://www.barco.gr",
+   "name": "Barco",
+   "overtureId": "2d0b843e-0b22-435e-8a0a-1378e9f8a0d0",
+   "confidence": 0.98,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/7040464286",
+   "url": "http://www.goldenyearsbar.com",
+   "name": "Golden Years",
+   "overtureId": "fea9987a-a94e-4c8a-8501-1da35edc925b",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/7045713638",
+   "url": "https://www.desmondstavernnyc.com",
+   "name": "Desmond's Tavern",
+   "overtureId": "1bc3e350-790b-43ab-a7a4-8a389fbf215b",
+   "confidence": 0.92,
+   "metres": 14
+  },
+  {
+   "id": "osm:node/7047049185",
+   "url": "http://theknickerbocker.com",
+   "name": "St. Cloud Rooftop",
+   "overtureId": "857bb372-7dd4-40db-802c-28f8ce5b0f6c",
+   "confidence": 0.99,
+   "metres": 26
+  },
+  {
+   "id": "osm:node/7047832885",
+   "url": "https://www.spyglassnyc.com",
+   "name": "Spyglass Rooftop Bar",
+   "overtureId": "77357e5f-21c2-42eb-8122-e164a753c25c",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/7048160885",
+   "url": "http://www.pokito.nyc",
+   "name": "Pokito",
+   "overtureId": "516289af-eba5-4c22-aba1-8a707783fb25",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/7048165985",
+   "url": "https://thepolynesiantiki.com",
+   "name": "The Polynesian",
+   "overtureId": "6a649585-79db-47ca-83d4-594b4468d2fe",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/7049483885",
+   "url": "http://www.thenomadhotel.com",
+   "name": "The NoMad Restaurant",
+   "overtureId": "5f9bf77b-0a69-487e-b8dc-1894603256ad",
+   "confidence": 0.97,
+   "metres": 47
+  },
+  {
+   "id": "osm:node/7093921926",
+   "url": "http://www.seansbarandkitchen.com",
+   "name": "Sean's Bar & Kitchen",
+   "overtureId": "87d8f64f-d362-45ce-9180-0279c87c1ab0",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/7124730386",
+   "url": "https://elprezpb.com",
+   "name": "El Prez",
+   "overtureId": "499415e7-82ad-4c39-b06b-a3e3a29d9c20",
+   "confidence": 0.97,
+   "metres": 18
+  },
+  {
+   "id": "osm:node/7159068915",
+   "url": "http://nobodytoldme.nyc",
+   "name": "Nobody Told Me",
+   "overtureId": "4365064f-ab52-42c8-a779-7bd832d0c69a",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/7190374295",
+   "url": "http://www.mojo.gr",
+   "name": "Mojo Club",
+   "overtureId": "f4211240-16b0-4776-bb34-4321c7367d83",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/7194157468",
+   "url": "http://www.rogersofrockaway.com",
+   "name": "Rogers",
+   "overtureId": "6b8721d8-9cb0-46a6-a36f-9d2b0bf7a758",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/7206913935",
+   "url": "http://www.kcgallaghersseacliff.com",
+   "name": "K C Gallaghers",
+   "overtureId": "dc4c9e80-9a95-429d-8741-c1bc5b80e11a",
+   "confidence": 0.97,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/7295135685",
+   "url": "https://jettylbny.com",
+   "name": "Jetty Bar & Grill",
+   "overtureId": "48c5e4dc-bbb3-48a0-95b4-49b5ac0abb5d",
+   "confidence": 0.97,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/7507468160",
+   "url": "http://www.fourfivesix.nyc",
+   "name": "Fourfivesix",
+   "overtureId": "3831a08f-1ece-4019-8f1b-b70323345178",
+   "confidence": 0.77,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/7518971602",
+   "url": "https://talesofales.gr/shop",
+   "name": "Tales of Ales",
+   "overtureId": "126c2eb7-a5d7-4c5c-b9da-802ab8cd991f",
+   "confidence": 1,
+   "metres": 23
+  },
+  {
+   "id": "osm:node/766274764",
+   "url": "http://www.stationtavern.com",
+   "name": "Station Tavern",
+   "overtureId": "95561233-e57c-436c-85fc-f54f2738810f",
+   "confidence": 0.95,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/7726829578",
+   "url": "http://www.jjspubandgrill.com",
+   "name": "JJ's Pub & Grill",
+   "overtureId": "81ca0038-5e39-46cb-892c-aa24f0f274d1",
+   "confidence": 0.99,
+   "metres": 13
+  },
+  {
+   "id": "osm:node/7728198706",
+   "url": "http://poetrybar.blogspot.com",
+   "name": "Poetry Bar",
+   "overtureId": "b07e964b-ef27-4b7f-82eb-27100548db01",
+   "confidence": 0.97,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/778606827",
+   "url": "http://clubmarinabar.com",
+   "name": "Club Marina",
+   "overtureId": "7542686d-a183-45f2-92df-f62819dde79a",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/7820857114",
+   "url": "https://www.duckinnbar.com",
+   "name": "Duck Inn Bar & Grill",
+   "overtureId": "2d637d1c-6ae8-43e3-b9b0-ec0f067f2eca",
+   "confidence": 0.95,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/7847830131",
+   "url": "http://thevillagestation.com",
+   "name": "Village Station",
+   "overtureId": "91f2476e-3bcf-4fe7-b69f-e51369c91cac",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/8232815545",
+   "url": "http://www.machetebeerhouse.com",
+   "name": "Machete Beer House",
+   "overtureId": "73117cc7-f548-442f-9f9e-12c0a5b6afb8",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/8335033421",
+   "url": "http://www.dominieshoek.com",
+   "name": "Dominie's Hoek",
+   "overtureId": "e1dd45b8-dced-4c94-8d4e-235e533b88cc",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/8438585854",
+   "url": "http://www.divebarnyc.com",
+   "name": "Dive 106",
+   "overtureId": "54bf0480-2ab1-4930-afb1-0e104b3b935c",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/8464866745",
+   "url": "http://mikabushwick.com",
+   "name": "Mika",
+   "overtureId": "12c9aca5-5da3-463f-901e-5ad0099440f0",
+   "confidence": 0.94,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/8492147621",
+   "url": "https://www.luanastavern.com",
+   "name": "Luana's Tavern",
+   "overtureId": "6969bc63-8dd4-46c1-a0f6-888dc6fe0427",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/8551226979",
+   "url": "http://www.dalyspubnyc.com",
+   "name": "Daly's Pub",
+   "overtureId": "af368dce-e3db-42a9-886e-aa948b131a11",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/8648127019",
+   "url": "http://bar135.com",
+   "name": "Bar 135",
+   "overtureId": "1a5c1bdc-d047-4d5d-8670-fdd20f36deec",
+   "confidence": 0.94,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/8648127118",
+   "url": "http://puffystavern.com",
+   "name": "Puffy's Tavern",
+   "overtureId": "4e115a06-380a-4e17-9ad1-ddc9758fcce7",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/8766582908",
+   "url": "https://hoppydazesd.com",
+   "name": "Hoppy Daze Tap House",
+   "overtureId": "caeffea2-c01c-4ddf-9890-0edc0f4f927a",
+   "confidence": 0.93,
+   "metres": 75
+  },
+  {
+   "id": "osm:node/8783540101",
+   "url": "http://nolansirishpub.net",
+   "name": "Nolan's Pub",
+   "overtureId": "bc4743ae-944c-469b-9ec4-9f9789c50c29",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/8796776392",
+   "url": "http://nugents-bar.hub.biz",
+   "name": "Nugent's Pub",
+   "overtureId": "299d51ce-8116-4acf-8943-1106bc4ff02f",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/879680036",
+   "url": "http://standingsbar.com",
+   "name": "Standings",
+   "overtureId": "35e9f00b-eec0-4d49-93bb-874730525771",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/879705916",
+   "url": "http://burpcastlenyc.com",
+   "name": "Burp Castle",
+   "overtureId": "9a49fa67-e1e0-4651-b368-8b8c72481e5e",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/8851487788",
+   "url": "https://www.southshorecraftbrewery.com",
+   "name": "South Shore Craft Brewery",
+   "overtureId": "990df36d-6f1a-445e-8f94-f2eb981a187f",
+   "confidence": 0.83,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/8851530502",
+   "url": "http://www.pressboxsportslounge.com",
+   "name": "Press Box Sports Lounge",
+   "overtureId": "638d6799-b106-4b0c-ace4-38ff42052814",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/888527171",
+   "url": "http://www.oharaspubnyc.com/menu.html",
+   "name": "O'Hara's Restaurant and Pub",
+   "overtureId": "2062aac9-138f-4e06-bbfb-5225ba8c757d",
+   "confidence": 0.98,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/8895869966",
+   "url": "https://los2hermanosbklyn.netlify.app",
+   "name": "Los Dos Hermanos",
+   "overtureId": "9bf2da65-2a4f-44ec-882a-d8cfb15a68b1",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/8902290376",
+   "url": "http://www.parkbarnyc.com",
+   "name": "Park Bar",
+   "overtureId": "1b86bc98-a10a-48c8-8c86-d0344505b8b7",
+   "confidence": 0.99,
+   "metres": 36
+  },
+  {
+   "id": "osm:node/8981032240",
+   "url": "http://www.lockyard.biz",
+   "name": "Lock Yard",
+   "overtureId": "0f06924a-f41e-42f3-99fe-c22cf09f72f5",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/9101420017",
+   "url": "http://www.brettosplaka.com",
+   "name": "Brettos",
+   "overtureId": "c59b17bd-be41-4867-a773-1aaac00fb098",
+   "confidence": 1,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/9129974917",
+   "url": "http://www.dantesbar.gr",
+   "name": "Dante's",
+   "overtureId": "5f4e5f41-d840-44fe-a63a-870b17bed02a",
+   "confidence": 0.77,
+   "metres": 16
+  },
+  {
+   "id": "osm:node/9138091002",
+   "url": "http://kettleoffishnyc.com",
+   "name": "Kettle of Fish",
+   "overtureId": "ad9c66d5-eafd-46e6-8042-bf4bf8544420",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/9169938452",
+   "url": "https://celticcornernj.com",
+   "name": "Celtic Corner Restaurant and Pub",
+   "overtureId": "57876b58-c7e8-40a0-a586-bac9b41d1f59",
+   "confidence": 0.99,
+   "metres": 13
+  },
+  {
+   "id": "osm:node/9169938473",
+   "url": "https://blackjackmulligans.wixsite.com/blackjackmulligans",
+   "name": "Blackjack Mulligan's Public House",
+   "overtureId": "b5dda699-103c-4d0b-bbbe-7ae4dcd41a81",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/9215210418",
+   "url": "http://www.blarneystonesandiego.com",
+   "name": "Blarney Stone Pub",
+   "overtureId": "f0037e29-a888-432b-85a3-ed49546fe7b0",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/9215210425",
+   "url": "http://www.thefield.com",
+   "name": "The Field Irish Pub",
+   "overtureId": "2fad46a7-a9e2-4d4e-9511-4fb253a82c46",
+   "confidence": 0.97,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/925950706",
+   "url": "https://www.fultongrand.com",
+   "name": "Fulton Grand",
+   "overtureId": "a4a76df9-6bbf-435d-8ef0-6bceb1616faf",
+   "confidence": 0.96,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/9315705176",
+   "url": "http://www.newarklocalbeer.com",
+   "name": "Newark Local Beer",
+   "overtureId": "e2ce0de7-3505-477b-a769-e5d878b53837",
+   "confidence": 1,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/9330877224",
+   "url": "https://www.doglegbrewingco.com",
+   "name": "Dogleg Brewing Company",
+   "overtureId": "601980c5-936b-49f4-8ee6-0d913623fc35",
+   "confidence": 0.99,
+   "metres": 94
+  },
+  {
+   "id": "osm:node/9357102719",
+   "url": "https://www.creativecreaturebrewing.com",
+   "name": "Creative Creature Brewing Company",
+   "overtureId": "30c6f3ee-d7b4-4777-b50e-00a5740cc241",
+   "confidence": 0.95,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/9386435255",
+   "url": "http://www.roostercafe.gr",
+   "name": "Rooster",
+   "overtureId": "dfb5e821-5049-406a-ad69-4fa79dd17651",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/9388214991",
+   "url": "https://www.ziba.gr",
+   "name": "Ziba",
+   "overtureId": "33912ce8-4473-4a01-b5bc-89d3af9e3913",
+   "confidence": 0.98,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/9404701874",
+   "url": "http://www.winewitheleni.com",
+   "name": "Wine With Eleni",
+   "overtureId": "4e5a6c42-16b4-4053-81a5-7cc2ba840e75",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:node/9456622417",
+   "url": "http://www.rollinfoxes.gr",
+   "name": "Blue Fox",
+   "overtureId": "f32cf027-5e82-4b3b-8f71-59d5aacbaeec",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:node/9477495800",
+   "url": "http://www.coyotecarlsbad.com",
+   "name": "Coyote Bar & Grill",
+   "overtureId": "3d3b1fac-4461-44f4-b609-206aa37f4eb6",
+   "confidence": 0.97,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/9506639903",
+   "url": "http://www.bltfish.com",
+   "name": "Fish Bar",
+   "overtureId": "ffb17a1c-b8d6-44a3-b8bd-18e53f309d25",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/9555199603",
+   "url": "https://www.wanderingbarman.com",
+   "name": "Wandering Barman",
+   "overtureId": "d0e22f3c-75af-4e16-a3cd-e0fea6d51d48",
+   "confidence": 0.97,
+   "metres": 31
+  },
+  {
+   "id": "osm:node/9578260090",
+   "url": "https://www.thegraymarenyc.com",
+   "name": "The Gray Mare",
+   "overtureId": "ade6108d-bd9e-4fed-a4b1-69c4e558bec8",
+   "confidence": 0.99,
+   "metres": 15
+  },
+  {
+   "id": "osm:node/9583805198",
+   "url": "http://www.theemersonbar.com",
+   "name": "The Emerson",
+   "overtureId": "106ca31c-6e76-4394-98e9-e3b2d4a22ca5",
+   "confidence": 0.97,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/9621031446",
+   "url": "http://www.manorhouse.gr",
+   "name": "Manor House",
+   "overtureId": "a0820c56-3ec5-4767-83a2-199dd6297297",
+   "confidence": 0.95,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/9624734517",
+   "url": "http://www.zinglee.gr",
+   "name": "Zinglee",
+   "overtureId": "5e3c5057-2aa5-4244-8638-53a0eb6e0bb4",
+   "confidence": 0.77,
+   "metres": 30
+  },
+  {
+   "id": "osm:node/9655048217",
+   "url": "http://www.katanakitten.com",
+   "name": "Katana Kitten",
+   "overtureId": "b692a9a6-65e0-4293-b038-45ee8d8b1aaa",
+   "confidence": 0.99,
+   "metres": 7
+  },
+  {
+   "id": "osm:node/9655078609",
+   "url": "http://whitestarbar.com",
+   "name": "White Star",
+   "overtureId": "286d9744-f76f-45b1-99e0-afac1f61b644",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:node/965699425",
+   "url": "http://hamiltonstavern.com",
+   "name": "Hamilton's Tavern",
+   "overtureId": "01d8e79b-f54b-4e0c-8320-7d4eda405ef0",
+   "confidence": 0.7,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/9661577656",
+   "url": "http://www.greenehook.com",
+   "name": "Greene Hook Bar and Kitchen",
+   "overtureId": "2dc89ae8-ba9c-47b8-acec-5e3040360313",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/9661577657",
+   "url": "http://rooftopxp.com",
+   "name": "RoofTop at Exchange Place",
+   "overtureId": "2fc3e439-4298-465c-a091-3d6b5b7fd7c5",
+   "confidence": 0.99,
+   "metres": 31
+  },
+  {
+   "id": "osm:node/9671893391",
+   "url": "http://www.nyjarbar.com",
+   "name": "The Jar Bar",
+   "overtureId": "bf838f78-9843-49ac-ac5a-0d783bb6d163",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/9673089865",
+   "url": "http://pinkmetalbk.com",
+   "name": "Pink Metal",
+   "overtureId": "1f968ec0-567d-4365-990e-001783e3a0b8",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/9688199169",
+   "url": "http://www.connollysrbny.com",
+   "name": "Connolly's Bar",
+   "overtureId": "d5c7b2ef-215d-477c-a015-c7a9e3882441",
+   "confidence": 0.97,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/9694850917",
+   "url": "http://snafubarnyc.com",
+   "name": "Snafu",
+   "overtureId": "ee495cc6-0cd0-4950-b12f-68d2c156d4fb",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/9719202412",
+   "url": "http://www.guthrieinnnyc.com",
+   "name": "The Guthrie Inn",
+   "overtureId": "c23013da-c78f-4f35-806e-0629ebf864a6",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:node/9736034061",
+   "url": "http://www.sweetandvicious.nyc",
+   "name": "Sweet and Vicious",
+   "overtureId": "8b535933-a1a1-4f37-9f92-29d37bcae71d",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/9740301753",
+   "url": "http://www.lacasaazul.gr",
+   "name": "La Casa Azul",
+   "overtureId": "85ab7571-1288-432b-8a07-841b969df397",
+   "confidence": 1,
+   "metres": 3
+  },
+  {
+   "id": "osm:node/9780522586",
+   "url": "http://www.the-harp.com",
+   "name": "The Harp Bar",
+   "overtureId": "a8c60445-06f5-46a4-8304-7d236483ada2",
+   "confidence": 1,
+   "metres": 1
+  },
+  {
+   "id": "osm:node/9809664817",
+   "url": "http://www.skyfallbar.gr",
+   "name": "Skyfall",
+   "overtureId": "f10d0711-3d57-4937-bb50-05a8ec509271",
+   "confidence": 0.98,
+   "metres": 9
+  },
+  {
+   "id": "osm:node/9811490180",
+   "url": "https://www.coneyisland.com/freakbar",
+   "name": "Freak Bar",
+   "overtureId": "f135ab87-be12-4324-b8b6-93c7646c9fa5",
+   "confidence": 0.95,
+   "metres": 8
+  },
+  {
+   "id": "osm:node/9934384060",
+   "url": "http://sixpointspub.com",
+   "name": "Six Points Pub",
+   "overtureId": "1ae7207a-bb65-4051-860c-1249bba044c2",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:node/9939892552",
+   "url": "http://exit13lounge.com",
+   "name": "Exit 13 Lounge",
+   "overtureId": "f8fe22c1-23f3-465b-acb3-d5520972afd8",
+   "confidence": 0.92,
+   "metres": 62
+  },
+  {
+   "id": "osm:node/9978637389",
+   "url": "http://www.whiskeytownbar.com",
+   "name": "Whiskey Town",
+   "overtureId": "40e4c397-30aa-491a-aed1-981916507345",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:node/9993249848",
+   "url": "https://vsvwinebars.com",
+   "name": "Vin Sur Vingt",
+   "overtureId": "eb959920-946b-4156-a337-0104d62b6a98",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:node/9995781426",
+   "url": "http://abbeyspubgrill.com",
+   "name": "Abbey's Pub",
+   "overtureId": "0199161d-2f54-4ec0-88ae-5513c02f3f6d",
+   "confidence": 0.97,
+   "metres": 6
+  },
+  {
+   "id": "osm:way/104949565",
+   "url": "http://greendragontavernca.com",
+   "name": "Green Dragon Tavern & Museum",
+   "overtureId": "402edd15-6b91-4bfd-8491-790f3bae9258",
+   "confidence": 0.99,
+   "metres": 20
+  },
+  {
+   "id": "osm:way/1068826401",
+   "url": "https://thesaddlebar.com",
+   "name": "Saddle Bar",
+   "overtureId": "0eff4ade-3d87-4ca7-8834-632ab4b941f9",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:way/1070716924",
+   "url": "http://www.townpub.com",
+   "name": "Town Pub",
+   "overtureId": "2bfb6e2e-b093-4541-8399-c2316b75ca9c",
+   "confidence": 0.99,
+   "metres": 20
+  },
+  {
+   "id": "osm:way/1073233725",
+   "url": "http://www.kellystavern.com",
+   "name": "Kelly's Tavern",
+   "overtureId": "afab39f8-87d2-4a7f-a863-474cf7293c5c",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:way/1107890572",
+   "url": "http://www.stonebrewing.com/visit/airport",
+   "name": "Stone Brewing",
+   "overtureId": "36011fe4-c781-4da1-8e15-441002516313",
+   "confidence": 0.97,
+   "metres": 5
+  },
+  {
+   "id": "osm:way/1108355443",
+   "url": "http://www.airspacelounge.com",
+   "name": "Aspire Lounge",
+   "overtureId": "4fa0bd2e-6335-4a17-887a-b276d2cb01b7",
+   "confidence": 1,
+   "metres": 7
+  },
+  {
+   "id": "osm:way/1108377279",
+   "url": "https://www.san.org",
+   "name": "Prado at the Airport",
+   "overtureId": "5d2401d8-6af6-4ccd-9a99-dca60eb07da0",
+   "confidence": 0.97,
+   "metres": 7
+  },
+  {
+   "id": "osm:way/1124358709",
+   "url": "http://www.thegardenusa.com",
+   "name": "The Garden",
+   "overtureId": "98e721bb-14da-4d19-b006-efe85b983df3",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:way/1125710035",
+   "url": "https://www.barndininganddancing.com",
+   "name": "The Barn",
+   "overtureId": "6edc25bb-7e47-4e69-8734-94d4b6980ff8",
+   "confidence": 0.99,
+   "metres": 26
+  },
+  {
+   "id": "osm:way/1152262011",
+   "url": "https://1730winebar.com/contact",
+   "name": "1730 Wine Bar and Eats",
+   "overtureId": "b40fa5ec-d4d0-426c-8fe4-d828ad625fbf",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:way/1179638115",
+   "url": "http://www.terminalonesportsbar.com",
+   "name": "Terminal One Sports Bar",
+   "overtureId": "be5aa7aa-09e5-4fb2-b793-b0bc0823b6ba",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:way/1187338946",
+   "url": "http://www.bolerosnort.com",
+   "name": "Bolero Snort Brewery and Tasting Room",
+   "overtureId": "d2d9b2f5-c33d-4da6-a620-fc7c3bafa0bc",
+   "confidence": 0.99,
+   "metres": 19
+  },
+  {
+   "id": "osm:way/1187801881",
+   "url": "http://www.thetiesbar.com",
+   "name": "The Ties at Woodford Hall",
+   "overtureId": "be959c15-200c-4dca-899f-567a1ed47b63",
+   "confidence": 0.99,
+   "metres": 13
+  },
+  {
+   "id": "osm:way/1187803138",
+   "url": "https://www.tommyfoxs.com",
+   "name": "Tommy Fox's Public House",
+   "overtureId": "dafd2726-4a77-4c18-8f18-2a3ff599b694",
+   "confidence": 0.99,
+   "metres": 15
+  },
+  {
+   "id": "osm:way/1242013166",
+   "url": "http://theringsidepub.com",
+   "name": "Ringside Pub",
+   "overtureId": "92c07eb8-cb7b-4d1e-bf87-d554bf5fda4f",
+   "confidence": 0.96,
+   "metres": 15
+  },
+  {
+   "id": "osm:way/1242210289",
+   "url": "http://www.bancroftbar.com",
+   "name": "The Bancroft Bar",
+   "overtureId": "622e267b-b4ba-464c-a0a9-d04393a3dd81",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:way/1272919827",
+   "url": "https://www.dowlingspub.com",
+   "name": "Dowling's Irish Pub and Restaurant",
+   "overtureId": "c21667a9-1f8a-45ad-adcc-551059f86106",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:way/131923861",
+   "url": "http://www.karlstrauss.com",
+   "name": "Karl Strauss Brewing Company",
+   "overtureId": "2336257e-e239-4ca3-87b8-6592bbd09a35",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:way/1320115939",
+   "url": "http://www.theboathousepubbelleville.com",
+   "name": "JK's Boathouse",
+   "overtureId": "b811a289-9698-4a81-b019-0ff02f5b22e0",
+   "confidence": 1,
+   "metres": 3
+  },
+  {
+   "id": "osm:way/1423651436",
+   "url": "https://www.foxpointfarms.com/artisans/fox-point-brewing",
+   "name": "Fox Point Brewing",
+   "overtureId": "45d5f8e7-bd28-413a-8370-426c6a287b03",
+   "confidence": 0.77,
+   "metres": 47
+  },
+  {
+   "id": "osm:way/1452501275",
+   "url": "https://grovers-tavern.hub.biz",
+   "name": "Grovers Tavern",
+   "overtureId": "2b216e96-6bdc-4b67-8473-b2e19478b09d",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:way/1454283337",
+   "url": "http://www.thetowerbar.com",
+   "name": "The Tower Bar",
+   "overtureId": "fe81f8b6-964b-4c1a-9b76-6d21f33f2c53",
+   "confidence": 0.96,
+   "metres": 3
+  },
+  {
+   "id": "osm:way/228722189",
+   "url": "https://locomotiva-cooperativa.org",
+   "name": "Locomotiva Cooperativa",
+   "overtureId": "f08aafb1-74f6-418e-a73b-fd22a89d21b0",
+   "confidence": 0.98,
+   "metres": 6
+  },
+  {
+   "id": "osm:way/241846437",
+   "url": "http://dickandjanesbk.com",
+   "name": "Dick and Jane's",
+   "overtureId": "e3bd1608-dd8c-40c3-987d-15ff50ce986f",
+   "confidence": 0.97,
+   "metres": 1
+  },
+  {
+   "id": "osm:way/249632988",
+   "url": "http://www.rullosbrooklyn.com",
+   "name": "Rullo's",
+   "overtureId": "d7c85ca6-9a2a-45e7-b501-9878a7fe80f3",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:way/249665003",
+   "url": "http://www.houstonhallny.com",
+   "name": "Houston Hall",
+   "overtureId": "1b8262c0-ce73-4e4b-9113-a44691754b57",
+   "confidence": 0.99,
+   "metres": 18
+  },
+  {
+   "id": "osm:way/265560955",
+   "url": "http://www.citybistrohobokennj.com",
+   "name": "City Bistro",
+   "overtureId": "e4eb6f73-3f45-4f55-accc-098d74f7788c",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:way/266269096",
+   "url": "http://www.churchillspub.us",
+   "name": "Churchill's Pub and Grille",
+   "overtureId": "a7248b17-cb60-4073-b15d-0983383a7edf",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:way/271807581",
+   "url": "https://covelounge.com",
+   "name": "Cove Lounge",
+   "overtureId": "9113b8fb-7280-469d-a619-922e91c11f62",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:way/280118573",
+   "url": "http://www.berryparkbk.com",
+   "name": "Berry Park",
+   "overtureId": "71fb3cd5-30c4-4694-af89-c45e8bd723b3",
+   "confidence": 0.97,
+   "metres": 14
+  },
+  {
+   "id": "osm:way/284859625",
+   "url": "http://www.usopen.org",
+   "name": "Grey Goose",
+   "overtureId": "3c910b98-70eb-4911-a8c9-8081edca7813",
+   "confidence": 0.45,
+   "metres": 22
+  },
+  {
+   "id": "osm:way/312354284",
+   "url": "http://www.therookerybar.com",
+   "name": "The Rookery",
+   "overtureId": "1761b375-98ab-45fa-915d-df0f0d1927a4",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:way/313431652",
+   "url": "http://www.thegreatnotchinn.com",
+   "name": "Great Notch Inn",
+   "overtureId": "f0b006eb-fb3b-4c1d-aa2f-acc390bbb606",
+   "confidence": 0.99,
+   "metres": 6
+  },
+  {
+   "id": "osm:way/31806579",
+   "url": "http://www.lionssharesd.com",
+   "name": "The Lion's Share",
+   "overtureId": "d6b02b7f-d622-434d-a210-e61fe0ea2f78",
+   "confidence": 0.99,
+   "metres": 8
+  },
+  {
+   "id": "osm:way/31842628",
+   "url": "https://thewerewolf.net",
+   "name": "Werewolf",
+   "overtureId": "eefad4c2-91f2-466f-8511-289a548a979e",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:way/328924327",
+   "url": "http://teddyboy.gr",
+   "name": "Teddy Boy",
+   "overtureId": "ab2e40e7-adc8-43de-af50-f7d8ad86a070",
+   "confidence": 0.85,
+   "metres": 7
+  },
+  {
+   "id": "osm:way/363141081",
+   "url": "http://coronadobrewing.com",
+   "name": "Coronado Brewing Company",
+   "overtureId": "074da311-528c-4e71-a4d4-a5acc6263e3f",
+   "confidence": 0.97,
+   "metres": 23
+  },
+  {
+   "id": "osm:way/379238339",
+   "url": "http://www.doctor-computer.com",
+   "name": "Doctor's Cave Lounge",
+   "overtureId": "d4f863f7-6527-49c2-9a9d-d4109fb69db2",
+   "confidence": 0.92,
+   "metres": 9
+  },
+  {
+   "id": "osm:way/379379733",
+   "url": "https://the-river-terrace.hub.biz",
+   "name": "Terrace Inn",
+   "overtureId": "258f1855-956d-498e-8785-a5a51fceb803",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:way/379961750",
+   "url": "http://los-primos-bar-liquor.poi.place",
+   "name": "Los Primos Bar & Liquor",
+   "overtureId": "f7faaef6-e457-4e51-b56e-3ec564fa1d9b",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:way/396834002",
+   "url": "https://www.pauliesbrickhouse.com",
+   "name": "Paulie's Brickhouse",
+   "overtureId": "92758754-0a7c-4590-a868-5c24c246171a",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:way/404151415",
+   "url": "http://www.boarcrossn.net",
+   "name": "Boar Cross'n",
+   "overtureId": "6e7f6bd4-ce7a-4a15-b7f9-3c12e5901bc6",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
+   "id": "osm:way/414503835",
+   "url": "http://www.valevale.gr",
+   "name": "Vale Vale",
+   "overtureId": "38b101b7-267a-4ecd-bd4e-c4a813a25a8d",
+   "confidence": 0.98,
+   "metres": 8
+  },
+  {
+   "id": "osm:way/414600928",
+   "url": "http://www.leroi.gr",
+   "name": "Le Roi",
+   "overtureId": "8fd95505-b5ae-46b4-b47d-ee546c741e06",
+   "confidence": 0.99,
+   "metres": 22
+  },
+  {
+   "id": "osm:way/435067222",
+   "url": "http://krakencardiff.com",
+   "name": "The Kraken",
+   "overtureId": "9d010847-44a0-4148-b603-d95cd642dd69",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:way/437768225",
+   "url": "http://www.blitzsportsbar.com",
+   "name": "Blitz Sportsbar",
+   "overtureId": "7f855916-531c-4b10-a7f5-33b8efe1cb93",
+   "confidence": 0.99,
+   "metres": 15
+  },
+  {
+   "id": "osm:way/443261093",
+   "url": "http://treadwellpark.com",
+   "name": "Treadwell Park",
+   "overtureId": "767f8cd8-6310-4add-8a47-266dfc3d7cfe",
+   "confidence": 0.99,
+   "metres": 14
+  },
+  {
+   "id": "osm:way/456202867",
+   "url": "http://www.kanaria.gr",
+   "name": "Τα Κανάρια",
+   "overtureId": "9b536398-603a-4d27-8351-4404f50681f9",
+   "confidence": 0.99,
+   "metres": 4
+  },
+  {
+   "id": "osm:way/469618759",
+   "url": "http://bens-bar.edan.io",
+   "name": "Ben's Bar",
+   "overtureId": "51327892-28eb-42a9-abc9-df8e8686e47a",
+   "confidence": 0.99,
+   "metres": 20
+  },
+  {
+   "id": "osm:way/474475226",
+   "url": "http://www.theriversideinn.com",
+   "name": "Riverside Inn Bar",
+   "overtureId": "a926a71a-0f41-40ae-9c86-1fe7dfa395a3",
+   "confidence": 0.99,
+   "metres": 5
+  },
+  {
+   "id": "osm:way/501817767",
+   "url": "https://www.oldetradingpost.com",
+   "name": "Olde Trading Post",
+   "overtureId": "e857c0b5-9d38-4316-becd-bd3dc6de86b3",
+   "confidence": 0.97,
+   "metres": 2
+  },
+  {
+   "id": "osm:way/545116253",
+   "url": "http://doghouse-saloon.com",
+   "name": "Dog House Saloon and Grill",
+   "overtureId": "5801a358-4937-4a0f-aa5d-63fd52410b21",
+   "confidence": 0.97,
+   "metres": 8
+  },
+  {
+   "id": "osm:way/549619388",
+   "url": "https://www.coronadobrewing.com",
+   "name": "Coronado Brewing Company | Imperial Beach Restaurant",
+   "overtureId": "d070989f-504c-4ab9-9a86-ba8dfabf6f14",
+   "confidence": 0.99,
+   "metres": 15
+  },
+  {
+   "id": "osm:way/554752757",
+   "url": "http://sharkyswingsnj.com",
+   "name": "Sharky's Wings & Raw Bar",
+   "overtureId": "cac8a994-a60a-4493-8e86-5f398aed0651",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:way/564390807",
+   "url": "http://www.brew30.com",
+   "name": "Brew30 California Taps",
+   "overtureId": "9e236962-3073-4016-9a2b-acdc3800c4bd",
+   "confidence": 0.92,
+   "metres": 18
+  },
+  {
+   "id": "osm:way/614553012",
+   "url": "http://fernsidebar.com",
+   "name": "Fernside",
+   "overtureId": "0c2e074c-005e-4512-8df9-65b8ee80407b",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:way/623243919",
+   "url": "http://dalibunion.com",
+   "name": "Liberty Tavern",
+   "overtureId": "a0013bea-e85e-4533-8db8-00f998e98abb",
+   "confidence": 0.96,
+   "metres": 7
+  },
+  {
+   "id": "osm:way/623695634",
+   "url": "http://brighteyebeerco.com",
+   "name": "Bright Eye Beer Co.",
+   "overtureId": "82fa5529-d41b-4772-8294-7b7bd40c329e",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:way/634014389",
+   "url": "http://www.hackensackbrewing.com",
+   "name": "Hackensack Brewing",
+   "overtureId": "2b69a18e-b642-4100-b22f-f2ce4cf6fdc4",
+   "confidence": 0.9,
+   "metres": 11
+  },
+  {
+   "id": "osm:way/661083579",
+   "url": "https://www.draftrepubliccarlsbad.com",
+   "name": "Draft Republic",
+   "overtureId": "9831c878-1668-448c-8cd4-df625c696cec",
+   "confidence": 0.97,
+   "metres": 11
+  },
+  {
+   "id": "osm:way/664632831",
+   "url": "http://merrionsquarepubnewyork.24cafes.com",
+   "name": "Merrion Square Pub",
+   "overtureId": "d0ca1365-381a-4c5d-9e80-ccfd67017fad",
+   "confidence": 0.99,
+   "metres": 18
+  },
+  {
+   "id": "osm:way/682022608",
+   "url": "http://www.barramericana.com",
+   "name": "Bar Americana",
+   "overtureId": "7599b700-2204-4dcd-94d8-01293662e46b",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:way/719515110",
+   "url": "http://www.yeolderathskeller.com",
+   "name": "Ye Olde Rathskeller",
+   "overtureId": "0731d10b-ffe9-42d3-af9b-5bcd5540280b",
+   "confidence": 0.98,
+   "metres": 11
+  },
+  {
+   "id": "osm:way/772207318",
+   "url": "http://www.meritagebar.com",
+   "name": "Meritage Wine Bar",
+   "overtureId": "6978f63c-f8a1-4784-880d-171a65d37711",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:way/841522065",
+   "url": "http://barlees.us",
+   "name": "Bar'Lees",
+   "overtureId": "abd31548-0167-4cdc-be78-5f908153bca7",
+   "confidence": 0.72,
+   "metres": 24
+  },
+  {
+   "id": "osm:way/959130335",
+   "url": "http://www.rabbitholesd.com",
+   "name": "The Rabbit Hole",
+   "overtureId": "6c36515f-75a8-432d-a1d5-d96174f1f317",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:way/959149043",
+   "url": "http://www.whistlestopbar.com",
+   "name": "Whistle Stop Bar",
+   "overtureId": "d3300876-e071-4bae-aa93-cd61b688fc06",
+   "confidence": 0.99,
+   "metres": 2
+  },
+  {
+   "id": "osm:way/959161055",
+   "url": "http://www.u31bar.com",
+   "name": "U-31",
+   "overtureId": "6cfb09d7-c958-46b5-b1ea-18a43fd3ac4c",
+   "confidence": 0.99,
+   "metres": 9
+  },
+  {
+   "id": "osm:way/959687893",
+   "url": "http://www.deoromineco.com",
+   "name": "De Oro Mine Co.",
+   "overtureId": "c2b7a7b9-d465-439c-842f-b10b73e2ca9a",
+   "confidence": 0.99,
+   "metres": 19
+  },
+  {
+   "id": "osm:way/962902180",
+   "url": "http://www.montclairbrewery.com",
+   "name": "Montclair Brewery",
+   "overtureId": "cc9d1a89-72b1-41df-990d-daa5761cc9c0",
+   "confidence": 0.99,
+   "metres": 1
+  },
+  {
+   "id": "osm:way/975290224",
+   "url": "https://www.havanasocialnyc.com",
+   "name": "Havana Social",
+   "overtureId": "b218503e-aaf8-4fa6-9765-e85365a4efc4",
+   "confidence": 0.99,
+   "metres": 11
+  },
+  {
+   "id": "osm:way/978623824",
+   "url": "http://www.olddog.gr",
+   "name": "Old Dog",
+   "overtureId": "44cc2a76-181e-4cf6-a4ce-27f9ee426c66",
+   "confidence": 0.99,
+   "metres": 12
+  },
+  {
+   "id": "osm:way/991342591",
+   "url": "http://www.shortwaysbarn.com",
+   "name": "Shortway's Barn",
+   "overtureId": "c3b6c37c-dd79-4f3b-8446-cecacdfe76ab",
+   "confidence": 0.99,
+   "metres": 10
+  },
+  {
+   "id": "osm:way/995061689",
+   "url": "http://www.blarneystoneec.kk5.org",
+   "name": "Blarney Stone Pub",
+   "overtureId": "c8fd0bc3-f0c2-4197-af81-3b832064fa64",
+   "confidence": 0.99,
+   "metres": 10
+  }
+ ]
+}

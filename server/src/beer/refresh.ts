@@ -7,6 +7,7 @@ import { BEER_STATUS_SOURCES, REGIONS, regionAt, type RegionId } from '@gib/shar
 import { haversineMiles } from '../pricing/engine.ts';
 import { fetchOsmVenues } from './osm.ts';
 import { crawlVenueSites } from './websites.ts';
+import { applyWebsiteHints, type HintsFile, type WebsiteHint } from './hints.ts';
 import { inGreece } from '../hours.ts';
 
 /**
@@ -79,10 +80,25 @@ export function loadSeed(venues: BeerVenue[], file = SEED_FILE): { venues: BeerV
   return { venues: newVenues, prices, happyHours };
 }
 
+/** website-hints.json: websites for places OpenStreetMap lists without one, found by matching them to Overture Maps (scripts/overture-websites). */
+export const HINTS_FILE = resolve(here, '../../website-hints.json');
+export function loadHints(file = HINTS_FILE): WebsiteHint[] {
+  if (!existsSync(file)) return [];
+  try {
+    return (JSON.parse(readFileSync(file, 'utf8')) as HintsFile).hints ?? [];
+  } catch (e) {
+    console.warn(`[beer hints] couldn't read ${file}: ${(e as Error).message}`);
+    return [];
+  }
+}
+
+/** Hand-entered places and prices, and the hinted websites. Run after every OpenStreetMap load (which overwrites places). */
 export function applySeed() {
   const seed = loadSeed(beerRepo.venues());
   beerRepo.upsertVenues(seed.venues);
   beerRepo.replaceFromSource(['seed', 'team'], seed.prices, seed.happyHours);
+  const hinted = applyWebsiteHints(beerRepo.venues(), loadHints());
+  if (hinted.length) beerRepo.upsertVenues(hinted);
 }
 
 const inArea = (a: BeerArea, v: { lat: number; lng: number }) => haversineMiles(a.lat, a.lng, v.lat, v.lng) <= a.miles;

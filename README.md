@@ -122,6 +122,7 @@ If a source fails, its last good data is kept, and the ↻ status shows which so
 - **`websites.ts` + `extract.ts`:** reads each bar's homepage plus up to 3 likely pages (happy hour / specials / menu) and pulls out times, days and beer prices.
   - It deliberately skips anything it isn't sure about: wine, soda, food, pitchers, "$2 off".
   - The original text is shown as fine print with a source link.
+- **`server/website-hints.json`:** websites for places OpenStreetMap lists without one (about 80% of bars), found by matching them to **Overture Maps** places (open data, © Overture Maps Foundation, CDLA-Permissive-2.0; see `scripts/overture-websites/README.md`). A hinted site is only read if its page names the place.
 - **User reports:** the "Report a price" button. These are stored on the server and labeled "Reported N days ago".
 - **`server/beer-seed.json`:** hand-entered places and deals, committed to git. Instructions are inside the file.
 

@@ -1,6 +1,7 @@
 import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
 import { extractEuroHappyHour, extractHappyHour, extractSpecials, htmlToText, parseDays, parseEuroPrices, parseMenuSections, parsePrices, type FoundFood } from './extract.ts';
 import { MAX_PDF_BYTES, OcrSession, pdfLinks, pdfToText } from './pdf.ts';
+import { looksLikeVenue } from './hints.ts';
 
 /**
  * Crawl of bar / brewery / restaurant websites: the homepage plus every page of the site's own menu bar
@@ -155,7 +156,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   const readPdfs = opts.pdfs ?? true;
   const ocr = readPdfs && (opts.ocrPages ?? 30) > 0 ? new OcrSession(eur ? 'eng+ell' : 'eng', opts.ocrPages ?? 30) : null;
   const renderer = new Renderer(opts.renderPages ?? 40);
-  let pdfsRead = 0, pdfsOcr = 0, rendered = 0, pagesRead = 0, foodFound = 0, failedSites = 0;
+  let pdfsRead = 0, pdfsOcr = 0, rendered = 0, pagesRead = 0, foodFound = 0, failedSites = 0, wrongSite = 0;
   const hhOf = eur ? extractEuroHappyHour : extractHappyHour;
   const menuPrices = (text: string) => (eur ? parseEuroPrices(text, false) : parsePrices(text, false));
   const tag = eur ? { currency: 'EUR' as const } : {};
@@ -183,6 +184,9 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (!home) continue;
       // Closed for good, says their own homepage: the place goes.
       if (CLOSED_FOR_GOOD.test((renderedHome?.text ?? htmlToText(home)).slice(0, 4000))) { closedIds.push(v.id); continue; }
+      // A website we only know from a match with Overture Maps must be about this place: its page names it.
+      // (Otherwise another place's prices would end up here. Skipped like a site that didn't load: nothing is wiped.)
+      if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, renderedHome?.text ?? htmlToText(home))) { wrongSite++; continue; }
       const pages: [string, string, string?][] = [[v.website!, home, renderedHome?.text]];
       // Every tab of the site's menu bar.
       // Fetched side by side; on a JavaScript-built site at most 3 tabs are opened in the browser.
@@ -314,5 +318,6 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   const beerCount = prices.filter((p) => p.category !== 'food').length;
   log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}`);
   if (closedIds.length) log(`${closedIds.length} places say on their website that they've closed for good`);
+  if (wrongSite) log(`${wrongSite} matched websites skipped: the page doesn't mention the place's name`);
   return { prices, happyHours, sitesTried: targets.length, sitesWithInfo: withInfo, readIds, closedIds };
 }
