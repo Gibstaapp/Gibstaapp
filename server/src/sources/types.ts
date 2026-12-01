@@ -1,4 +1,4 @@
-import type { Deal, Product, SourceId, Store } from '@gib/shared';
+import type { Deal, Product, SourceId, Store, WeedCityId } from '@gib/shared';
 
 export interface SearchArea {
   lat: number;
@@ -7,6 +7,8 @@ export interface SearchArea {
   zip: string;
   /** Which state's rules apply (Dutchie tax state, which sources serve it). */
   state: 'CA' | 'NY';
+  /** The weed city being refreshed. */
+  city?: WeedCityId;
 }
 
 export interface SourceResult {
@@ -21,5 +23,7 @@ export interface SourceAdapter {
   enabled: () => boolean;
   /** States this source covers; missing = any. (Eaze delivers in California only.) */
   states?: ('CA' | 'NY')[];
+  /** Weed cities this source is written for; missing = any. (Eaze's address entry is still San Diego only.) */
+  cities?: WeedCityId[];
   fetchAll(area: SearchArea, log: (msg: string) => void): Promise<SourceResult>;
 }

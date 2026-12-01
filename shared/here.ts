@@ -22,7 +22,7 @@ export function locationStep(s: HereState, p: Point): { state: HereState; step: 
   // The first fix of a visit: the data was only just downloaded, so there is nothing to renew.
   if (!s.at || !s.anchor) return { state: { at: p, anchor: p }, step: 'moved' };
   const was = localRules(s.at), is = localRules(p);
-  const crossed = is.id !== was.id || is.units !== was.units || is.weedLegal !== was.weedLegal;
+  const crossed = is.id !== was.id || is.units !== was.units || is.weedLegal !== was.weedLegal || is.weedCity !== was.weedCity;
   if (crossed || milesBetween(s.anchor, p) >= NEW_PLACE_MILES) return { state: { at: p, anchor: p }, step: 'new-place' };
   if (milesBetween(s.at, p) >= MOVED_MILES) return { state: { at: p, anchor: s.anchor }, step: 'moved' };
   return { state: s, step: 'same' };

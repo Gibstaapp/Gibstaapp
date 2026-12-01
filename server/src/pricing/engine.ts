@@ -1,7 +1,7 @@
-import { MAX_RESULT_MILES, regionAt } from '@gib/shared';
+import { MAX_RESULT_MILES, taxStateAt, weedRegionAt } from '@gib/shared';
 import type { Category, Deal, DeliveryOption, Mode, OpenStatus, PricedItem, Product, Store, StoreOverride, UserProfile } from '@gib/shared';
 import { bestDeal, finePrintFor } from './deals.ts';
-import { computeTax } from './taxes.ts';
+import { computeTax, hasVerifiedCityTax } from './taxes.ts';
 import { openState, wallClockIn, STORE_TIME_ZONE } from '../hours.ts';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -62,7 +62,7 @@ export function priceItem(product: Product, rawStore: Store, deals: Deal[], prof
   const calc = (includeFirstTime: boolean) => {
     const { applied, used } = bestDeal(product, deals, profile, ctx, includeFirstTime);
     const priceAfterDeals = applied?.effectiveUnitPrice ?? product.price;
-    const tax = computeTax(priceAfterDeals, store.city, deliveryFee, store.taxIncluded, regionAt(store).taxState);
+    const tax = computeTax(priceAfterDeals, store.city, deliveryFee, store.taxIncluded, taxStateAt(store));
     const otd = round2(priceAfterDeals + deliveryFee + tax.total);
     return { applied, used, priceAfterDeals, tax, otd };
   };
@@ -124,6 +124,7 @@ export function rankItems(
   const search = q.search?.toLowerCase().trim();
   const now = q.now ?? new Date();
   const openByStore = new Map<string, OpenStatus>();
+  const pricedByStore = new Map<string, boolean>();
   const out: PricedItem[] = [];
   for (const p of products) {
     if (q.category && p.category !== q.category) continue;
@@ -132,6 +133,13 @@ export function rankItems(
     if (!store) continue;
     const ov = overrides.get(store.id);
     if (ov?.hidden) continue;
+    // Los Angeles and San Francisco: only shops whose city has a checked tax rate (never San Diego's fallback rate).
+    let priced = pricedByStore.get(store.id);
+    if (priced === undefined) {
+      const wc = weedRegionAt(store);
+      pricedByStore.set(store.id, (priced = !((wc === 'la' || wc === 'sf') && !hasVerifiedCityTax(store.city))));
+    }
+    if (!priced) continue;
     let open = openByStore.get(store.id);
     // Store hours are San Diego time, wherever the phone is.
     if (!open) openByStore.set(store.id, (open = openState(store.hours, wallClockIn(STORE_TIME_ZONE, now))));

@@ -9,6 +9,7 @@ import { publishData } from './publish.ts';
 let task: ScheduledTask | null = null;
 let athensTask: ScheduledTask | null = null;
 let nycTask: ScheduledTask | null = null;
+let caTask: ScheduledTask | null = null;
 
 export async function morningJob() {
   console.log('[scheduler] morning refresh starting');
@@ -41,4 +42,13 @@ export function startScheduler() {
     ]).then(() => { if (config.publishData) console.log('[scheduler nyc]', publishData().message); });
   }, { timezone: BEER_REFRESH_TIME_ZONE.nyc });
   console.log('[scheduler] New York refresh at 7:00 New York time');
+  // Los Angeles and San Francisco (weed only): 7:30 Pacific, one after the other so sources see one city at a time.
+  caTask?.stop();
+  caTask = cron.schedule('30 7 * * *', () => {
+    (async () => {
+      for (const region of ['la', 'sf'] as const) await refreshAll({ region }).catch((e) => console.error(`[scheduler ${region}] weed`, e));
+      if (config.publishData) console.log('[scheduler la/sf]', publishData().message);
+    })();
+  }, { timezone: 'America/Los_Angeles' });
+  console.log('[scheduler] Los Angeles and San Francisco weed refresh at 7:30 Pacific');
 }

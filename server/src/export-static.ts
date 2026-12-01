@@ -19,7 +19,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { TILE_DIR, TILE_INDEX, tileFile, tileId, type TileIndex } from '../../shared/tiles.ts';
 import { resolve } from 'node:path';
-import { REGIONS, WEED_FILES, isBeerPrice, keepGood, regionAt, weedRegionAt, type RegionId, type BeerPrice, type BeerVenue, type Deal, type HappyHour, type Product, type RefreshStatus, type Store } from '@gib/shared';
+import { REGIONS, WEED_CITIES, WEED_FILES, isBeerPrice, keepGood, regionAt, weedRegionAt, type RegionId, type WeedCityId, type BeerPrice, type BeerVenue, type Deal, type HappyHour, type Product, type RefreshStatus, type Store } from '@gib/shared';
 import { beerRepo, repo, DEFAULT_PROFILE } from './db.ts';
 import { config } from './config.ts';
 import { refreshAll } from './refresh.ts';
@@ -72,10 +72,10 @@ async function loadPrevious() {
 }
 
 /** Keep the cheapest products per store and category, ranked as someone in that city sees them. */
-function trimProducts(stores: Store[], products: Product[], deals: Deal[], region: RegionId): Product[] {
+function trimProducts(stores: Store[], products: Product[], deals: Deal[], region: WeedCityId): Product[] {
   const storeMap = new Map(stores.map((s) => [s.id, s]));
   const keep = new Set<string>();
-  const c = REGIONS[region].center;
+  const c = WEED_CITIES[region].center;
   const viewer = region === 'us' ? DEFAULT_PROFILE : { ...DEFAULT_PROFILE, lat: c.lat, lng: c.lng, radiusMiles: c.miles };
   for (const mode of ['pickup', 'delivery'] as const) {
     const ranked = rankItems(products, storeMap, deals, new Map(), viewer, { mode });
@@ -124,7 +124,7 @@ applySeed();
 const weedBefore = repo.refreshStatus(), beerBefore = beerRepo.status();
 console.log('[export] sources:', Object.entries(config.sources).filter(([, on]) => on).map(([k]) => k).join(', '));
 // SKIP_REFRESH=1: just export what's in the database (for testing).
-const only = ({ sandiego: 'us', newyork: 'nyc', athens: 'europe' } as const)[process.env.REFRESH ?? ''];
+const only = ({ sandiego: 'us', newyork: 'nyc', athens: 'europe', losangeles: 'la', sanfrancisco: 'sf' } as const)[process.env.REFRESH ?? ''];
 if (process.env.SKIP_REFRESH) {
   // just merge
 } else if (only) {
@@ -132,7 +132,8 @@ if (process.env.SKIP_REFRESH) {
   // Weed (San Diego / New York) and beer for that city run side by side; one failing doesn't stop the other.
   await Promise.all([
     only === 'europe' ? null : refreshAll({ region: only }).catch((e) => console.error('[export] weed', e)),
-    refreshBeer({ region: only, forceOsm: true }).catch((e) => console.error('[export] beer', e)),
+    // Los Angeles and San Francisco are weed-only cities: their beer is the on-demand map, not a daily refresh.
+    only === 'la' || only === 'sf' ? null : refreshBeer({ region: only, forceOsm: true }).catch((e) => console.error('[export] beer', e)),
   ]);
 } else {
   await Promise.all([
@@ -150,7 +151,7 @@ const allStores = repo.stores(), allProducts = repo.products(), allDeals = repo.
 const weedFiles = Object.entries(WEED_FILES).map(([region, file]) => {
   const ids = new Set(allStores.filter((s) => weedRegionAt(s) === region).map((s) => s.id));
   const stores = allStores.filter((s) => ids.has(s.id)), deals = allDeals.filter((d) => ids.has(d.storeId));
-  const products = trimProducts(stores, allProducts.filter((p) => ids.has(p.storeId)), deals, region as RegionId);
+  const products = trimProducts(stores, allProducts.filter((p) => ids.has(p.storeId)), deals, region as WeedCityId);
   const used = new Set(products.map((p) => p.storeId));
   const snap: WeedSnapshot = {
     stores: stores.filter((s) => used.has(s.id)), products, deals: deals.filter((d) => used.has(d.storeId)),

@@ -1,4 +1,4 @@
-import { REGIONS, regionOf, weedRegionAt,type RefreshStatus, type SourceStatus, type Store } from '@gib/shared';
+import { WEED_CITIES, WEED_CITY_ORDER, regionOf, weedRegionAt, type RefreshStatus, type SourceStatus, type Store, type WeedCityId } from '@gib/shared';
 import { repo, DEFAULT_PROFILE } from './db.ts';
 import { config } from './config.ts';
 import { mergeResults } from './normalize.ts';
@@ -6,6 +6,7 @@ import type { SearchArea, SourceAdapter, SourceResult } from './sources/types.ts
 import { sampleAdapter } from './sources/sample.ts';
 import { rankItems } from './pricing/engine.ts';
 import { sanitize } from './sanitize.ts';
+import { hasVerifiedCityTax } from './pricing/taxes.ts';
 
 export const ADAPTERS: SourceAdapter[] = [sampleAdapter];
 
@@ -13,18 +14,17 @@ export function registerAdapter(a: SourceAdapter) {
   if (!ADAPTERS.some((x) => x.id === a.id)) ADAPTERS.push(a);
 }
 
-/** Cities with a weed side, each with its own daily refresh. 'us' = San Diego. */
-export type WeedRegion = 'us' | 'nyc';
-export const WEED_REGIONS: WeedRegion[] = ['us', 'nyc'];
-const STATE: Record<WeedRegion, 'CA' | 'NY'> = { us: 'CA', nyc: 'NY' };
-const DEFAULT_ZIP: Record<WeedRegion, string> = { us: DEFAULT_PROFILE.homeZip, nyc: '10003' };
+/** Cities with a weed side, each with its own daily refresh. 'us' = San Diego (then New York, Los Angeles, San Francisco). */
+export type WeedRegion = WeedCityId;
+export const WEED_REGIONS: WeedRegion[] = WEED_CITY_ORDER;
+const DEFAULT_ZIP: Record<WeedRegion, string> = { us: DEFAULT_PROFILE.homeZip, nyc: WEED_CITIES.nyc.defaultZip, la: WEED_CITIES.la.defaultZip, sf: WEED_CITIES.sf.defaultZip };
 
 /** Where a city's refresh looks. San Diego uses your saved home when it's in San Diego (as before). */
 export function weedArea(region: WeedRegion): SearchArea {
   const p = repo.profile();
   if (region === 'us' && regionOf(p.homeZip).id === 'us') return { lat: p.lat, lng: p.lng, radiusMiles: p.radiusMiles, zip: p.homeZip, state: 'CA' };
-  const c = REGIONS[region].center;
-  return { lat: c.lat, lng: c.lng, radiusMiles: c.miles, zip: DEFAULT_ZIP[region], state: STATE[region] };
+  const c = WEED_CITIES[region].center;
+  return { lat: c.lat, lng: c.lng, radiusMiles: c.miles, zip: DEFAULT_ZIP[region], state: WEED_CITIES[region].taxState, city: region };
 }
 
 /**
@@ -38,7 +38,13 @@ export function untrusted(r: Pick<SourceResult, 'stores' | 'products'>, storesBe
   return null;
 }
 
-const inRegion = (region: WeedRegion) => (s: Pick<Store, 'lat' | 'lng'>) => weedRegionAt(s) === region;
+/**
+ * A shop belongs to a city's list when it stands in that city. Los Angeles and San Francisco also need a checked
+ * tax rate for the shop's city (other cities in the circle, e.g. Oakland or Long Beach, are left out, not priced
+ * with San Diego's rates).
+ */
+export const inRegion = (region: WeedRegion) => (s: Pick<Store, 'lat' | 'lng'> & { city?: string }) =>
+  weedRegionAt(s) === region && (region !== 'la' && region !== 'sf' || hasVerifiedCityTax(s.city ?? ''));
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise((res, rej) => {
@@ -74,8 +80,8 @@ function refreshWeedRegion(region: WeedRegion): Promise<RefreshStatus> {
     repo.setRefreshStatus(mergeWeedStatus(repo.refreshStatus(), region, null, true));
     const area = weedArea(region);
     const mine = inRegion(region);
-    const enabled = ADAPTERS.filter((a) => a.enabled() && (!a.states || a.states.includes(area.state)));
-    const tag = region === 'nyc' ? 'nyc ' : '';
+    const enabled = ADAPTERS.filter((a) => a.enabled() && (!a.states || a.states.includes(area.state)) && (!a.cities || a.cities.includes(region)));
+    const tag = region === 'us' ? '' : `${region} `;
 
     // Previous data, this city only, as a fallback for sources that fail today.
     const allStores = repo.stores(), allProducts = repo.products(), allDeals = repo.deals();

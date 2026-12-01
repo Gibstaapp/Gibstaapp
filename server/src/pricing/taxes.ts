@@ -32,13 +32,52 @@ export const CITY_TAXES: Record<string, CityTax> = {
   'national city':  { salesRate: 0.0875, localCannabisRate: 0.05, verified: false },
   'el cajon':       { salesRate: 0.0825, localCannabisRate: 0.05, verified: false },
   'imperial beach': { salesRate: 0.0875, localCannabisRate: 0.05, verified: false },
+
+  // ---- Los Angeles and San Francisco (weed-only cities, added Dec 2026) ----
+  // Customer-paid taxes there are the 15% state excise tax plus sales tax. The city's own cannabis tax is a gross
+  // receipts tax on the BUSINESS (it is not imposed on the buyer), so it is not added here: whatever a shop passes
+  // on is already in its shelf price. localCannabisRate stays 0 on purpose; do not copy San Diego's pass-through rates.
+  // Sales tax (state + county + district), CDTFA city and county rates, effective Oct 1 2026, unchanged in the
+  // Jan 1 2027 table (CDTFA-95 rev. 40): https://www.cdtfa.ca.gov/taxes-and-fees/rates.aspx and
+  // https://www.cdtfa.ca.gov/taxes-and-fees/TaxRatesbyCountyandCity.pdf
+  //   Los Angeles 10.250%, San Francisco 8.625%.
+  // Excise 15% (Oct 1 2025 - Jun 30 2029), base includes charges the shop passes on, excludes sales tax:
+  //   https://www.cdtfa.ca.gov/industry/cannabis/retailers.htm
+  // LA cannabis business tax (not on the buyer; $100 per $1,000 gross receipts adult-use retail):
+  //   https://finance.lacity.gov/cannabis-tax-rate-table and the Office of Finance Cannabis Tax Compliance Guide
+  // SF cannabis business tax (gross receipts tax on businesses, first $1M exempt, start date shown on the page as 2036):
+  //   https://sftreasurer.org/business/taxes-fees/cannabis-business-tax-cb
+  'los angeles':    { salesRate: 0.1025, localCannabisRate: 0, verified: true, note: 'City cannabis tax is on the business, not the buyer; shops that add it to the bill are not itemized here' },
+  'san francisco':  { salesRate: 0.08625, localCannabisRate: 0, verified: true, note: 'City cannabis tax is a business gross receipts tax, not a per-sale tax on the buyer' },
 };
+
+/**
+ * Neighborhood names sources report as the city, for places inside the City of Los Angeles (same city, same rates).
+ * Only names that are neighborhoods of the City of Los Angeles itself; separate cities (Beverly Hills, Culver City,
+ * West Hollywood, Santa Monica, Long Beach, Burbank...) are NOT here, so they stay without a verified rate.
+ */
+export const TAX_CITY_ALIASES: Record<string, string> = Object.fromEntries([
+  'hollywood', 'north hollywood', 'van nuys', 'sherman oaks', 'studio city', 'encino', 'tarzana', 'woodland hills', 'west hills',
+  'canoga park', 'winnetka', 'reseda', 'northridge', 'chatsworth', 'granada hills', 'porter ranch', 'sylmar', 'pacoima', 'arleta',
+  'sun valley', 'panorama city', 'north hills', 'mission hills', 'lake view terrace', 'sunland', 'tujunga', 'valley village',
+  'venice', 'westchester', 'playa del rey', 'playa vista', 'mar vista', 'palms', 'west los angeles', 'westwood', 'brentwood',
+  'pacific palisades', 'wilmington', 'san pedro', 'harbor city', 'eagle rock', 'highland park', 'atwater village', 'silver lake',
+  'echo park', 'los feliz', 'boyle heights', 'watts',
+].map((n) => [n, 'los angeles']));
+
+const taxKey = (city: string) => {
+  const k = city.trim().toLowerCase();
+  return TAX_CITY_ALIASES[k] ?? k;
+};
+
+/** True when this city has a rate row checked against an official source (Los Angeles and San Francisco must, never the San Diego fallback). */
+export const hasVerifiedCityTax = (city: string) => CITY_TAXES[taxKey(city)]?.verified === true;
 
 // Unincorporated county / unknown city fallback.
 export const DEFAULT_CITY_TAX: CityTax = { salesRate: 0.0775, localCannabisRate: 0.05, verified: false };
 
 export function cityTax(city: string): CityTax {
-  return CITY_TAXES[city.trim().toLowerCase()] ?? DEFAULT_CITY_TAX;
+  return CITY_TAXES[taxKey(city)] ?? DEFAULT_CITY_TAX;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

@@ -355,6 +355,7 @@ async function viaUi(page: Page, area: SearchArea, log: (m: string) => void): Pr
 export const eazeAdapter: SourceAdapter = {
   id: 'eaze',
   states: ['CA'],
+  cities: ['us'], // the address entry and ZIP flow below are written for San Diego; untested elsewhere
   enabled: () => config.sources.eaze,
   async fetchAll(area, log): Promise<SourceResult> {
     return withContext(async (ctx) => {

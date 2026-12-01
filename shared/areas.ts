@@ -19,6 +19,25 @@ export interface Region {
   center: { lat: number; lng: number; miles: number };
   /** U.S. state whose cannabis taxes apply ('CA' San Diego, 'NY' New York). */
   taxState?: 'CA' | 'NY';
+  /** Which weed city's shops and rules apply here (set by `localRules`: Los Angeles and San Francisco share the 'us' base region). */
+  weedCity?: WeedCityId | null;
+}
+
+/**
+ * Cities with a weed side, each with its own refresh and its own website file. 'us' = San Diego, 'nyc' = New York.
+ * Los Angeles and San Francisco are weed-only cities: they are NOT regions (beer, area codes, currency and units
+ * stay with the base region), so they live in this table instead of `REGIONS`.
+ */
+export type WeedCityId = 'us' | 'nyc' | 'la' | 'sf';
+export interface WeedCity {
+  id: WeedCityId;
+  name: string;
+  /** Center for the daily refresh and how far it reaches (miles). */
+  center: { lat: number; lng: number; miles: number };
+  taxState: 'CA' | 'NY';
+  /** ZIP handed to sources that want one (delivery ZIP). */
+  defaultZip: string;
+  file: string;
 }
 
 export const REGIONS: Record<RegionId, Region> = {
@@ -26,6 +45,15 @@ export const REGIONS: Record<RegionId, Region> = {
   nyc: { id: 'nyc', tab: '🗽 New York', city: 'New York', codeName: 'ZIP', currency: 'USD', units: 'mi', weedLegal: true, timeZone: 'America/New_York', center: { lat: 40.7306, lng: -73.9352, miles: 20 }, taxState: 'NY' },
   europe: { id: 'europe', tab: '🇪🇺 Europe', city: 'Athens', codeName: 'postcode', currency: 'EUR', units: 'km', weedLegal: false, timeZone: 'Europe/Athens', center: { lat: 37.9838, lng: 23.7275, miles: 25 } },
 };
+
+export const WEED_CITIES: Record<WeedCityId, WeedCity> = {
+  us: { id: 'us', name: 'San Diego', center: REGIONS.us.center, taxState: 'CA', defaultZip: '92122', file: 'weed.json' },
+  nyc: { id: 'nyc', name: 'New York', center: REGIONS.nyc.center, taxState: 'NY', defaultZip: '10003', file: 'weed-nyc.json' },
+  // 20 miles around downtown reaches the San Fernando Valley, Santa Monica and the Long Beach edge.
+  la: { id: 'la', name: 'Los Angeles', center: { lat: 34.0537, lng: -118.2428, miles: 20 }, taxState: 'CA', defaultZip: '90012', file: 'weed-la.json' },
+  sf: { id: 'sf', name: 'San Francisco', center: { lat: 37.7793, lng: -122.4193, miles: 10 }, taxState: 'CA', defaultZip: '94103', file: 'weed-sf.json' },
+};
+export const WEED_CITY_ORDER: WeedCityId[] = ['us', 'nyc', 'la', 'sf'];
 
 export interface HomeArea { lat: number; lng: number; area: string; city: string; region: RegionId }
 
@@ -88,7 +116,7 @@ export const regionOf = (homeZip: string | undefined): Region => REGIONS[(homeZi
 export const BEER_STATUS_SOURCES: Record<RegionId, string[]> = { us: ['osm', 'bar-websites'], nyc: ['nyc-places', 'nyc-bar-websites'], europe: ['athens-places', 'athens-menus'] };
 
 /** Each weed city has its own data file on the website, so a phone only downloads its own city. */
-export const WEED_FILES: Partial<Record<RegionId, string>> = { us: 'weed.json', nyc: 'weed-nyc.json' };
+export const WEED_FILES = Object.fromEntries(WEED_CITY_ORDER.map((id) => [id, WEED_CITIES[id].file])) as Record<WeedCityId, string>;
 
 /** Nothing farther than this from your home area code is ever shown (keeps San Diego and Athens apart). */
 export const MAX_RESULT_MILES = 100;
@@ -120,10 +148,40 @@ function inRing(p: { lat: number; lng: number }, ring: [number, number][]): bool
  * State only (its tax is New York's), so shops across the river in New Jersey or in Connecticut are left out.
  * Bars there still show on the beer side.
  */
-export function weedRegionAt(p: { lat: number; lng: number }): RegionId | null {
+export function weedRegionAt(p: { lat: number; lng: number }): WeedCityId | 'europe' | null {
+  // Los Angeles and San Francisco are carved out of the base 'us' region (their circles don't touch San Diego's).
+  for (const id of ['la', 'sf'] as const) if (milesFrom(p, WEED_CITIES[id].center) <= WEED_CITIES[id].center.miles) return id;
   const r = regionAt(p).id;
   if (r === 'nyc' && (inRing(p, NJ_NEAR_NYC) || inRing(p, CT_NEAR_NYC))) return null;
   return r;
+}
+
+/** State whose cannabis taxes apply to a shop here (from where the shop is, never from the viewer's city). */
+const taxStateCache = new Map<string, 'CA' | 'NY'>(); // a shop never moves; ranking asks per product
+export function taxStateAt(p: { lat: number; lng: number }): 'CA' | 'NY' {
+  const key = `${p.lat},${p.lng}`;
+  let r = taxStateCache.get(key);
+  if (!r) {
+    const c = weedRegionAt(p);
+    r = (c && c !== 'europe' ? WEED_CITIES[c].taxState : regionAt(p).taxState) ?? 'CA';
+    if (taxStateCache.size > 20_000) taxStateCache.clear();
+    taxStateCache.set(key, r);
+  }
+  return r;
+}
+
+/**
+ * The weed city whose list a person standing here should see: the nearest city whose refresh circle (plus a margin)
+ * reaches them, or null when none does (then Weed is off). Used to pick the website file.
+ */
+export function weedCityNear(p: { lat: number; lng: number }): WeedCityId | null {
+  if (!inUS(p)) return null;
+  let best: WeedCityId | null = null, bestMiles = Infinity;
+  for (const id of WEED_CITY_ORDER) {
+    const c = WEED_CITIES[id].center, d = milesFrom(p, c);
+    if (d <= c.miles + WEED_MARGIN_MILES && d < bestMiles) { best = id; bestMiles = d; }
+  }
+  return best;
 }
 
 // ---- units & money, so both regions read naturally ----
@@ -193,8 +251,8 @@ export function localRules(p: { lat: number; lng: number }): Region {
   const base = regionAt(p);
   if (base.id === 'europe') return base;
   const units = inUS(p) || UK_RINGS.some((r) => inRing(p, r)) ? 'mi' : 'km';
-  const tracked = inUS(p) && (['us', 'nyc'] as const).some((id) => milesFrom(p, REGIONS[id].center) <= REGIONS[id].center.miles + WEED_MARGIN_MILES);
-  return { ...base, units, weedLegal: tracked };
+  const weedCity = weedCityNear(p);
+  return { ...base, units, weedLegal: weedCity !== null, weedCity };
 }
 
 /** The one currency prices are in at this place (U.S. dollars, euros in Greece), or null: people say which. */
