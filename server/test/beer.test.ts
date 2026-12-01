@@ -3,7 +3,7 @@ import type { BeerPrice, BeerVenue } from '@gib/shared';
 import { extractHappyHour, parseDays, parsePrices, parseTimeRange } from '../src/beer/extract.ts';
 import { bearingDegrees, openState, windowActive } from '../src/beer/hours.ts';
 import { ouncesOf, perPint, rankVenues } from '../src/beer/rank.ts';
-import { kindOf, toVenue } from '../src/beer/osm.ts';
+import { kindOf, queryFor, toVenue } from '../src/beer/osm.ts';
 
 // Local-time dates (server runs in Pacific time).
 const at = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, mo - 1, d, h, mi);
@@ -110,6 +110,16 @@ describe('ranking', () => {
 });
 
 describe('osm', () => {
+  it('asks for restaurants only when the crawl needs them', () => {
+    const full = queryFor('1,2,3,4');
+    expect(full).toContain('restaurant|fast_food');
+    expect(full).toContain('[timeout:120]');
+    const light = queryFor('1,2,3,4', false, 25);
+    expect(light).not.toContain('restaurant');
+    expect(light).toContain('amenity"~"^(bar|pub|biergarten)$"');
+    expect(light).toContain('[timeout:25]');
+    expect(light.trim().endsWith('out center tags;')).toBe(true);
+  });
   it('maps tags to venues', () => {
     expect(kindOf({ amenity: 'bar', name: 'Ballast Point Brewing' })).toBe('brewery');
     expect(kindOf({ shop: 'alcohol', name: 'BevMo' })).toBe('store');

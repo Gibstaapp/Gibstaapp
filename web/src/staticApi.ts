@@ -11,6 +11,7 @@ import { rankItems, effectiveStore, haversineMiles } from '../../server/src/pric
 import { rankVenues } from '../../server/src/beer/rank.ts';
 import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
 import { AREAS, WEED_FILES, regionOf } from '@gib/shared';
+import { loadCachedAreas, saveCachedArea, STALE_MS } from './areaCache.ts';
 
 interface WeedSnapshot { stores: Store[]; products: import('@gib/shared').Product[]; deals: import('@gib/shared').Deal[]; status: RefreshStatus }
 interface BeerSnapshot { venues: BeerVenue[]; prices: BeerPrice[]; happyHours: HappyHour[]; status: RefreshStatus; area: { lat: number; lng: number; miles: number }; areas?: { lat: number; lng: number; miles: number }[] }
@@ -49,20 +50,40 @@ function profile(): UserProfile {
 const overrides = () => new Map(load<StoreOverride[]>('gib.overrides', []).map((o) => [o.storeId, o]));
 
 // ---------- beer areas loaded in the browser ----------
-interface Area { lat: number; lng: number; miles: number; venues: BeerVenue[] }
+interface Area { lat: number; lng: number; miles: number; venues: BeerVenue[]; fetchedAt?: number }
 const areas: Area[] = [];
 const inflight = new Map<string, Promise<void>>();
+// Areas this phone loaded on earlier visits (restored once per page load).
+let restored: Promise<void> | null = null;
+const restore = () => (restored ??= loadCachedAreas().then((cached) => { for (const a of cached) areas.push(a); }));
+/** A phone waits for these: all map servers asked at once, two quick tries, and no restaurants (they never show without prices anyway). */
+const BROWSER_OSM = { restaurants: false, timeoutMs: 30_000, rounds: 2, pauseMs: 4_000, parallel: true };
+function loadArea(lat: number, lng: number, miles: number): Promise<void> {
+  const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+  if (!inflight.has(key)) {
+    inflight.set(key, fetchOsmVenues({ lat, lng, miles }, () => {}, BROWSER_OSM).then((venues) => {
+      const fresh: Area = { lat, lng, miles, venues, fetchedAt: Date.now() };
+      // Replace an older copy of the same spot instead of piling up.
+      const i = areas.findIndex((a) => a.fetchedAt && Math.abs(a.lat - lat) < 0.005 && Math.abs(a.lng - lng) < 0.005);
+      if (i >= 0) areas[i] = fresh; else areas.push(fresh);
+      return saveCachedArea({ lat, lng, miles, venues, fetchedAt: fresh.fetchedAt! });
+    }).finally(() => inflight.delete(key)));
+  }
+  return inflight.get(key)!;
+}
 async function ensureArea(snap: BeerSnapshot, lat: number, lng: number, wantMiles: number): Promise<string | null> {
   const need = Math.min(wantMiles, 15);
   const covers = (a: { lat: number; lng: number; miles: number }) => haversineMiles(a.lat, a.lng, lat, lng) + need <= a.miles;
-  if ((snap.venues.length > 0 && [snap.area, ...(snap.areas ?? [])].some(covers)) || areas.some(covers)) return null; // empty daily file = load places in the browser
-  const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
-  if (!inflight.has(key)) {
-    const miles = Math.min(25, Math.max(10, wantMiles + 3));
-    inflight.set(key, fetchOsmVenues({ lat, lng, miles }).then((venues) => { areas.push({ lat, lng, miles, venues }); }).finally(() => inflight.delete(key)));
+  if (snap.venues.length > 0 && [snap.area, ...(snap.areas ?? [])].some(covers)) return null; // places already in the daily file
+  await restore();
+  const have = areas.find(covers);
+  if (have) {
+    // On the phone from an earlier visit: show it now, and reload it quietly once it is a week old.
+    if (have.fetchedAt && Date.now() - have.fetchedAt > STALE_MS) loadArea(have.lat, have.lng, have.miles).catch(() => {});
+    return null;
   }
   try {
-    await inflight.get(key);
+    await loadArea(lat, lng, Math.min(25, Math.max(10, wantMiles + 3)));
     return 'New area: places come from OpenStreetMap. Happy hours/prices are only checked daily for San Diego, New York and Athens, so most places here show "No price yet".';
   } catch (e) {
     return `Couldn't load places here right now (${(e as Error).message}). Try again in a minute.`;

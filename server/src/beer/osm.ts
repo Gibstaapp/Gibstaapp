@@ -18,15 +18,15 @@ export function bboxAround(lat: number, lng: number, miles: number): string {
   return [lat - dLat, lng - dLng, lat + dLat, lng + dLng].map((x) => x.toFixed(4)).join(',');
 }
 
-const queryFor = (bbox: string) => `[out:json][timeout:120];
+export const queryFor = (bbox: string, restaurants = true, timeoutSec = 120) => `[out:json][timeout:${timeoutSec}];
 (
   nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});
   nwr["craft"="brewery"](${bbox});
   nwr["microbrewery"="yes"](${bbox});
-  nwr["shop"~"^(alcohol|beverages)$"](${bbox});
+  nwr["shop"~"^(alcohol|beverages)$"](${bbox});${restaurants ? `
   // Restaurants and grills that list a website: kept only if that site shows beer prices or a happy hour.
   nwr["amenity"~"^(restaurant|fast_food)$"]["website"](${bbox});
-  nwr["amenity"~"^(restaurant|fast_food)$"]["contact:website"](${bbox});
+  nwr["amenity"~"^(restaurant|fast_food)$"]["contact:website"](${bbox});` : ''}
 );
 out center tags;`;
 
@@ -71,29 +71,77 @@ export function toVenue(e: OsmEl): BeerVenue | null {
   };
 }
 
+export interface OsmOptions {
+  /** Also load restaurants / fast food with a website. Only the daily crawl needs them (default true). */
+  restaurants?: boolean;
+  /** Give up on one mirror after this long (default 150 s; a phone waiting for places wants far less). */
+  timeoutMs?: number;
+  /** Go through the mirrors this many times, with a pause between rounds (default 2). */
+  rounds?: number;
+  /** Ask all mirrors at the same time and take the first answer (a phone waiting). Default: one after the other. */
+  parallel?: boolean;
+  /** Pause between rounds (default 20 s, kind to busy servers; a phone waiting uses less). */
+  pauseMs?: number;
+}
+
+/** One mirror's answer: the places, or a short error ("map server busy (504)"; the server's HTML error page is not shown). */
+async function askMirror(url: string, query: string, timeoutMs: number, abort?: AbortSignal): Promise<BeerVenue[]> {
+  // Cancelled by the timeout or by the caller (older phones have no AbortSignal.any, so wire it by hand).
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  abort?.addEventListener('abort', () => ctl.abort());
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      body: new URLSearchParams({ data: query }),
+      headers: { 'User-Agent': 'gibstaapp/0.1 (personal deal finder)' },
+      signal: ctl.signal,
+    });
+    const text = await res.text();
+    if (!res.ok || !text.startsWith('{')) throw new Error(`map server busy (${res.status})`);
+    const els = (JSON.parse(text).elements ?? []) as OsmEl[];
+    return dedupe(els.map(toVenue).filter((v): v is BeerVenue => !!v));
+  } catch (e) {
+    // A timeout or a cancel shows up as a bare AbortError: say what happened.
+    if ((e as Error).name === 'AbortError' || ctl.signal.aborted) throw new Error('map server too slow');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** All beer places within ~miles of a point (works anywhere OpenStreetMap has data, which is most places). */
-export async function fetchOsmVenues(area: { lat: number; lng: number; miles: number }, log: (m: string) => void = () => {}): Promise<BeerVenue[]> {
-  const query = queryFor(bboxAround(area.lat, area.lng, area.miles));
+export async function fetchOsmVenues(area: { lat: number; lng: number; miles: number }, log: (m: string) => void = () => {}, opts: OsmOptions = {}): Promise<BeerVenue[]> {
+  const timeoutMs = opts.timeoutMs ?? 150_000;
+  // The server's own limit sits just under ours, so a slow mirror is dropped by both sides at about the same time.
+  const query = queryFor(bboxAround(area.lat, area.lng, area.miles), opts.restaurants ?? true, opts.timeoutMs ? Math.max(10, Math.floor(timeoutMs / 1000) - 5) : 120);
   let lastErr: unknown;
-  // Overpass servers are often busy for a minute: go through the mirrors twice, with a pause.
-  for (const [round, url] of [...MIRRORS.map((u) => [0, u] as const), ...MIRRORS.map((u) => [1, u] as const)]) {
-    if (round === 1 && url === MIRRORS[0]) await new Promise((r) => setTimeout(r, 20_000));
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        body: new URLSearchParams({ data: query }),
-        headers: { 'User-Agent': 'gibstaapp/0.1 (personal deal finder)' },
-        signal: AbortSignal.timeout(150_000),
-      });
-      const text = await res.text();
-      if (!res.ok || !text.startsWith('{')) throw new Error(`${res.status} ${text.slice(0, 80)}`);
-      const els = (JSON.parse(text).elements ?? []) as OsmEl[];
-      const venues = els.map(toVenue).filter((v): v is BeerVenue => !!v);
-      log(`${url}: ${venues.length} venues`);
-      return dedupe(venues);
-    } catch (e) {
-      lastErr = e;
-      log(`${url} failed: ${(e as Error).message}`);
+  // Overpass servers are often busy for a minute: go through the mirrors (twice by default), with a pause.
+  const rounds = Math.max(1, opts.rounds ?? 2);
+  for (let round = 0; round < rounds; round++) {
+    if (round > 0) await new Promise((r) => setTimeout(r, opts.pauseMs ?? 20_000));
+    if (opts.parallel) {
+      // Ask every mirror at once; the first good answer wins and the others are cancelled.
+      const stop = new AbortController();
+      try {
+        const venues = await Promise.any(MIRRORS.map((url) => askMirror(url, query, timeoutMs, stop.signal).then((v) => { log(`${url}: ${v.length} venues`); return v; })));
+        stop.abort();
+        return venues;
+      } catch (e) {
+        lastErr = (e as AggregateError).errors?.[0] ?? e;
+        log(`all mirrors failed: ${(lastErr as Error)?.message}`);
+      }
+      continue;
+    }
+    for (const url of MIRRORS) {
+      try {
+        const venues = await askMirror(url, query, timeoutMs);
+        log(`${url}: ${venues.length} venues`);
+        return venues;
+      } catch (e) {
+        lastErr = e;
+        log(`${url} failed: ${(e as Error).message}`);
+      }
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error('all Overpass mirrors failed');
