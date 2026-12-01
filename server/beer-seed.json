@@ -84,6 +84,11 @@
     }
   ],
   "prices": [
+    {"venueId": "osm:node/12838470251", "name": "Raised by Wolves", "near": [32.87208, -117.21284], "item": "Ketch \"Hazy Conditions\" (IPA)", "price": 8, "kind": "regular", "url": "https://heyzine.com/flip-book/7c7b20eafb.html", "date": "2026-11-30", "menuDate": "2026-09", "note": "THE BEERS: Ketch \"Hazy Conditions\", IPA – 6.4% ABV, 8 (from the bar's drink menu, price printed without $)"},
+    {"venueId": "osm:node/12838470251", "name": "Raised by Wolves", "near": [32.87208, -117.21284], "item": "Abita \"Turbodog\" (English Brown Ale)", "price": 8, "kind": "regular", "url": "https://heyzine.com/flip-book/7c7b20eafb.html", "date": "2026-11-30", "menuDate": "2026-09", "note": "THE BEERS: Abita \"Turbodog\", English Brown Ale – 6.1% ABV, 8 (from the bar's drink menu, price printed without $)"},
+    {"venueId": "osm:node/12838470251", "name": "Raised by Wolves", "near": [32.87208, -117.21284], "item": "Drink This Or The Bees Die (Golden Honey Ale)", "price": 8, "kind": "regular", "url": "https://heyzine.com/flip-book/7c7b20eafb.html", "date": "2026-11-30", "menuDate": "2026-09", "note": "THE BEERS: Drink This Or The Bees Die, Golden Honey Ale – 6.5% ABV, 8 (from the bar's drink menu, price printed without $)"},
+    {"venueId": "osm:node/12838470251", "name": "Raised by Wolves", "near": [32.87208, -117.21284], "item": "Fall Brewing \"Plenty for All\" (Pilsner)", "price": 8, "kind": "regular", "url": "https://heyzine.com/flip-book/7c7b20eafb.html", "date": "2026-11-30", "menuDate": "2026-09", "note": "THE BEERS: Fall Brewing \"Plenty for All\", Pilsner – 4.8% ABV, 8 (from the bar's drink menu, price printed without $)"},
+    {"venueId": "osm:node/12838470251", "name": "Raised by Wolves", "near": [32.87208, -117.21284], "item": "Eppig (Lager)", "price": 8, "kind": "regular", "url": "https://heyzine.com/flip-book/7c7b20eafb.html", "date": "2026-11-30", "menuDate": "2026-09", "note": "THE BEERS: Eppig, Lager – 4.8% ABV, 8 (from the bar's drink menu, price printed without $)"},
     {
       "example": true,
       "name": "Example Taproom",

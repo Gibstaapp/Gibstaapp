@@ -1,6 +1,6 @@
 import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
-import { extractEuroHappyHour, extractHappyHour, extractSpecials, htmlToText, parseDays, parseEuroPrices, parseMenuSections, parsePrices, type FoundFood } from './extract.ts';
-import { MAX_PDF_BYTES, OcrSession, pdfLinks, pdfToText } from './pdf.ts';
+import { extractEuroHappyHour, extractHappyHour, extractSpecials, htmlToText, parseDays, parseBareBeerPrices, parseEuroPrices, parseMenuSections, parsePrices, type FoundFood } from './extract.ts';
+import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
 import { looksLikeVenue } from './hints.ts';
 
 /**
@@ -9,6 +9,9 @@ import { looksLikeVenue } from './hints.ts';
  * JavaScript (GoDaddy, Wix...) and come back nearly empty are opened in a real browser instead, within a budget.
  */
 const MAX_PAGES = 10;
+/** Deep mode (BEER_DEEP=1, a hand-run full sweep): every page reachable on the site, within these limits. */
+const DEEP = { pages: 60, depth: 6, pdfs: 15, ocrPages: 600, renderPages: 3000, siteMs: 150_000 };
+export const deepCrawl = () => process.env.BEER_DEEP === '1';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
 const LINK_HINT = /happy|special|deal|drink|beer|tap|menu|bar|κατ[αά]λογ|μεν[οού]|ποτ[αά]|μπ[υύ]ρ|τιμοκατ[αά]λογ/iu;
 // untappd: we don't read it automatically (terms of use); its prices only come in by hand via beer-seed.json.
@@ -34,10 +37,13 @@ export function menuHostLinks(html: string, base: string, max = 2): string[] {
   return [...out];
 }
 
+/** Addresses that turned automated visitors away (bot checks, rate limits). We don't work around those. */
+const refused = new Set<string>();
 async function get(url: string): Promise<string | null> {
   try {
     const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(12_000) });
     const type = res.headers.get('content-type') ?? '';
+    if (res.status === 403 || res.status === 429) refused.add(url);
     if (!res.ok || !type.includes('html')) return null;
     const text = await res.text();
     return text.length > 3_000_000 ? text.slice(0, 3_000_000) : text;
@@ -65,7 +71,7 @@ const SKIP_PAGE = /privacy|terms|cookie|career|jobs|employ|login|sign-?in|accoun
 const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 
 /** Every page of the site's own menu bar, best first: happy hour, specials / deals, menus, then the rest ("every tab"). */
-export function siteLinks(html: string, base: string, max = MAX_PAGES - 1): string[] {
+export function siteLinks(html: string, base: string, max = MAX_PAGES - 1, depth = 3): string[] {
   const out: { url: string; score: number }[] = [];
   let baseUrl: URL;
   try { baseUrl = new URL(base); } catch { return []; } // a malformed website address on the map
@@ -78,7 +84,7 @@ export function siteLinks(html: string, base: string, max = MAX_PAGES - 1): stri
     try { url = new URL(href, base); } catch { continue; }
     url.hash = '';
     if (url.host.replace(/^www\./, '') !== host || url.pathname === baseUrl.pathname && url.search === baseUrl.search) continue;
-    if (SKIP_PAGE.test(url.pathname) || url.pathname.split('/').filter(Boolean).length > 3) continue;
+    if (SKIP_PAGE.test(url.pathname) || url.pathname.split('/').filter(Boolean).length > depth) continue;
     const both = `${safeDecode(url.pathname)} ${label}`;
     const score = /happy/i.test(both) ? 5 : /special|deal|promo|daily|weekly/i.test(both) ? 4 : LINK_HINT.test(both) || /food|eat|lunch|dinner|brunch|kitchen/i.test(both) ? 3 : 1;
     if (!out.some((o) => o.url === url.href)) out.push({ url: url.href, score });
@@ -149,14 +155,18 @@ export interface CrawlOptions {
   ocrPages?: number;
   /** Pages of JavaScript-built sites to open in a real browser per run (0 = never). Default 40. */
   renderPages?: number;
+  /** Follow every link on the site (not only the menu bar), with far higher limits. Default: BEER_DEEP=1. */
+  deep?: boolean;
 }
 
 export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => void = () => {}, concurrency = 8, currency: 'USD' | 'EUR' = 'USD', opts: CrawlOptions = {}): Promise<CrawlResult> {
   const eur = currency === 'EUR';
   const readPdfs = opts.pdfs ?? true;
-  const ocr = readPdfs && (opts.ocrPages ?? 30) > 0 ? new OcrSession(eur ? 'eng+ell' : 'eng', opts.ocrPages ?? 30) : null;
-  const renderer = new Renderer(opts.renderPages ?? 40);
-  let pdfsRead = 0, pdfsOcr = 0, rendered = 0, pagesRead = 0, foodFound = 0, failedSites = 0, wrongSite = 0;
+  const deep = opts.deep ?? deepCrawl();
+  const ocrBudget = opts.ocrPages ?? (deep ? DEEP.ocrPages : 30);
+  const ocr = readPdfs && ocrBudget > 0 ? new OcrSession(eur ? 'eng+ell' : 'eng', ocrBudget) : null;
+  const renderer = new Renderer(opts.renderPages ?? (deep ? DEEP.renderPages : 40));
+  let pdfsRead = 0, pdfsOcr = 0, rendered = 0, pagesRead = 0, foodFound = 0, failedSites = 0, unreachable = 0, done = 0, wrongSite = 0;
   const hhOf = eur ? extractEuroHappyHour : extractHappyHour;
   const menuPrices = (text: string) => (eur ? parseEuroPrices(text, false) : parsePrices(text, false));
   const tag = eur ? { currency: 'EUR' as const } : {};
@@ -173,6 +183,8 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   async function worker() {
     while (i < targets.length) {
       const v = targets[i++];
+      // A long run says how far it is (and how many sites don't answer, so an overloaded network shows).
+      if (++done % 100 === 0) log(`${done} of ${targets.length} websites started, ${unreachable} didn't answer`);
       // One odd site (broken address, strange page) is skipped; it never stops the whole crawl.
       try {
       let home = await get(v.website!);
@@ -181,7 +193,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       // (A site that doesn't answer at all isn't opened in the browser: it's down, and would only cost time.)
       if (home && builtByScript(home, htmlToText(home))) renderedHome = await renderer.render(v.website!);
       if (renderedHome) { rendered++; home = renderedHome.html; }
-      if (!home) continue;
+      if (!home) { unreachable++; continue; }
       // Closed for good, says their own homepage: the place goes.
       if (CLOSED_FOR_GOOD.test((renderedHome?.text ?? htmlToText(home)).slice(0, 4000))) { closedIds.push(v.id); continue; }
       // A website we only know from a match with Overture Maps must be about this place: its page names it.
@@ -190,8 +202,8 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       const pages: [string, string, string?][] = [[v.website!, home, renderedHome?.text]];
       // Every tab of the site's menu bar.
       // Fetched side by side; on a JavaScript-built site at most 3 tabs are opened in the browser.
-      let renderTabs = 3;
-      const tabs = await Promise.all(siteLinks(home, v.website!).map(async (url): Promise<[string, string, string?] | null> => {
+      let renderTabs = deep ? DEEP.pages : 3;
+      const readPage = async (url: string): Promise<[string, string, string?] | null> => {
         let html = await get(url);
         let text: string | undefined;
         if (renderedHome && renderTabs > 0 && (!html || builtByScript(html, htmlToText(html)))) {
@@ -200,8 +212,23 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
           if (r) { rendered++; html = r.html; text = r.text; }
         }
         return html ? [url, html, text] : null;
-      }));
-      for (const t of tabs) if (t) pages.push(t);
+      };
+      const maxPages = deep ? DEEP.pages : MAX_PAGES;
+      const links = (h: string, base: string) => siteLinks(h, base, maxPages - 1, deep ? DEEP.depth : 3);
+      const asked = new Set([v.website!]);
+      let queue = links(home, v.website!);
+      const stopAt = Date.now() + DEEP.siteMs;
+      // Normally one round (the menu bar). Deep: also the links found on those pages, until nothing new is left.
+      while (queue.length && asked.size < maxPages && Date.now() < stopAt) {
+        const batch = queue.splice(0, deep ? Math.min(4, maxPages - asked.size) : maxPages - asked.size);
+        for (const u of batch) asked.add(u);
+        for (const t of await Promise.all(batch.map(readPage))) {
+          if (!t) continue;
+          pages.push(t);
+          if (deep) for (const u of links(t[1], t[0])) if (!asked.has(u) && !queue.includes(u)) queue.push(u);
+        }
+        if (!deep) break;
+      }
       // The menu behind the table's QR code is often on a tap-list service the bar links to: read it like another tab.
       for (const url of [...new Set(pages.flatMap(([u, h]) => menuHostLinks(h, u)))].slice(0, 2)) {
         const html = await get(url);
@@ -216,14 +243,21 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       // A menu PDF that fails to download today: keep this place's previous prices rather than wiping them.
       let pdfFailed = false;
       if (readPdfs) {
-        for (const url of [...new Set(pages.flatMap(([u, h]) => pdfLinks(h, u)))].slice(0, 3)) {
+        // PDF menus linked from the pages, and the PDFs behind any flipbook menus they link or embed.
+        const menus: { url: string; shown: string }[] = [...new Set(pages.flatMap(([u, h]) => pdfLinks(h, u)))].map((u) => ({ url: u, shown: u }));
+        for (const book of [...new Set(pages.flatMap(([, h]) => flipbookLinks(h)))].slice(0, 3)) {
+          const html = await get(book);
+          const pdf = html && flipbookPdf(html);
+          if (pdf) menus.unshift({ url: pdf, shown: book });
+        }
+        for (const { url, shown } of menus.slice(0, deep ? DEEP.pdfs : 3)) {
           const buf = await getPdf(url);
           if (!buf) { pdfFailed = true; continue; }
           const t = await pdfToText(buf, ocr).catch(() => null);
           if (!t?.text.trim()) continue;
           pdfsRead++;
           if (t.ocr) pdfsOcr++;
-          docs.push({ url, text: t.text, menu: true, menuDate: t.menuDate });
+          docs.push({ url: shown, text: t.text, menu: true, menuDate: t.menuDate });
         }
       }
       if (!pdfFailed) readIds.push(v.id);
@@ -283,7 +317,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         // Menus laid out in sections: beers under a beer heading, food under food headings ("Burgers", "Hot Dogs").
         if (!eur) {
           const sec = parseMenuSections(text);
-          for (const p of sec.beer) {
+          for (const p of [...sec.beer, ...(menu ? parseBareBeerPrices(text) : [])]) {
             const id = `web:${v.id}:${p.happyHour ? 'hh' : 'reg'}:${p.item}:${p.price}`;
             if (prices.some((x) => x.id === id || (x.venueId === v.id && x.category !== 'food' && x.price === p.price && x.item.toLowerCase() === p.item.toLowerCase()))) continue;
             prices.push({ id, venueId: v.id, item: p.item, price: p.price, size: p.size, kind: p.happyHour ? 'happy_hour' : 'regular', ...(p.happyHour && window ? { days: window.days, start: window.start, end: window.end } : {}), source: 'website', sourceUrl: url, snippet: p.text.slice(0, 200), reportedAt: now, ...dated });
@@ -293,7 +327,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         }
         // Regular beer prices on drink menus (only on pages that look like menus, to avoid noise).
         if (menu) {
-          for (const p of menuPrices(text).slice(0, 10)) {
+          for (const p of menuPrices(text).slice(0, deep ? 80 : 10)) {
             const id = `web:${v.id}:reg:${p.item}:${p.price}`;
             const lc = p.item.toLowerCase();
             if (prices.some((x) => x.id === id || (x.venueId === v.id && x.category !== 'food' && x.price === p.price && (x.item.toLowerCase().endsWith(lc) || lc.endsWith(x.item.toLowerCase()))))) continue;
@@ -316,7 +350,9 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
     await renderer.close();
   }
   const beerCount = prices.filter((p) => p.category !== 'food').length;
-  log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}`);
+  log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}, ${unreachable} didn't answer`);
+  const turnedAway = targets.filter((v) => refused.has(v.website!));
+  if (turnedAway.length) log(`${turnedAway.length} websites refuse automated visits (their menus need entering by hand), e.g. ${turnedAway.slice(0, 8).map((v) => v.name).join(', ')}`);
   if (closedIds.length) log(`${closedIds.length} places say on their website that they've closed for good`);
   if (wrongSite) log(`${wrongSite} matched websites skipped: the page doesn't mention the place's name`);
   return { prices, happyHours, sitesTried: targets.length, sitesWithInfo: withInfo, readIds, closedIds };
