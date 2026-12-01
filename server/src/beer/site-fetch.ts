@@ -14,6 +14,13 @@ import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, si
  * It only ever fetches addresses derived from the place's own website (same host, or the open tap-list hosts of
  * site-links.ts): never an address from a phone.
  */
+/**
+ * Bump this whenever the page-reading rules change (parsers, filters, hours). The Worker stamps every stored read with it, and a
+ * read from an older version counts as stale: it is still served at once, and re-read in the background, so a parser fix reaches
+ * places that were already read instead of waiting a week for their results to expire.
+ */
+export const READER_VERSION = 2;
+
 export type SiteStatus =
   | 'ok'           // read; `found` says whether it held anything
   | 'unreachable'  // didn't answer

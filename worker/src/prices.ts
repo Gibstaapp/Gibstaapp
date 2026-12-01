@@ -18,7 +18,7 @@
  * Sites that need a real browser (built by JavaScript, PDF menus) are marked `needs_browser` for the daily crawl.
  */
 import type { BeerPrice, BeerVenue, HappyHour } from '../../shared/beer.ts';
-import { readSite, safeWebsite, type FetchLike, type SiteStatus } from '../../server/src/beer/site-fetch.ts';
+import { READER_VERSION, readSite, safeWebsite, type FetchLike, type SiteStatus } from '../../server/src/beer/site-fetch.ts';
 import { SKIP_HOST } from '../../server/src/beer/site-links.ts';
 import { parseTiles } from './places.ts';
 import type { Env } from './index.ts';
@@ -151,7 +151,8 @@ export async function getPrices(input: PricesInput): Promise<PricesResult> {
     const row = have.get(c.venue.id);
     if (row) {
       out.set(c.venue.id, toResult(row));
-      if (now - row.fetched_at >= (L.freshMs[row.status] ?? L.freshMs.ok)) stale.push(c);
+      const oldReader = ((JSON.parse(row.json) as { v?: number }).v ?? 0) < READER_VERSION; // read by older parsing rules
+      if (oldReader || now - row.fetched_at >= (L.freshMs[row.status] ?? L.freshMs.ok)) stale.push(c);
     } else if (!safeWebsite(c.venue.website!) || SKIP_HOST.test(c.venue.website!)) {
       skippable.push(c); // a social page, an address that isn't a website: recorded as skipped, no fetch, no cost
     } else {
@@ -160,7 +161,7 @@ export async function getPrices(input: PricesInput): Promise<PricesResult> {
   }
 
   const store = async (c: Candidate, r: { status: SiteStatus; prices: BeerPrice[]; happyHours: HappyHour[]; needsBrowser: boolean; openingHours?: string }) => {
-    const json = JSON.stringify({ prices: r.prices, happyHours: r.happyHours, openingHours: r.openingHours });
+    const json = JSON.stringify({ v: READER_VERSION, prices: r.prices, happyHours: r.happyHours, openingHours: r.openingHours });
     await env.DB.prepare('INSERT INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(venue_id) DO UPDATE SET tile = excluded.tile, json = excluded.json, status = excluded.status, needs_browser = excluded.needs_browser, fetched_at = excluded.fetched_at')
       .bind(c.venue.id, c.tile, json, r.status, r.needsBrowser ? 1 : 0, now).run();
     out.set(c.venue.id, { prices: r.prices, happyHours: r.happyHours, status: r.status, needsBrowser: r.needsBrowser, fetchedAt: now, openingHours: r.openingHours });

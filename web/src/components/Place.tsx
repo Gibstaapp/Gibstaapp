@@ -182,3 +182,21 @@ export function EmptyState({ accent, openNow, onShowClosed, children }: { accent
     </div>
   );
 }
+
+/**
+ * Where a search is up to: a label and a bar. `progress` is 0..1 when the end is known ("12 of 40 places checked"); without it
+ * the bar slides along (finding where you are, loading places).
+ */
+export function LoadBar({ accent, label, progress }: { accent: Accent; label: string; progress?: number }) {
+  const fill = accent === 'beer' ? 'bg-amber-400' : 'bg-green-500';
+  return (
+    <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300" role="status" aria-live="polite">
+      <div>{label}</div>
+      <div className="mt-2 h-1.5 rounded-full bg-zinc-700 overflow-hidden">
+        {progress == null
+          ? <div className={`h-full w-1/3 rounded-full ${fill}`} style={{ animation: 'gib-slide 1.4s ease-in-out infinite' }} />
+          : <div className={`h-full rounded-full ${fill} transition-[width] duration-500`} style={{ width: `${Math.max(4, Math.min(100, progress * 100))}%` }} />}
+      </div>
+    </div>
+  );
+}

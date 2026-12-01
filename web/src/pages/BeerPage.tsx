@@ -10,7 +10,7 @@ import { haversine } from '../geo.ts';
 import Compass, { type CompassTarget } from '../compass/Compass.tsx';
 import { directionsUrl, useLocation } from '../compass/sensors.ts';
 import RefreshBar from '../components/RefreshBar.tsx';
-import { ACCENT, CardLink, Chips, EmptyState, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, BEER_VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
+import { ACCENT, CardLink, Chips, EmptyState, LoadBar, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, BEER_VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
 
 const KINDS: readonly (readonly [BeerVenueKind | 'all', string])[] = [['all', 'All'], ['bar', '🍻 Bars'], ['brewery', '🏭 Breweries'], ['restaurant', '🍔 Restaurants'], ['store', '🏪 Stores']];
 const SORTS: readonly (readonly [BeerSort, string])[] = [['best', 'Best'], ['cheapest', 'Cheapest'], ['closest', 'Closest']];
@@ -123,8 +123,15 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   const [loadingNote, setLoadingNote] = useState<string | null>(null);
   const home = useMemo(() => ({ lat: profile.lat, lng: profile.lng }), [profile.lat, profile.lng]);
   const { fix, error: locError, retry } = useLocation(home);
-  // Re-query only when we've moved a bit, not on every GPS jitter.
+  // Nothing is searched until we know where you are. Until then `fix` is only your saved home area, and searching it first shows
+  // those places (University City...) for a moment before the page jumps to where you really are. If the phone gives no answer
+  // (blocked, slow GPS), the home area is used after a short wait.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setWaited(true), 8000); return () => clearTimeout(t); }, []);
   const [queryAt, setQueryAt] = useState(home);
+  // (with a GPS fix, only once the search point has caught up with it, so the home area is never searched in between)
+  const located = (fix.source === 'gps' && haversine(queryAt.lat, queryAt.lng, fix.lat, fix.lng) <= 0.15) || !!locError || waited;
+  // Re-query only when we've moved a bit, not on every GPS jitter.
   // Beer is found around wherever you are, however far that is from your home area code (no 100-mile limit:
   // travelling to New York or Athens shows bars there). Without GPS it searches around your home area code.
   useEffect(() => {
@@ -147,6 +154,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   // Where the places on screen were searched from.
   const listAt = useRef<{ lat: number; lng: number } | null>(null);
   const load = useCallback(() => {
+    if (!located) return;
     const mine = ++latestLoad.current;
     setError(null);
     // Moved to another area: the old area's places would be wrong while the new ones load, so say we're looking.
@@ -173,7 +181,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
         }
       })
       .catch((e) => { if (mine === latestLoad.current) setError(String(e.message ?? e)); });
-  }, [queryAt, kind, sort, openNow, maxMiles, withPrices]);
+  }, [queryAt, kind, sort, openNow, maxMiles, withPrices, located]);
   useEffect(load, [load]);
   // More places arrived in the background (a new area's farther squares): search again, quietly.
   useEffect(() => {
@@ -239,11 +247,12 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
         </div>
       </header>
 
-      {loadingNote && <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">{loadingNote}</div>}
-      {lookup && <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">Looking up prices on the bars' websites… {lookup.checked} of {lookup.total} places checked. Places with prices come first.</div>}
+      {!located && !error && <LoadBar accent="beer" label="Finding where you are…" />}
+      {located && !list && !error && <LoadBar accent="beer" label="Finding beer near you…" />}
+      {loadingNote && <LoadBar accent="beer" label={loadingNote} />}
+      {lookup && <LoadBar accent="beer" label={`Looking up prices on the bars' websites… ${lookup.checked} of ${lookup.total} places checked. Places with prices come first.`} progress={lookup.total ? lookup.checked / lookup.total : undefined} />}
       {showingAll && <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">No prices known around here yet, so every place is shown. Saw a price? Tap a place, then "Report a price".</div>}
       {error && <p className="m-4 p-3 rounded-lg bg-red-950 text-red-200 text-sm">{error}</p>}
-      {!list && !error && <p className="p-6 text-zinc-400">Finding beer near you…</p>}
       {list && list.length === 0 && !loadingNote && (
         <EmptyState accent="beer" openNow={openNow} onShowClosed={() => setOpenNow(false)}>
           No places{openNow ? ' open right now' : ''} within {fmtDistance(maxMiles, region.units, 0)}.
@@ -273,7 +282,8 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
         </div>
       )}
 
-      {list && view === 'map' && <BeerMap list={list} fix={fix} onPick={setDetail} />}
+      {/* The map only opens once there is something to show (or the search is over): never an empty map while places load. */}
+      {list && view === 'map' && (list.length > 0 || !loadingNote) && <BeerMap list={list} fix={fix} onPick={setDetail} />}
 
       {detail && <VenueSheet r={detail} onClose={() => setDetail(null)} onChanged={() => refreshDetail(detail.venue.id)}
         onCompass={() => pointAt(detail.venue.id)} />}

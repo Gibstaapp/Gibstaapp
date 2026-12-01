@@ -17,6 +17,7 @@
  */
 import type { BeerPrice, BeerPriceKind, BeerVenue, HappyHour } from '../../shared/beer.ts';
 import type { Env } from './index.ts';
+import { READER_VERSION } from '../../server/src/beer/site-fetch.ts';
 
 export const ADMIN_LIMITS = {
   /** Places listed per call (default / most). */
@@ -149,7 +150,7 @@ export async function ingest(env: Env, results: Record<string, unknown>, now: nu
     const happyHours: HappyHour[] = [];
     for (const h of rawHh.slice(0, ADMIN_LIMITS.happyHoursPerVenue)) { const c = cleanHappyHour(id, h); if (c) happyHours.push(c); else dropped++; }
     dropped += Math.max(0, rawHh.length - ADMIN_LIMITS.happyHoursPerVenue);
-    await env.DB.prepare('UPDATE site_reads SET json = ?2, status = ?3, needs_browser = 0, fetched_at = ?4 WHERE venue_id = ?1').bind(id, JSON.stringify({ prices, happyHours }), status, now).run();
+    await env.DB.prepare('UPDATE site_reads SET json = ?2, status = ?3, needs_browser = 0, fetched_at = ?4 WHERE venue_id = ?1').bind(id, JSON.stringify({ v: READER_VERSION, prices, happyHours }), status, now).run();
     await env.DB.prepare('INSERT INTO site_browser (venue_id, read_at) VALUES (?1, ?2) ON CONFLICT(venue_id) DO UPDATE SET read_at = excluded.read_at').bind(id, now).run();
     accepted++;
   }
