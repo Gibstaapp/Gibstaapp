@@ -214,6 +214,27 @@ describe('admin: GET /admin/unread (the queue for places nobody has read yet)', 
     expect(until[first.id]).toBe(NOW + ADMIN_LIMITS.claimMs);
     expect(until[again.id]).toBe(NOW + ADMIN_LIMITS.rereadClaimMs);
   });
+  it('goes on past squares with nothing left to read, so a city asked for earlier is still reached, and remembers the finished ones', async () => {
+    const s = setup();
+    // 30 squares, newest asked-for first: the 25 newest are fully read already; the 5 oldest still have places nobody has read.
+    const done = Array.from({ length: 25 }, (_, i) => venue(100 + i, { lat: 20 + i * 0.5 }));
+    const todo = Array.from({ length: 5 }, (_, i) => venue(200 + i, { lat: 60 + i * 0.5 }));
+    done.forEach((v, i) => { s.place(v); s.read(v, { needsBrowser: false, prices: [price(v)], fetchedAt: NOW - DAY }); s.demand(tileOf(v), NOW - i * 1000); });
+    todo.forEach((v, i) => { s.place(v); s.demand(tileOf(v), NOW - 10 * DAY - i * 1000); });
+    const out = await j(await s.call('/admin/unread?limit=100'));
+    expect(out.venues.map((v: BeerVenue) => v.id).sort()).toEqual(todo.map((v) => v.id).sort());
+    // the 25 finished squares are remembered, the 5 with work are not
+    expect(s.table('site_scans').map((r) => r.tile).sort()).toEqual(done.map(tileOf).sort());
+  });
+  it('a remembered square is looked at again when it is asked for again, or after a few hours', async () => {
+    const s = setup();
+    const v = venue(1); s.place(v); s.read(v, { needsBrowser: false, prices: [price(v)], fetchedAt: NOW - DAY }); s.demand(tileOf(v), NOW - 2000);
+    expect((await j(await s.call('/admin/unread'))).venues).toHaveLength(0);
+    expect(s.table('site_scans')).toHaveLength(1);
+    const w = venue(2); s.place(w); // a new place appears in the square, and someone asks for the square again
+    s.demand(tileOf(v), NOW - 1000); s.sqlite.prepare('UPDATE site_scans SET scanned_at = ?').run(NOW - 3000);
+    expect((await j(await s.call('/admin/unread'))).venues.map((x: BeerVenue) => x.id)).toEqual([w.id]);
+  });
   it('honours limit and needs the key', async () => {
     const s = setup();
     for (const n of [1, 2, 3]) s.place(venue(n));

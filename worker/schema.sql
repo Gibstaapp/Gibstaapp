@@ -66,6 +66,12 @@ CREATE TABLE IF NOT EXISTS site_demand (
   requests     INTEGER NOT NULL
 );
 
+-- Squares the browser job's queue (/admin/unread) found nothing to read in, so its next call goes on to the squares after them.
+CREATE TABLE IF NOT EXISTS site_scans (
+  tile       TEXT PRIMARY KEY,
+  scanned_at INTEGER NOT NULL            -- epoch milliseconds
+);
+
 -- ---- The background browser layer (worker/src/admin.ts, scripts/browser-crawl) ----
 -- Which places the browser job has read (it handles the sites site_reads marked needs_browser) and when, so it does not
 -- read the same place again and again. Separate table: site_reads is not altered.

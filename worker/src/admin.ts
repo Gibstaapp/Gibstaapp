@@ -32,7 +32,7 @@ export const ADMIN_LIMITS = {
   /** Rows of `site_browser` older than this are deleted by the nightly job. */
   keepMs: 60 * 86_400_000,
   /** /admin/unread: squares looked at per call, and how long a place handed out stays claimed (the PC and GitHub never read the same place together). */
-  demandTiles: 200, unreadTiles: 12,
+  demandTiles: 200, unreadTiles: 40, rescanMs: 6 * 3_600_000,
   /** /admin/unread: how old a stored read must be before the place is handed out again. */
   rereadClaimMs: 24 * 3_600_000,
   rereadMs: { withData: 7 * 86_400_000, empty: 30 * 86_400_000, unreachable: 3 * 86_400_000 }, claimMs: 45 * 60_000,
@@ -92,34 +92,44 @@ export async function listNeedsBrowser(env: Env, limit: number): Promise<BeerVen
  * the answer so the job can send them with its results.
  */
 export async function listUnread(env: Env, limit: number, now: number): Promise<{ venues: BeerVenue[]; tiles: Record<string, string>; neverRead: string[] }> {
-  const demanded = (await env.DB.prepare('SELECT tile FROM site_demand ORDER BY requested_at DESC LIMIT ?1').bind(ADMIN_LIMITS.unreadTiles).all<{ tile: string }>()).results ?? [];
+  // Squares in the order they were asked for (newest first), skipping the ones a scan found nothing to do in lately. A square that is
+  // asked for again after its scan is looked at again. A few dozen are looked at per call, until there are enough places.
+  const demanded = (await env.DB.prepare(
+    `SELECT d.tile AS tile FROM site_demand d LEFT JOIN site_scans s ON s.tile = d.tile
+      WHERE s.tile IS NULL OR d.requested_at > s.scanned_at OR s.scanned_at < ?1
+      ORDER BY d.requested_at DESC LIMIT ?2`,
+  ).bind(now - ADMIN_LIMITS.rescanMs, ADMIN_LIMITS.unreadTiles).all<{ tile: string }>()).results ?? [];
   const venues: BeerVenue[] = [];
   const tiles: Record<string, string> = {};
   const neverRead: string[] = [];
-  const squares: { tile: string; withSite: BeerVenue[]; reads: Map<string, { status: string; at: number; n: number }> }[] = [];
-  for (const { tile } of demanded) {
-    const row = await env.DB.prepare('SELECT json FROM places WHERE tile = ?1').bind(tile).first<{ json: string }>();
-    if (!row) continue;
-    const withSite = (JSON.parse(row.json) as BeerVenue[]).filter((v) => !!v.website);
-    if (!withSite.length) continue;
-    const rows = (await env.DB.prepare(
-      `SELECT venue_id, status, fetched_at, needs_browser,
-              COALESCE(json_array_length(json_extract(json, '$.prices')), 0) + COALESCE(json_array_length(json_extract(json, '$.happyHours')), 0) AS n
-         FROM site_reads WHERE tile = ?1`,
-    ).bind(tile).all<{ venue_id: string; status: string; fetched_at: number; needs_browser: number; n: number }>()).results ?? [];
-    squares.push({ tile, withSite, reads: new Map(rows.filter((r) => !r.needs_browser).map((r) => [r.venue_id, { status: r.status, at: r.fetched_at, n: r.n }])) });
-    // A read that needs a browser is /admin/needs-browser's work, not this list's: it counts as read here.
-    for (const r of rows) if (r.needs_browser) squares[squares.length - 1].reads.set(r.venue_id, { status: 'browser', at: now, n: 0 });
-  }
-  const take = async (v: BeerVenue, tile: string, first: boolean): Promise<void> => {
+  type Read = { status: string; at: number; n: number };
+  const squares: { tile: string; withSite: BeerVenue[]; reads: Map<string, Read>; work: boolean }[] = [];
+  const take = async (v: BeerVenue, tile: string, first: boolean): Promise<boolean> => {
     // A re-read that fails leaves the stored result as it is, so the place stays claimed for a day instead of being handed out again and again.
-    if (venues.length >= limit || (await takeLease(env, v.id, now, first ? ADMIN_LIMITS.claimMs : ADMIN_LIMITS.rereadClaimMs)) === null) return;
+    if (venues.length >= limit || (await takeLease(env, v.id, now, first ? ADMIN_LIMITS.claimMs : ADMIN_LIMITS.rereadClaimMs)) === null) return false;
     venues.push(v);
     tiles[v.id] = tile;
     if (first) neverRead.push(v.id);
+    return true;
   };
-  // 1. Places nobody has read yet, busiest squares first.
-  for (const sq of squares) for (const v of sq.withSite) if (!sq.reads.has(v.id)) await take(v, sq.tile, true);
+  // 1. Places nobody has read yet, one square at a time, until there are enough.
+  for (const { tile } of demanded) {
+    if (venues.length >= limit) break;
+    const row = await env.DB.prepare('SELECT json FROM places WHERE tile = ?1').bind(tile).first<{ json: string }>();
+    if (!row) continue; // its places are not loaded yet: not a finished square
+    const withSite = (JSON.parse(row.json) as BeerVenue[]).filter((v) => !!v.website);
+    const rows = withSite.length ? (await env.DB.prepare(
+      `SELECT venue_id, status, fetched_at, needs_browser,
+              COALESCE(json_array_length(json_extract(json, '$.prices')), 0) + COALESCE(json_array_length(json_extract(json, '$.happyHours')), 0) AS n
+         FROM site_reads WHERE tile = ?1`,
+    ).bind(tile).all<{ venue_id: string; status: string; fetched_at: number; needs_browser: number; n: number }>()).results ?? [] : [];
+    const reads = new Map<string, Read>(rows.filter((r) => !r.needs_browser).map((r) => [r.venue_id, { status: r.status, at: r.fetched_at, n: r.n }]));
+    // A read that needs a browser is /admin/needs-browser's work, not this list's: it counts as read here.
+    for (const r of rows) if (r.needs_browser) reads.set(r.venue_id, { status: 'browser', at: now, n: 0 });
+    const sq = { tile, withSite, reads, work: false };
+    squares.push(sq);
+    for (const v of withSite) if (!reads.has(v.id)) { sq.work = true; await take(v, tile, true); }
+  }
   // 2. Places whose read is due again: weekly when it found prices or a happy hour, monthly when it found nothing, every 3 days
   //    when the site did not answer. A site that turned the visit away, a closed place and a wrong site are never re-read.
   const due = ADMIN_LIMITS.rereadMs;
@@ -128,9 +138,11 @@ export async function listUnread(env: Env, limit: number, now: number): Promise<
       const r = sq.reads.get(v.id);
       if (!r) continue;
       const wait = r.status === 'ok' ? (r.n > 0 ? due.withData : due.empty) : r.status === 'unreachable' ? due.unreachable : null;
-      if (wait !== null && now - r.at >= wait) await take(v, sq.tile, false);
+      if (wait !== null && now - r.at >= wait) { sq.work = true; await take(v, sq.tile, false); }
     }
   }
+  // A square with nothing to read and nothing due is left alone for a few hours, so the next call goes on to the squares after it.
+  for (const sq of squares) if (!sq.work) await env.DB.prepare('INSERT INTO site_scans (tile, scanned_at) VALUES (?1, ?2) ON CONFLICT(tile) DO UPDATE SET scanned_at = ?2').bind(sq.tile, now).run();
   return { venues, tiles, neverRead };
 }
 
