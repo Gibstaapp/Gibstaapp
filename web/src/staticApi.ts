@@ -212,7 +212,9 @@ export const staticApi = {
       const allPrices = onDemand?.prices.length ? [...new Map([...dailyPrices, ...onDemand.prices].map((p) => [p.id, p])).values()] : dailyPrices;
       const dailyHh = have.flatMap((t) => t.happyHours);
       const allHh = onDemand?.happyHours.length ? [...new Map([...dailyHh, ...onDemand.happyHours].map((h) => [`${h.venueId}|${h.days.join()}|${h.start}|${h.end}`, h])).values()] : dailyHh;
-      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, [...byId.values()], [...allPrices, ...withShared(shared)], allHh);
+      // A place with no hours on the map gets the hours its own website publishes (never over hours the map already has).
+      const withHours = [...byId.values()].map((v) => (!v.openingHours && onDemand?.hours[v.id] ? { ...v, openingHours: onDemand.hours[v.id] } : v));
+      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, withHours, [...allPrices, ...withShared(shared)], allHh);
       if (reportsEnabled) for (const r of venues) knownVenues.set(r.venue.id, r.venue);
       return { venues, loading, ...(onDemand ? { pricing: onDemand.state } : {}) };
     },

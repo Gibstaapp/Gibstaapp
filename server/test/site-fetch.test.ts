@@ -119,6 +119,15 @@ describe('reading one site with nothing but fetch (what the Worker does)', () =>
     expect((await readSite(venue(SITES[0]), async () => new Response(pdf, { status: 200, headers: { 'content-type': 'text/html' } }))).needsBrowser).toBe(true);
   });
 
+  it('returns the hours a site publishes in its own markup, and none when it gives none', async () => {
+    const page = (extra: string) => `<html><head>${extra}</head><body>Welcome to Earl's on the Ave. ${'Cold beer. '.repeat(30)}</body></html>`;
+    const withHours = page('<script type="application/ld+json">{"@type":"BarOrPub","openingHours":"Mo-Su 11:00-02:00"}</script>');
+    const r = await readSite(venue(SITES[0]), async () => new Response(withHours, { status: 200, headers: { 'content-type': 'text/html' } }));
+    expect(r.openingHours).toBe('Mo 11:00-02:00; Tu 11:00-02:00; We 11:00-02:00; Th 11:00-02:00; Fr 11:00-02:00; Sa 11:00-02:00; Su 11:00-02:00');
+    const none = await readSite(venue(SITES[0]), async () => new Response(page(''), { status: 200, headers: { 'content-type': 'text/html' } }));
+    expect(none.openingHours).toBeUndefined();
+  });
+
   it('a place that says it closed for good is reported closed', async () => {
     const r = await readSite(venue(SITES[0]), async () => new Response('<html><body>Thank you for 20 amazing years. We have closed our doors.</body></html>', { status: 200, headers: { 'content-type': 'text/html' } }));
     expect(r.status).toBe('closed');

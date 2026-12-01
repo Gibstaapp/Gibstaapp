@@ -29,7 +29,7 @@ export const PARALLEL = 5;
 /** A finished run for the same squares is not repeated for this long. */
 const RECENT_MS = 5 * 60_000;
 
-export interface SiteResult { prices: BeerPrice[]; happyHours: HappyHour[]; status: string; needsBrowser?: boolean; fetchedAt: number }
+export interface SiteResult { prices: BeerPrice[]; happyHours: HappyHour[]; status: string; needsBrowser?: boolean; fetchedAt: number; /** hours the place's own site publishes (opening_hours text) */ openingHours?: string }
 export interface PricingState {
   /** Places with a website that are being priced. */
   total: number;
@@ -69,7 +69,7 @@ export function makePrices(deps: PricesDeps) {
       let added = 0;
       for (const [id, r] of Object.entries(body.venues ?? {})) {
         if (!valid(r) || results.has(id)) continue;
-        results.set(id, { prices: r.prices, happyHours: r.happyHours, status: String(r.status ?? ''), needsBrowser: !!r.needsBrowser, fetchedAt: typeof r.fetchedAt === 'number' ? r.fetchedAt : deps.now() });
+        results.set(id, { prices: r.prices, happyHours: r.happyHours, status: String(r.status ?? ''), needsBrowser: !!r.needsBrowser, fetchedAt: typeof r.fetchedAt === 'number' ? r.fetchedAt : deps.now(), openingHours: typeof r.openingHours === 'string' && r.openingHours.length < 600 ? r.openingHours : undefined });
         added++;
       }
       const pending = Array.isArray(body.pending) ? body.pending.length : 0;
@@ -122,9 +122,11 @@ export function makePrices(deps: PricesDeps) {
   }
 
   /** Everything read so far, as prices and happy hours to hand to the ranking. */
-  function snapshot(): { prices: BeerPrice[]; happyHours: HappyHour[]; state: PricingState } {
+  function snapshot(): { prices: BeerPrice[]; happyHours: HappyHour[]; hours: Record<string, string>; state: PricingState } {
     const all = [...results.values()];
-    return { prices: all.flatMap((r) => r.prices), happyHours: all.flatMap((r) => r.happyHours), state };
+    const hours: Record<string, string> = {};
+    for (const [id, r] of results) if (r.openingHours) hours[id] = r.openingHours;
+    return { prices: all.flatMap((r) => r.prices), happyHours: all.flatMap((r) => r.happyHours), hours, state };
   }
 
   /** Resolves when nothing is running (tests and tools). */

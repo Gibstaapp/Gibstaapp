@@ -3,6 +3,7 @@ import { htmlToText } from './extract.ts';
 import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
 import { looksLikeVenue } from './hints.ts';
+import { extractSiteHours } from './site-hours.ts';
 import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, siteLinks } from './site-links.ts';
 // These live in site-links.ts (browser-safe); re-exported so existing imports of them from here keep working.
 export { CLOSED_FOR_GOOD, builtByScript, menuHostLinks, siteLinks };
@@ -89,7 +90,7 @@ class Renderer {
   async close() { const r = await this.ctx; await r?.close(); }
 }
 
-export interface CrawlResult { prices: BeerPrice[]; happyHours: HappyHour[]; sitesTried: number; sitesWithInfo: number; /** venues whose website loaded, or that we don't read (their old website prices should go) */ readIds: string[]; /** places whose own homepage says they've closed for good */ closedIds: string[] }
+export interface CrawlResult { prices: BeerPrice[]; happyHours: HappyHour[]; sitesTried: number; sitesWithInfo: number; /** venues whose website loaded, or that we don't read (their old website prices should go) */ readIds: string[]; /** places whose own homepage says they've closed for good */ closedIds: string[]; /** opening hours each place's own site publishes (opening_hours text), by venue id */ hours: Record<string, string> }
 
 
 /**
@@ -118,6 +119,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   const targets = venues.filter((v) => v.website && v.kind !== 'store' && !SKIP_HOST.test(v.website));
   const prices: BeerPrice[] = [];
   const happyHours: HappyHour[] = [];
+  const hours: Record<string, string> = {};
   let withInfo = 0;
   // Sites we skip on purpose count as read (nothing found), so stale prices from them are cleared.
   const readIds: string[] = venues.filter((v) => v.website && !targets.includes(v)).map((v) => v.id);
@@ -208,6 +210,8 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (!pdfFailed) readIds.push(v.id);
       // Pages -> prices and happy hours: one shared step (site-docs.ts), also used by the Worker that prices new areas.
       const read = readDocs(v, docs, { eur, deep, now });
+      const siteHours = pages.map(([, h]) => extractSiteHours(h)).find((h) => !!h);
+      if (siteHours) hours[v.id] = siteHours;
       prices.push(...read.prices);
       happyHours.push(...read.happyHours);
       foodFound += read.foodFound;
@@ -230,5 +234,5 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   if (turnedAway.length) log(`${turnedAway.length} websites refuse automated visits (their menus need entering by hand), e.g. ${turnedAway.slice(0, 8).map((v) => v.name).join(', ')}`);
   if (closedIds.length) log(`${closedIds.length} places say on their website that they've closed for good`);
   if (wrongSite) log(`${wrongSite} matched websites skipped: the page doesn't mention the place's name`);
-  return { prices, happyHours, sitesTried: targets.length, sitesWithInfo: withInfo, readIds, closedIds };
+  return { prices, happyHours, sitesTried: targets.length, sitesWithInfo: withInfo, readIds, closedIds, hours };
 }

@@ -7,7 +7,7 @@ compatibility_date = "2026-11-01"
 binding = "DB"
 database_name = "gibstaapp-reports"
 # Replace with the id that `npx wrangler d1 create gibstaapp-reports` prints.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "888b69b5-f6d8-47e2-a610-24e5eeded136"
 
 # Nightly clean-up of expired and removed reports.
 [triggers]

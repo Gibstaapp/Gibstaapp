@@ -136,10 +136,18 @@ export function ensureArea(lat: number, lng: number, wantMiles: number): Promise
   return p;
 }
 
+/** A place the map gives no opening hours for gets the hours its own website publishes. Map hours are never replaced. */
+export function applySiteHours(venues: BeerVenue[], hours: Record<string, string>): number {
+  const fill = venues.filter((v) => !v.openingHours && hours[v.id]).map((v) => ({ ...v, openingHours: hours[v.id] }));
+  if (fill.length) beerRepo.upsertVenues(fill);
+  return fill.length;
+}
+
 async function crawlArea(area: BeerArea) {
   const venues = beerRepo.venues().filter((v) => inArea(area, v));
   const r = await crawlVenueSites(venues, log('web'));
   beerRepo.replaceWebsiteFor(venues.filter((v) => v.website).map((v) => v.id), r.prices, r.happyHours);
+  applySiteHours(venues, r.hours);
   if (r.closedIds.length) beerRepo.removeVenues(r.closedIds);
   const areas = beerRepo.areas();
   const me = areas.find((a) => a.lat === area.lat && a.lng === area.lng);
@@ -252,6 +260,7 @@ async function readSites(venues: BeerVenue[], currency: 'USD' | 'EUR', source: S
   try {
     const r = await crawlVenueSites(venues, logFn, deepCrawl() ? 16 : 12, currency);
     beerRepo.replaceWebsiteFor(r.readIds, r.prices, r.happyHours);
+    applySiteHours(venues, r.hours);
     if (r.closedIds.length) beerRepo.removeVenues(r.closedIds);
     return { source, ok: true, stores: r.sitesWithInfo, products: r.prices.length + r.happyHours.length, finishedAt: at() };
   } catch (e) {

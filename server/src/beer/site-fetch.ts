@@ -1,6 +1,7 @@
 import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
 import { htmlToText } from './extract.ts';
 import { looksLikeVenue } from './hints.ts';
+import { extractSiteHours } from './site-hours.ts';
 import { looksLikeMenu, readDocs, type SiteDoc } from './site-docs.ts';
 import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, siteLinks } from './site-links.ts';
 
@@ -29,6 +30,8 @@ export interface SiteRead {
   pagesRead: number;
   /** Built by JavaScript or its menu is a PDF: the daily crawl can read more of it than this could. */
   needsBrowser: boolean;
+  /** Opening hours the site's own markup gives (opening_hours text), when it gives any. */
+  openingHours?: string;
 }
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -148,5 +151,6 @@ export async function readSite(venue: BeerVenue, fetchFn: FetchLike, opts: SiteO
 
   const docs: SiteDoc[] = pages.map(([url, html]) => { const text = htmlToText(html); return { url, text, menu: looksLikeMenu(url, text) }; });
   const read = readDocs(venue, docs, { eur: !!opts.eur, deep: false, now: opts.now ?? new Date().toISOString() });
-  return { status: 'ok', prices: read.prices, happyHours: read.happyHours, found: read.found, pagesRead: pages.length, needsBrowser };
+  const openingHours = pages.map(([, h]) => extractSiteHours(h)).find((h) => !!h) ?? undefined; // the homepage first
+  return { status: 'ok', prices: read.prices, happyHours: read.happyHours, found: read.found, pagesRead: pages.length, needsBrowser, openingHours };
 }

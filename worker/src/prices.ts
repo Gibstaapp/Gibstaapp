@@ -59,7 +59,7 @@ export interface PricesOptions {
   limits?: Partial<Omit<typeof PRICE_LIMITS, 'freshMs'>> & { freshMs?: Partial<typeof PRICE_LIMITS.freshMs> };
 }
 
-export interface VenuePrices { prices: BeerPrice[]; happyHours: HappyHour[]; status: SiteStatus; needsBrowser: boolean; fetchedAt: number }
+export interface VenuePrices { prices: BeerPrice[]; happyHours: HappyHour[]; status: SiteStatus; needsBrowser: boolean; fetchedAt: number; /** hours the place's own site publishes (opening_hours text) */ openingHours?: string }
 export interface PricesResult { venues: Record<string, VenuePrices>; pending: string[]; total: number; checked: number }
 
 export interface PricesInput {
@@ -114,8 +114,8 @@ interface Candidate { venue: BeerVenue; tile: string; host: string }
 
 const hostOf = (website: string): string => { try { return new URL(website).hostname.replace(/^www\./, '').toLowerCase(); } catch { return website; } };
 const toResult = (r: ReadRow): VenuePrices => {
-  const body = JSON.parse(r.json) as { prices?: BeerPrice[]; happyHours?: HappyHour[] };
-  return { prices: body.prices ?? [], happyHours: body.happyHours ?? [], status: r.status, needsBrowser: !!r.needs_browser, fetchedAt: r.fetched_at };
+  const body = JSON.parse(r.json) as { prices?: BeerPrice[]; happyHours?: HappyHour[]; openingHours?: string };
+  return { prices: body.prices ?? [], happyHours: body.happyHours ?? [], status: r.status, needsBrowser: !!r.needs_browser, fetchedAt: r.fetched_at, openingHours: body.openingHours };
 };
 
 export async function getPrices(input: PricesInput): Promise<PricesResult> {
@@ -159,11 +159,11 @@ export async function getPrices(input: PricesInput): Promise<PricesResult> {
     }
   }
 
-  const store = async (c: Candidate, r: { status: SiteStatus; prices: BeerPrice[]; happyHours: HappyHour[]; needsBrowser: boolean }) => {
-    const json = JSON.stringify({ prices: r.prices, happyHours: r.happyHours });
+  const store = async (c: Candidate, r: { status: SiteStatus; prices: BeerPrice[]; happyHours: HappyHour[]; needsBrowser: boolean; openingHours?: string }) => {
+    const json = JSON.stringify({ prices: r.prices, happyHours: r.happyHours, openingHours: r.openingHours });
     await env.DB.prepare('INSERT INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(venue_id) DO UPDATE SET tile = excluded.tile, json = excluded.json, status = excluded.status, needs_browser = excluded.needs_browser, fetched_at = excluded.fetched_at')
       .bind(c.venue.id, c.tile, json, r.status, r.needsBrowser ? 1 : 0, now).run();
-    out.set(c.venue.id, { prices: r.prices, happyHours: r.happyHours, status: r.status, needsBrowser: r.needsBrowser, fetchedAt: now });
+    out.set(c.venue.id, { prices: r.prices, happyHours: r.happyHours, status: r.status, needsBrowser: r.needsBrowser, fetchedAt: now, openingHours: r.openingHours });
   };
   for (const c of skippable) await store(c, { status: 'skipped', prices: [], happyHours: [], needsBrowser: false });
 
