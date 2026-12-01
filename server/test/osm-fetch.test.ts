@@ -55,7 +55,7 @@ describe('asking the map servers', () => {
   it('staggered: a slow first server is backed up by the second, and the loser is cancelled', async () => {
     const calls = fakeFetch([{ status: 200, body: GOOD, delay: 2_000 }, { status: 200, body: GOOD }]);
     const t0 = Date.now();
-    const venues = await fetchOsmVenues(AREA, () => {}, { parallel: true, staggerMs: 40, rounds: 1, timeoutMs: 5_000 });
+    const venues = await fetchOsmVenues(AREA, () => {}, { parallel: true, staggerMs: 150, rounds: 1, timeoutMs: 5_000 });
     expect(venues).toHaveLength(1);
     expect(Date.now() - t0).toBeLessThan(1_000); // did not wait for the 2 s server
     expect(calls.length).toBeGreaterThanOrEqual(2);

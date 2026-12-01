@@ -137,7 +137,7 @@ describe('on-demand prices: reading a place for the first time', () => {
     s.addPlaces([toronto, athens]);
     const body = await json(await s.call('436_-794,379_237'));
     expect(body.venues[toronto.id].status).toBe('skipped');
-    expect(body.venues[athens.id].status).toBe('skipped'); // this reader is dollars only; Athens is read by the PC crawler in euros
+    expect(body.venues[athens.id].status).toBe('skipped'); // this reader is dollars only. Athens menus come from the daily Athens step (refreshAthensMenus), not from here
     expect(s.fetched).toEqual([]);
   });
 
