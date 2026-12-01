@@ -20,10 +20,10 @@ type AppMode = 'weed' | 'beer';
 function ModeSwitch({ mode, onChange, weedLegal, onWeedBlocked }: { mode: AppMode; onChange: (m: AppMode) => void; weedLegal: boolean; onWeedBlocked: () => void }) {
   return (
     <div className="inline-flex shrink-0 rounded-full bg-zinc-900 border border-zinc-700 p-0.5 text-sm font-semibold">
+      <button onClick={() => onChange('beer')} className={`px-3 py-1 rounded-full ${mode === 'beer' ? 'bg-amber-500 text-black' : 'text-zinc-400'}`}>🍺 Beer</button>
       {weedLegal
         ? <button onClick={() => onChange('weed')} className={`px-3 py-1 rounded-full ${mode === 'weed' ? 'bg-green-500 text-black' : 'text-zinc-400'}`}>🌿 Weed</button>
         : <button onClick={onWeedBlocked} aria-label="Weed (not available here)" className="px-3 py-1 rounded-full text-zinc-600 grayscale opacity-60">🌿 Weed</button>}
-      <button onClick={() => onChange('beer')} className={`px-3 py-1 rounded-full ${mode === 'beer' ? 'bg-amber-500 text-black' : 'text-zinc-400'}`}>🍺 Beer</button>
     </div>
   );
 }

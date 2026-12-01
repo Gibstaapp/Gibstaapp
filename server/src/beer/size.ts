@@ -39,7 +39,7 @@ export function statedSize(item: string, price: number, snippet = ''): string | 
 
 /** A website's beer price with its stated size filled in. Everything else is returned as it is. */
 export function withStatedSize<T extends { item: string; price: number; size?: string; snippet?: string; source: string; category?: string }>(p: T): T {
-  if (p.size || p.source !== 'website' || p.category === 'food') return p;
+  if (p.size || p.source !== 'website' || (p.category && p.category !== 'beer')) return p; // beer only: food, cocktails and wine are priced per item
   const size = statedSize(p.item, p.price, p.snippet);
   return size ? { ...p, size } : p;
 }

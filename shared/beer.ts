@@ -52,6 +52,14 @@ export function reportProblem(item: string | undefined, price: number, currency:
 }
 
 /** One known price for a beer at a venue. */
+/** The drinks a search can be about. Beer is the default and always was. */
+export type DrinkCategory = 'beer' | 'cocktail' | 'wine';
+export const DRINKS: readonly (readonly [DrinkCategory, string])[] = [['beer', 'Beer'], ['cocktail', 'Cocktails'], ['wine', 'Wine']];
+/** A beer price (category missing or 'beer'). Food, cocktails and wine are not. */
+export const isBeerPrice = (p: { category?: string }): boolean => !p.category || p.category === 'beer';
+/** The drink a price is about, or null for food. */
+export const drinkOf = (p: { category?: string }): DrinkCategory | null => (p.category === 'food' ? null : (p.category as DrinkCategory | undefined) ?? 'beer');
+
 export interface BeerPrice {
   id: string;
   venueId: string;
@@ -69,8 +77,11 @@ export interface BeerPrice {
   snippet?: string;         // the text we found, shown as fine print
   menuDate?: string;        // when the menu itself is dated ("2024-05"), so people can judge how fresh it is
   reportedAt: string;       // ISO
-  /** 'food' = a food price or deal from the same menu (burger $10, $1 wings). Missing = beer. Food never counts as a beer price. */
-  category?: 'beer' | 'food';
+  /**
+   * What the price is for. Missing = beer. 'food' = a food price or deal from the same menu (burger $10, $1 wings);
+   * 'cocktail' and 'wine' = those drinks. Only 'beer' ever counts as a beer price: always test with `isBeerPrice`, never `!== 'food'`.
+   */
+  category?: DrinkCategory | 'food';
   /** Food that comes with a beer ("Da Beef + craft beer $14"). */
   withBeer?: boolean;
   /** An add-on price, shown as "+$2" ("Burger combo: add a craft beer + fries"). */
@@ -115,6 +126,8 @@ export interface BeerQuery {
   pricedOnly?: boolean;
   /** Only places we know a beer price for (any price, not only one that applies right now, which is pricedOnly). */
   withPrices?: boolean;
+  /** Which drink to rank by (default beer). Cocktail and wine places are ranked by price per drink. */
+  drink?: DrinkCategory;
   sort?: BeerSort;
   maxMiles?: number;
   limit?: number;

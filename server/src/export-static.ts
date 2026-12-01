@@ -19,7 +19,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { TILE_DIR, TILE_INDEX, tileFile, tileId, type TileIndex } from '../../shared/tiles.ts';
 import { resolve } from 'node:path';
-import { REGIONS, WEED_FILES, keepGood, regionAt, weedRegionAt, type RegionId, type BeerPrice, type BeerVenue, type Deal, type HappyHour, type Product, type RefreshStatus, type Store } from '@gib/shared';
+import { REGIONS, WEED_FILES, isBeerPrice, keepGood, regionAt, weedRegionAt, type RegionId, type BeerPrice, type BeerVenue, type Deal, type HappyHour, type Product, type RefreshStatus, type Store } from '@gib/shared';
 import { beerRepo, repo, DEFAULT_PROFILE } from './db.ts';
 import { config } from './config.ts';
 import { refreshAll } from './refresh.ts';
@@ -165,7 +165,7 @@ const elsewhere = (x: { venueId: string; source: string; sourceUrl?: string }) =
   const v = venueById.get(x.venueId);
   return !!v && x.source === 'website' && otherCityPage(x.sourceUrl, regionAt(v).id, v.website);
 };
-const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && p.category !== 'food' && isNotBeer(p.item, p.snippet))).filter((p) => !elsewhere(p)).map(withStatedSize);
+const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && isBeerPrice(p) && isNotBeer(p.item, p.snippet))).filter((p) => !elsewhere(p)).map(withStatedSize);
 const allHh = beerRepo.happyHours().filter((h) => !elsewhere(h));
 const beerInfo = new Set([...allPrices.filter((p) => p.category !== 'food').map((p) => p.venueId), ...allHh.map((h) => h.venueId)]);
 const beerVenues = beerRepo.venues().filter((v) => v.kind !== 'restaurant' || beerInfo.has(v.id));
