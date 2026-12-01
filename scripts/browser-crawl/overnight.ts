@@ -50,7 +50,7 @@ function run(name: 'seed' | 'crawl', script: string, extra: string[]): ChildProc
 // Keep Windows awake while this runs: a child PowerShell holds the "system required" flag for as long as it lives.
 function keepAwake(): ChildProcess | null {
   if (process.platform !== 'win32') return null;
-  const code = "Add-Type -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);' -Name W -Namespace K; [K.W]::SetThreadExecutionState(0x80000001) | Out-Null; while ($true) { Start-Sleep -Seconds 30 }";
+  const code = "Add-Type -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);' -Name W -Namespace K; [K.W]::SetThreadExecutionState([uint32]2147483649) | Out-Null; while ($true) { Start-Sleep -Seconds 30 }";
   return spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', code], { stdio: 'ignore' });
 }
 const awake = keepAwake();

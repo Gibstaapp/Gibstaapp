@@ -71,7 +71,7 @@ const neverRead = new Set(fresh.neverRead ?? []);
 // they are simply picked up again by a later round.
 const tried = venues.filter((v) => money(v) && !closed.has(v.id)).length;
 const offline = tried >= 10 && read.size < tried * 0.25;
-if (offline) console.log(`  only ${read.size} of ${tried} places answered: the connection was probably down, so none are marked as unreachable`);
+if (offline) console.log(`  only ${read.size} of ${tried} places answered: the connection was probably down (offline), so none are marked as unreachable`);
 const results: Record<string, { prices: BeerPrice[]; happyHours: HappyHour[]; status: string }> = {};
 let withBeer = 0, withAny = 0, beerPrices = 0, happyHours = 0;
 for (const v of venues) {
