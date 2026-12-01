@@ -101,7 +101,11 @@ async function askMirror(url: string, query: string, timeoutMs: number, abort?: 
     });
     const text = await res.text();
     if (!res.ok || !text.startsWith('{')) throw new Error(`map server busy (${res.status})`);
-    const els = (JSON.parse(text).elements ?? []) as OsmEl[];
+    const body = JSON.parse(text) as { elements?: OsmEl[]; remark?: unknown };
+    // A server that ran out of time or memory still answers 200, with whatever it had found so far and a "remark" saying so.
+    // That is a partial list, not an empty area: taking it would hide places (and be kept for days), so try another server.
+    if (typeof body.remark === 'string' && /runtime error|timed out|out of memory|too many|rate.?limit|exceeded/i.test(body.remark)) throw new Error('map server gave a partial answer');
+    const els = (body.elements ?? []) as OsmEl[];
     return dedupe(els.map(toVenue).filter((v): v is BeerVenue => !!v));
   } catch (e) {
     // A timeout or a cancel shows up as a bare AbortError: say what happened.

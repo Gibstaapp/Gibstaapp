@@ -30,6 +30,20 @@ describe('asking the map servers', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('a "200" that says it timed out is a partial list, not an empty area: the next server is asked', async () => {
+    const PARTIAL = JSON.stringify({ remark: 'runtime error: Query timed out in "query" at line 3 after 26 seconds.', elements: [{ type: 'node', id: 9, lat: 32.85, lon: -117.2, tags: { name: 'Only One', amenity: 'bar' } }] });
+    const calls = fakeFetch([{ status: 200, body: PARTIAL }, { status: 200, body: GOOD }]);
+    const venues = await fetchOsmVenues(AREA);
+    expect(venues.map((v) => v.name)).toEqual(["Pete's Place"]);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('when every server only gives partial lists, nothing is returned (so nothing partial is cached)', async () => {
+    const PARTIAL = JSON.stringify({ remark: 'runtime error: Query ran out of memory', elements: [] });
+    fakeFetch([{ status: 200, body: PARTIAL }]);
+    await expect(fetchOsmVenues(AREA, () => {}, { rounds: 1 })).rejects.toThrow('partial answer');
+  });
+
   it('staggered: when the first server answers, the others are never asked', async () => {
     const calls = fakeFetch([{ status: 200, body: GOOD }]);
     const venues = await fetchOsmVenues(AREA, () => {}, { parallel: true, staggerMs: 60, rounds: 1, timeoutMs: 5_000 });
