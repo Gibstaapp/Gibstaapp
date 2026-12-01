@@ -255,8 +255,11 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
     // and a quarter of them each day (they keep their last prices in between), so the daily run stays short.
     const day = Math.floor(Date.now() / 86400_000);
     const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+    // A restaurant that shows prices or a happy hour today is read EVERY day (those are the ones people see, so an old mistake or a
+    // changed menu must not wait its turn); only restaurants with nothing to show rotate.
+    const shown = new Set([...beerRepo.prices().filter((x) => x.source === 'website').map((x) => x.venueId), ...beerRepo.happyHours().filter((x) => x.source === 'website').map((x) => x.venueId)]);
     // A deep sweep reads every restaurant at once.
-    const skipRest = new Set(deepCrawl() ? [] : rest.filter((v, i) => i >= MAX_RESTAURANTS || (v.source === 'osm' && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
+    const skipRest = new Set(deepCrawl() ? [] : rest.filter((v, i) => i >= MAX_RESTAURANTS || (v.source === 'osm' && !shown.has(v.id) && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
     inUse = inUse.filter((v) => !skipRest.has(v.id));
     statuses.push({ source: placesSrc, ok: !osmFail, stores: inUse.length, products: 0, error: osmFail, finishedAt: at() });
 
