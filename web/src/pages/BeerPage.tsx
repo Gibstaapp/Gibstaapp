@@ -104,7 +104,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
     return { ...s, sources, lastRefreshAt: sources.map((x) => x.finishedAt).sort().pop() ?? s.lastRefreshAt };
   }, [region.id]);
   const refreshFn = useCallback(() => api.beer.refresh(region.id), [region.id]);
-  const [view, setView] = useState<PlaceView>(() => (pref.get('gib.beer.view') as PlaceView) || 'list');
+  const [view, setView] = useState<PlaceView>(() => (pref.get('gib.beer.view') as PlaceView) || 'compass'); // first visit: the compass
   const [list, setList] = useState<RankedVenue[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [idx, setIdx] = useState(0);
