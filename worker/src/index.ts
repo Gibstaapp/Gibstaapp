@@ -19,6 +19,7 @@ import type { BeerPrice, BeerPriceKind } from '../../shared/beer.ts';
 import { tileId } from '../../shared/tiles.ts';
 import { getPlaces, parseTiles, purgePlaces, type PlacesOptions } from './places.ts';
 import { getPrices, parseNear, purgePrices, type PricesOptions } from './prices.ts';
+import { handleAdmin, purgeAdmin } from './admin.ts';
 
 // ---- the few parts of Cloudflare's runtime we use (no dependency: these are the shapes, nothing more) ----
 export interface D1Result<T = unknown> { results?: T[]; success: boolean; meta: { changes?: number } }
@@ -165,6 +166,8 @@ export async function handle(req: Request, env: Env, opts: Options = {}): Promis
   // A website that isn't ours may not read or write through a visitor's browser.
   if (!allowedOrigin(origin, env)) return reply(req, env, { error: 'Not allowed from this website' }, 403);
 
+  // For the background browser job, not phones: needs the X-Admin-Key header (admin.ts). No ADMIN_KEY set = it does not exist.
+  if (path.startsWith('/admin/')) return handleAdmin(req, env, url, path, now);
   if (path === '/places' && req.method === 'GET') return listPlaces(req, env, url, now, cache, opts);
   if (path === '/prices' && req.method === 'GET') return listPrices(req, env, url, now, opts);
   if (path === '/reports' && req.method === 'GET') return listReports(req, env, url, now, cache, opts);
@@ -326,6 +329,7 @@ export async function purge(env: Env, now = Date.now()): Promise<number> {
   const res = await env.DB.prepare('DELETE FROM reports WHERE expires_at < ?1 OR (deleted_at IS NOT NULL AND deleted_at < ?1)').bind(now - 7 * DAY).run();
   await purgePlaces(env, now);
   await purgePrices(env, now);
+  await purgeAdmin(env, now);
   return res.meta.changes ?? 0;
 }
 

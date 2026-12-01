@@ -1,0 +1,389 @@
+import { describe, expect, it } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
+import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
+import { handle, purge, type Env } from '../../worker/src/index.ts';
+import { applySchema, d1FromSqlite } from '../../worker/src/d1-node.ts';
+import { ADMIN_LIMITS, cleanHappyHour, cleanPrice } from '../../worker/src/admin.ts';
+import { tileId } from '../../shared/tiles.ts';
+
+// The admin side of the background browser layer (worker/src/admin.ts) against an in-memory SQLite standing in for D1.
+const NOW = Date.UTC(2026, 10, 30, 20, 0);
+const DAY = 86_400_000;
+const KEY = 'admin-secret-key';
+
+const venue = (n: number, over: Partial<BeerVenue> = {}): BeerVenue => ({ id: `osm:node/${n}`, name: `Bar ${n}`, kind: 'bar', lat: 47.66 + 0.0001 * (n % 50), lng: -122.3133, website: `https://bar${n}.example.com/`, source: 'osm', ...over });
+const tileOf = (v: BeerVenue) => tileId(v.lat, v.lng);
+const price = (v: BeerVenue, n = 1, over: Record<string, unknown> = {}): BeerPrice => ({ id: `web:${v.id}:reg:Draft ${n}:${4 + n}`, venueId: v.id, item: `Draft ${n}`, price: 4 + n, kind: 'regular', source: 'website', sourceUrl: v.website, snippet: 'Draft $5', reportedAt: new Date(NOW).toISOString(), ...over } as BeerPrice);
+const hh = (v: BeerVenue, over: Record<string, unknown> = {}): HappyHour => ({ venueId: v.id, days: [1, 2, 3, 4, 5], start: '15:00', end: '18:00', text: 'Happy hour 3-6', source: 'website', ...over } as HappyHour);
+
+function setup(adminKey: string | null = KEY) {
+  const sqlite = new DatabaseSync(':memory:');
+  applySchema(sqlite);
+  const env: Env = { DB: d1FromSqlite(sqlite), IP_SALT: 'test-salt', ...(adminKey ? { ADMIN_KEY: adminKey } : {}) };
+  const placed = new Map<string, BeerVenue[]>();
+  /** A place the Worker knows (in its stored squares). */
+  const place = (v: BeerVenue) => {
+    const t = tileOf(v);
+    placed.set(t, [...(placed.get(t) ?? []), v]);
+    sqlite.prepare('INSERT OR REPLACE INTO places (tile, json, fetched_at, venue_count) VALUES (?, ?, ?, ?)').run(t, JSON.stringify(placed.get(t)), NOW, placed.get(t)!.length);
+  };
+  /** A stored website read of a place. */
+  const read = (v: BeerVenue, o: { needsBrowser?: boolean; status?: string; fetchedAt?: number; prices?: BeerPrice[]; hh?: HappyHour[] } = {}) =>
+    sqlite.prepare('INSERT OR REPLACE INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(v.id, tileOf(v), JSON.stringify({ prices: o.prices ?? [], happyHours: o.hh ?? [] }), o.status ?? 'ok', o.needsBrowser === false ? 0 : 1, o.fetchedAt ?? NOW - DAY);
+  const demand = (tile: string, at: number) => sqlite.prepare('INSERT OR REPLACE INTO site_demand (tile, requested_at, requests) VALUES (?, ?, 1)').run(tile, at);
+  const browserRead = (v: BeerVenue, at: number) => sqlite.prepare('INSERT OR REPLACE INTO site_browser (venue_id, read_at) VALUES (?, ?)').run(v.id, at);
+  const call = (path: string, o: { method?: string; key?: string | null; body?: unknown; raw?: string; origin?: string; headers?: Record<string, string> } = {}) =>
+    handle(new Request(`https://w.test${path}`, {
+      method: o.method ?? (o.body !== undefined || o.raw !== undefined ? 'POST' : 'GET'),
+      headers: { ...(o.key === null ? {} : { 'X-Admin-Key': o.key ?? adminKey ?? KEY }), ...(o.origin ? { Origin: o.origin } : {}), ...(o.body !== undefined || o.raw !== undefined ? { 'Content-Type': 'application/json' } : {}), ...o.headers },
+      ...(o.body !== undefined ? { body: JSON.stringify(o.body) } : o.raw !== undefined ? { body: o.raw } : {}),
+    }), env, { now: NOW, cache: null, prices: { fetch: async () => { throw new Error('the website must not be fetched'); } } });
+  const table = (name: string) => sqlite.prepare(`SELECT * FROM ${name}`).all() as any[];
+  return { sqlite, env, place, read, demand, browserRead, call, table };
+}
+const j = async (r: Response) => (await r.json()) as any;
+const ingestBody = (results: Record<string, unknown>) => ({ results });
+
+describe('admin: who may call', () => {
+  it('does not exist without an ADMIN_KEY (404, even with a key sent)', async () => {
+    const s = setup(null);
+    expect((await s.call('/admin/needs-browser', { key: 'anything' })).status).toBe(404);
+    expect((await s.call('/admin/ingest', { key: 'anything', body: ingestBody({}) })).status).toBe(404);
+  });
+
+  it('a missing or wrong key gets 403, the right key gets in', async () => {
+    const s = setup();
+    expect((await s.call('/admin/needs-browser', { key: null })).status).toBe(403);
+    expect((await s.call('/admin/needs-browser', { key: 'wrong' })).status).toBe(403);
+    expect((await s.call('/admin/needs-browser', { key: KEY + 'x' })).status).toBe(403);
+    expect((await s.call('/admin/needs-browser', { key: KEY.slice(0, -1) })).status).toBe(403);
+    expect((await s.call('/admin/ingest', { key: 'wrong', body: ingestBody({}) })).status).toBe(403);
+    expect((await s.call('/admin/needs-browser', { key: KEY })).status).toBe(200);
+  });
+
+  it('a wrong key changes nothing', async () => {
+    const s = setup();
+    const v = venue(1); s.place(v); s.read(v);
+    await s.call('/admin/ingest', { key: 'wrong', body: ingestBody({ [v.id]: { prices: [price(v)], happyHours: [] } }) });
+    expect(JSON.parse(s.table('site_reads')[0].json).prices).toEqual([]);
+    expect(s.table('site_browser')).toEqual([]);
+  });
+
+  it('other paths and methods under /admin are 404, and a website that is not ours is turned away before the key is looked at', async () => {
+    const s = setup();
+    expect((await s.call('/admin/nothing')).status).toBe(404);
+    expect((await s.call('/admin/needs-browser', { method: 'POST', body: {} })).status).toBe(404);
+    expect((await s.call('/admin/ingest', { method: 'GET' })).status).toBe(404);
+    expect((await s.call('/admin/needs-browser', { origin: 'https://evil.example' })).status).toBe(403);
+  });
+
+  it('opens no CORS to browsers', async () => {
+    const s = setup();
+    const res = await s.call('/admin/needs-browser', { origin: 'https://gibstaapp.github.io' });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+});
+
+describe('admin: GET /admin/needs-browser', () => {
+  it('lists the places stored as needing a browser, with the website from the stored place', async () => {
+    const s = setup();
+    const a = venue(1), b = venue(2), c = venue(3);
+    for (const v of [a, b, c]) s.place(v);
+    s.read(a); s.read(b, { needsBrowser: false }); s.read(c);
+    const body = await j(await s.call('/admin/needs-browser'));
+    expect(body.venues.map((v: BeerVenue) => v.id).sort()).toEqual([a.id, c.id]);
+    expect(body.venues.find((v: BeerVenue) => v.id === a.id)).toEqual(a); // the whole stored place, website included
+  });
+
+  it('leaves out places the browser already read, until the Worker reads them again', async () => {
+    const s = setup();
+    const done = venue(1), again = venue(2), fresh = venue(3);
+    for (const v of [done, again, fresh]) s.place(v);
+    s.read(done, { fetchedAt: NOW - 2 * DAY }); s.browserRead(done, NOW - DAY);   // browser read it after the last plain read: done
+    s.read(again, { fetchedAt: NOW - DAY }); s.browserRead(again, NOW - 5 * DAY); // plain re-read since: needs the browser again
+    s.read(fresh);
+    const ids = (await j(await s.call('/admin/needs-browser'))).venues.map((v: BeerVenue) => v.id).sort();
+    expect(ids).toEqual([again.id, fresh.id]);
+  });
+
+  it('most recently asked-about squares first, places nobody asked about last', async () => {
+    const s = setup();
+    // three squares a tenth of a degree of latitude apart
+    const old = venue(1, { lat: 47.55 }), recent = venue(2, { lat: 47.65 }), cold = venue(3, { lat: 47.75 }), recent2 = venue(4, { lat: 47.65 });
+    for (const v of [old, recent, cold, recent2]) { s.place(v); s.read(v); }
+    s.demand(tileOf(old), NOW - 3 * DAY); s.demand(tileOf(recent), NOW - 1000);
+    const ids = (await j(await s.call('/admin/needs-browser'))).venues.map((v: BeerVenue) => v.id);
+    expect(ids.slice(0, 2).sort()).toEqual([recent.id, recent2.id]);
+    expect(ids[2]).toBe(old.id);
+    expect(ids[3]).toBe(cold.id);
+  });
+
+  it('limit: default 100, honoured, capped at 300, nonsense falls back, never below 1', async () => {
+    const s = setup();
+    for (let n = 1; n <= 310; n++) { const v = venue(n); s.place(v); s.read(v); }
+    const count = async (q: string) => (await j(await s.call(`/admin/needs-browser${q}`))).venues.length;
+    expect(await count('')).toBe(100);
+    expect(await count('?limit=7')).toBe(7);
+    expect(await count('?limit=9999')).toBe(ADMIN_LIMITS.listMax);
+    expect(await count('?limit=abc')).toBe(100);
+    expect(await count('?limit=0')).toBe(1);
+    expect(await count('?limit=-5')).toBe(1);
+  });
+
+  it('skips a place that has left the stored squares, and one without a website', async () => {
+    const s = setup();
+    const gone = venue(1), nosite = venue(2, { website: undefined }), ok = venue(3);
+    s.place(nosite); s.place(ok);
+    for (const v of [gone, nosite, ok]) s.read(v);
+    const ids = (await j(await s.call('/admin/needs-browser'))).venues.map((v: BeerVenue) => v.id);
+    expect(ids).toEqual([ok.id]);
+  });
+
+  it('an empty list is a normal answer', async () => {
+    const s = setup();
+    expect(await j(await s.call('/admin/needs-browser'))).toEqual({ venues: [] });
+  });
+});
+
+describe('admin: POST /admin/ingest', () => {
+  it('replaces the stored read, clears needs_browser, notes the browser read', async () => {
+    const s = setup();
+    const v = venue(1);
+    s.place(v); s.read(v, { status: 'ok', prices: [price(v, 9)], fetchedAt: NOW - 3 * DAY });
+    const res = await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [price(v, 1), price(v, 2)], happyHours: [hh(v)], status: 'ok' } }) });
+    expect(res.status).toBe(200);
+    expect(await j(res)).toEqual({ accepted: 1, dropped: 0 });
+    const [row] = s.table('site_reads');
+    expect(row).toMatchObject({ venue_id: v.id, tile: tileOf(v), status: 'ok', needs_browser: 0, fetched_at: NOW });
+    const stored = JSON.parse(row.json);
+    expect(stored.prices.map((p: BeerPrice) => p.item)).toEqual(['Draft 1', 'Draft 2']); // replaced, not merged
+    expect(stored.happyHours).toHaveLength(1);
+    expect(s.table('site_browser')).toEqual([{ venue_id: v.id, read_at: NOW }]);
+  });
+
+  it('is repeatable: the same ingest twice leaves the same state', async () => {
+    const s = setup();
+    const v = venue(1); s.place(v); s.read(v);
+    const body = ingestBody({ [v.id]: { prices: [price(v)], happyHours: [] } });
+    await s.call('/admin/ingest', { body });
+    const once = JSON.stringify(s.table('site_reads'));
+    expect(await j(await s.call('/admin/ingest', { body }))).toEqual({ accepted: 1, dropped: 0 });
+    expect(JSON.stringify(s.table('site_reads'))).toBe(once);
+    expect(s.table('site_browser')).toHaveLength(1);
+  });
+
+  it('a status is stored; no status means ok; an unknown one drops the place', async () => {
+    const s = setup();
+    const [a, b, c] = [venue(1), venue(2), venue(3)];
+    for (const v of [a, b, c]) { s.place(v); s.read(v); }
+    const out = await j(await s.call('/admin/ingest', { body: ingestBody({ [a.id]: { prices: [], happyHours: [], status: 'closed' }, [b.id]: { prices: [price(b)], happyHours: [] }, [c.id]: { prices: [price(c)], happyHours: [], status: 'weird' } }) }));
+    expect(out).toEqual({ accepted: 2, dropped: 1 });
+    const byId = new Map(s.table('site_reads').map((r) => [r.venue_id, r]));
+    expect(byId.get(a.id).status).toBe('closed');
+    expect(byId.get(b.id).status).toBe('ok');
+    expect(byId.get(c.id).needs_browser).toBe(1); // untouched: still waiting
+  });
+
+  it('places the Worker has no stored read for are refused (nothing is created)', async () => {
+    const s = setup();
+    const known = venue(1), stranger = venue(2);
+    s.place(known); s.place(stranger); s.read(known);
+    const out = await j(await s.call('/admin/ingest', { body: ingestBody({ [known.id]: { prices: [price(known)], happyHours: [] }, [stranger.id]: { prices: [price(stranger)], happyHours: [] }, 'osm:node/424242': { prices: [], happyHours: [] } }) }));
+    expect(out).toEqual({ accepted: 1, dropped: 2 });
+    expect(s.table('site_reads').map((r) => r.venue_id)).toEqual([known.id]);
+    expect(s.table('site_browser').map((r) => r.venue_id)).toEqual([known.id]);
+  });
+
+  describe('every price is checked', () => {
+    const v = venue(1);
+    const cases: [string, Record<string, unknown>][] = [
+      ['an id that is not this place\'s', { id: 'web:osm:node/2:reg:Draft:5' }],
+      ['an id that is not a website id', { id: 'user:abc' }],
+      ['another venueId', { venueId: 'osm:node/2' }],
+      ['a source that is not website', { source: 'user' }],
+      ['a price of zero', { price: 0 }],
+      ['a price of a hundred', { price: 100 }],
+      ['a negative price', { price: -3 }],
+      ['a price that is a string', { price: '5' }],
+      ['a price that is not finite', { price: null }],
+      ['no item', { item: '' }],
+      ['an item that is not text', { item: 5 }],
+      ['an item far too long', { item: 'x'.repeat(500) }],
+      ['an unknown kind', { kind: 'free' }],
+    ];
+    for (const [name, patch] of cases) {
+      it(`drops ${name}`, async () => {
+        const s = setup();
+        s.place(v); s.read(v);
+        const out = await j(await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [price(v, 1), price(v, 2, patch)], happyHours: [] } }) }));
+        expect(out).toEqual({ accepted: 1, dropped: 1 });
+        expect(JSON.parse(s.table('site_reads')[0].json).prices.map((p: BeerPrice) => p.item)).toEqual(['Draft 1']);
+      });
+    }
+
+    it('rebuilds a price from known fields only: odd extras are not stored', async () => {
+      const s = setup();
+      s.place(v); s.read(v);
+      const dirty = { ...price(v), evil: '<script>', constructor: 'x', start: '25:99', end: '18:00', days: [1, 9, 'x', 3, 3], size: 5, currency: 'BTC', sourceUrl: 'javascript:alert(1)', category: 'beer' };
+      await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [dirty], happyHours: [] } }) });
+      const [p] = JSON.parse(s.table('site_reads')[0].json).prices;
+      expect(p).toEqual({ id: price(v).id, venueId: v.id, item: 'Draft 1', price: 5, kind: 'regular', source: 'website', reportedAt: new Date(NOW).toISOString(), days: [1, 3], end: '18:00', snippet: 'Draft $5' });
+    });
+
+    it('keeps the good fields of a food deal and a euro price', async () => {
+      const s = setup();
+      s.place(v); s.read(v);
+      const food = price(v, 1, { category: 'food', withBeer: true, addOn: true, currency: 'EUR', menuDate: '2026-05' });
+      await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [food], happyHours: [] } }) });
+      expect(JSON.parse(s.table('site_reads')[0].json).prices[0]).toMatchObject({ category: 'food', withBeer: true, addOn: true, currency: 'EUR', menuDate: '2026-05' });
+    });
+  });
+
+  describe('every happy hour is checked', () => {
+    const v = venue(1);
+    const bad: [string, Record<string, unknown>][] = [
+      ['another venueId', { venueId: 'osm:node/2' }],
+      ['a source that is not website', { source: 'user' }],
+      ['a start that is not a time', { start: '3pm' }],
+      ['an end past 23:59', { end: '24:30' }],
+      ['days that are not a list', { days: '1,2' }],
+      ['a list with a bad day in it', { days: [1, 8] }],
+    ];
+    for (const [name, patch] of bad) {
+      it(`drops ${name}`, async () => {
+        const s = setup();
+        s.place(v); s.read(v);
+        const out = await j(await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [], happyHours: [hh(v), hh(v, patch)] } }) }));
+        expect(out).toEqual({ accepted: 1, dropped: 1 });
+        expect(JSON.parse(s.table('site_reads')[0].json).happyHours).toHaveLength(1);
+      });
+    }
+    it('keeps "days not listed" (an empty list) and cuts long text', async () => {
+      const s = setup();
+      s.place(v); s.read(v);
+      await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [], happyHours: [hh(v, { days: [], text: 'y'.repeat(900) })] } }) });
+      const [h] = JSON.parse(s.table('site_reads')[0].json).happyHours;
+      expect(h.days).toEqual([]);
+      expect(h.text).toHaveLength(300);
+    });
+  });
+
+  it('cuts a place at 300 prices and 50 happy hours (the rest counts as dropped)', async () => {
+    const s = setup();
+    const v = venue(1); s.place(v); s.read(v);
+    const prices = Array.from({ length: 305 }, (_, i) => price(v, i + 1, { price: 5 }));
+    const happy = Array.from({ length: 53 }, () => hh(v));
+    const out = await j(await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices, happyHours: happy } }) }));
+    expect(out).toEqual({ accepted: 1, dropped: 5 + 3 });
+    const stored = JSON.parse(s.table('site_reads')[0].json);
+    expect(stored.prices).toHaveLength(300);
+    expect(stored.happyHours).toHaveLength(50);
+  });
+
+  it('an empty result is accepted: the browser looked and found nothing', async () => {
+    const s = setup();
+    const v = venue(1); s.place(v); s.read(v, { prices: [price(v)] });
+    expect(await j(await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [], happyHours: [] } }) }))).toEqual({ accepted: 1, dropped: 0 });
+    expect(JSON.parse(s.table('site_reads')[0].json)).toEqual({ prices: [], happyHours: [] });
+  });
+
+  describe('size and shape', () => {
+    it('more than 200 places in one call is refused, 200 is fine', async () => {
+      const s = setup();
+      const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`osm:node/${i}`, { prices: [], happyHours: [] }]));
+      const res = await s.call('/admin/ingest', { body: ingestBody(many(201)) });
+      expect(res.status).toBe(400);
+      expect((await j(res)).error).toMatch(/200/);
+      expect((await s.call('/admin/ingest', { body: ingestBody(many(200)) })).status).toBe(200);
+    });
+
+    it('a body over 2 MB is refused (by its declared size, and by its real size)', async () => {
+      const s = setup();
+      const big = JSON.stringify({ results: { 'osm:node/1': { prices: [], happyHours: [], pad: 'x'.repeat(ADMIN_LIMITS.ingestBytes) } } });
+      expect((await s.call('/admin/ingest', { raw: big })).status).toBe(413);
+      expect((await s.call('/admin/ingest', { raw: '{}', headers: { 'Content-Length': String(ADMIN_LIMITS.ingestBytes + 1) } })).status).toBe(413);
+    });
+
+    it('not JSON, or the wrong shape, is 400', async () => {
+      const s = setup();
+      expect((await s.call('/admin/ingest', { raw: 'not json' })).status).toBe(400);
+      expect((await s.call('/admin/ingest', { body: {} })).status).toBe(400);
+      expect((await s.call('/admin/ingest', { body: { results: [] } })).status).toBe(400);
+      expect((await s.call('/admin/ingest', { body: { results: 'x' } })).status).toBe(400);
+      expect((await s.call('/admin/ingest', { raw: 'null' })).status).toBe(400);
+    });
+
+    it('a place whose result is not an object, or has junk lists, is handled without failing the call', async () => {
+      const s = setup();
+      const a = venue(1), b = venue(2); s.place(a); s.place(b); s.read(a); s.read(b);
+      const out = await j(await s.call('/admin/ingest', { body: ingestBody({ [a.id]: 'nope', [b.id]: { prices: 'x', happyHours: { a: 1 } } }) }));
+      expect(out).toEqual({ accepted: 1, dropped: 1 });
+    });
+
+    it('an empty set of results is fine', async () => {
+      const s = setup();
+      expect(await j(await s.call('/admin/ingest', { body: ingestBody({}) }))).toEqual({ accepted: 0, dropped: 0 });
+    });
+  });
+});
+
+describe('admin: what phones get after an ingest', () => {
+  it('GET /prices serves the browser\'s prices, needsBrowser false, without fetching any website', async () => {
+    const s = setup();
+    const v = venue(1);
+    s.place(v);
+    s.read(v, { needsBrowser: true, status: 'ok', fetchedAt: NOW - DAY }); // a plain read found nothing and flagged the site
+    const before = await j(await s.call(`/prices?tiles=${tileOf(v)}`, { key: null }));
+    expect(before.venues[v.id]).toMatchObject({ needsBrowser: true, prices: [] });
+
+    await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [price(v, 1), price(v, 2)], happyHours: [hh(v)] } }) });
+    const after = await j(await s.call(`/prices?tiles=${tileOf(v)}`, { key: null }));
+    expect(after.venues[v.id].needsBrowser).toBe(false);
+    expect(after.venues[v.id].prices.map((p: BeerPrice) => p.item)).toEqual(['Draft 1', 'Draft 2']);
+    expect(after.venues[v.id].happyHours).toHaveLength(1);
+    expect(after.venues[v.id].fetchedAt).toBe(NOW);
+    expect(after.pending).toEqual([]);
+  });
+
+  it('an ingested place is no longer listed for the browser', async () => {
+    const s = setup();
+    const v = venue(1); s.place(v); s.read(v);
+    expect((await j(await s.call('/admin/needs-browser'))).venues).toHaveLength(1);
+    await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [price(v)], happyHours: [] } }) });
+    expect((await j(await s.call('/admin/needs-browser'))).venues).toEqual([]);
+  });
+});
+
+describe('admin: housekeeping', () => {
+  it('the nightly purge forgets browser reads older than 60 days', async () => {
+    const s = setup();
+    const old = venue(1), recent = venue(2);
+    s.browserRead(old, NOW - 61 * DAY); s.browserRead(recent, NOW - 10 * DAY);
+    await purge(s.env, NOW);
+    expect(s.table('site_browser').map((r) => r.venue_id)).toEqual([recent.id]);
+  });
+
+  it('without the new table every other endpoint keeps working and admin says why', async () => {
+    const sqlite = new DatabaseSync(':memory:');
+    applySchema(sqlite);
+    sqlite.exec('DROP TABLE site_browser');
+    const env: Env = { DB: d1FromSqlite(sqlite), IP_SALT: 'x', ADMIN_KEY: KEY };
+    const res = await handle(new Request('https://w.test/admin/needs-browser', { headers: { 'X-Admin-Key': KEY } }), env, { now: NOW, cache: null });
+    expect(res.status).toBe(503);
+    expect((await res.json() as { error: string }).error).toMatch(/schema/);
+    expect((await handle(new Request('https://w.test/health'), env, { now: NOW, cache: null })).status).toBe(200);
+  });
+});
+
+describe('the field-by-field checks themselves', () => {
+  const v = venue(1);
+  it('cleanPrice / cleanHappyHour return null for things that are not objects', () => {
+    for (const x of [null, undefined, 5, 'x', [], true]) { expect(cleanPrice(v.id, x)).toBeNull(); expect(cleanHappyHour(v.id, x)).toBeNull(); }
+  });
+  it('a price is rounded to cents', () => {
+    expect(cleanPrice(v.id, price(v, 1, { price: 5.555 }))?.price).toBe(5.56);
+  });
+});

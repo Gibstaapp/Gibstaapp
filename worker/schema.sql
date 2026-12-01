@@ -66,6 +66,14 @@ CREATE TABLE IF NOT EXISTS site_demand (
   requests     INTEGER NOT NULL
 );
 
+-- ---- The background browser layer (worker/src/admin.ts, scripts/browser-crawl) ----
+-- Which places the browser job has read (it handles the sites site_reads marked needs_browser) and when, so it does not
+-- read the same place again and again. Separate table: site_reads is not altered.
+CREATE TABLE IF NOT EXISTS site_browser (
+  venue_id TEXT PRIMARY KEY,
+  read_at  INTEGER NOT NULL            -- epoch milliseconds; deleted after 60 days
+);
+
 -- Counters for the cost limits: cold fetches per network address (hashed) per hour, and in all per UTC day.
 -- (The price reads count here too, under the keys "rip:<hash>:<hour>" and "rday:<yyyy-mm-dd>".)
 CREATE TABLE IF NOT EXISTS place_counters (

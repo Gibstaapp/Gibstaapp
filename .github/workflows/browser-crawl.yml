@@ -1,0 +1,59 @@
+# Reads, with a real browser, the websites the Worker could not read with plain fetch (sites built by JavaScript, PDF
+# menus, menus that are only pictures) and sends what it found back to the Worker, so the next phone gets it.
+# Does nothing until you set two repository secrets (Settings -> Secrets and variables -> Actions):
+#   REPORTS_URL  the Worker's address (the same value the Website workflow uses for VITE_REPORTS_URL)
+#   ADMIN_KEY    the same admin key the Worker has (see worker/README.md)
+# With either missing the job is skipped, so merging this file changes nothing by itself.
+name: Browser crawl
+
+on:
+  schedule:
+    - cron: '30 11 * * *'   # daily, after the Worker has seen a day of searches
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'Most places to read this run (1-300)'
+        default: '150'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-crawl
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Secrets can't be tested in a step's `if` directly, so they go through env first.
+    env:
+      REPORTS_URL: ${{ secrets.REPORTS_URL }}
+      ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+    steps:
+      - name: Check the secrets are set
+        id: ready
+        run: |
+          if [ -n "$REPORTS_URL" ] && [ -n "$ADMIN_KEY" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "REPORTS_URL and/or ADMIN_KEY are not set: nothing to do."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.go == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.go == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        if: steps.ready.outputs.go == 'true'
+      - name: Install the browser
+        if: steps.ready.outputs.go == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Read the places that need a browser and send the results to the Worker
+        if: steps.ready.outputs.go == 'true'
+        env:
+          LIMIT: ${{ github.event.inputs.limit || '150' }}
+        run: npx tsx scripts/browser-crawl/run.ts --worker "$REPORTS_URL" --limit "$LIMIT"

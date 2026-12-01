@@ -80,6 +80,63 @@ npx wrangler deploy
 
 Without the first step `/places` and `/prices` answer with an error (503), because their tables do not exist yet. `/reports` keeps working.
 
+## The fourth job: a real browser for the sites plain fetch can't read (`/admin/*` and `scripts/browser-crawl`)
+
+`/prices` reads a website with plain fetch. That cannot open a site built by JavaScript (Wix, GoDaddy, Squarespace...), a
+menu that is a PDF, or a menu that is only a picture, so those places are stored with `needs_browser = 1` and little or no
+prices. The daily crawl (`crawlVenueSites`) can read all of those, so a small job closes the loop:
+
+```
+phone asks /prices ──► Worker reads with fetch ──► place stored, needs_browser = 1
+                                                          │
+   daily job (GitHub Action)  GET /admin/needs-browser ◄──┘   (squares people asked about most recently first)
+        │  reads the sites with Playwright, PDF text and OCR
+        └─► POST /admin/ingest ──► row replaced, needs_browser = 0 ──► the next phone gets the prices
+```
+
+**The two endpoints** (header `X-Admin-Key` = the `ADMIN_KEY` secret; with `ADMIN_KEY` unset they do not exist, 404; a missing or
+wrong key is 403; they open no CORS to browsers):
+
+- `GET /admin/needs-browser?limit=100` (at most 300): `{ venues: BeerVenue[] }`, taken from the Worker's own stored places,
+  so the website to read is the stored one. A place the browser already read is left out until the Worker has read it again
+  (a plain re-read after 7 days would otherwise replace the browser's richer result and nobody would ever notice).
+- `POST /admin/ingest` with `{ results: { "<venue id>": { prices, happyHours, status } } }` (at most 200 places and 2 MB per
+  call) replies `{ accepted, dropped }`. Only places that already have a stored read are accepted. Every price and happy hour
+  is **checked and rebuilt field by field**: a price needs `source: 'website'`, an id starting `web:<that place>:`, the right
+  `venueId`, a price above 0 and below 100, an item and a kind; a happy hour needs the right `venueId` and valid `HH:MM` times.
+  Anything else is dropped (and counted), and a place is cut at 300 prices and 50 happy hours. A result with an unknown
+  `status` is dropped; no `status` means `ok`.
+
+**Schema:** one new table, `site_browser` (which places the browser read, and when). `schema.sql` is safe to re-run:
+`npx wrangler d1 execute gibstaapp-reports --remote --file=schema.sql`. Without it the admin endpoints answer 503 with a readable
+message and everything else keeps working. The nightly job forgets browser reads older than 60 days.
+
+**The runner** (`scripts/browser-crawl/run.ts`) fetches the list, reads those sites with the full crawler (4 sites at a time, up
+to 200 pages through a real browser, up to 60 pages of OCR, PDFs on) and sends the results back in batches of 50. It only sends
+places it really read: a site that did not answer today is left as it was. It prints a summary and never prints the key.
+
+**Running it daily on GitHub** (`.github/workflows/browser-crawl.yml`, 11:30 UTC, or Actions → Browser crawl → Run workflow).
+It does nothing until you add two repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+|---|---|
+| `REPORTS_URL` | the Worker's address, for example `https://gibstaapp-reports.<you>.workers.dev` |
+| `ADMIN_KEY` | the same `ADMIN_KEY` the Worker has (`npx wrangler secret put ADMIN_KEY`, the one that also lets you delete reports) |
+
+With either missing the run says so and stops, so merging the file changes nothing by itself.
+
+**By hand against the dev server on your PC** (no account needed):
+
+```
+# terminal 1 (PowerShell; bash: ADMIN_KEY=dev-key PORT=8793 npx tsx worker/dev.ts)
+$env:ADMIN_KEY = 'dev-key'; $env:PORT = '8793'; npx tsx worker/dev.ts
+
+# open the app (or call /places and /prices) so the Worker has places and has read some sites, then, terminal 2:
+$env:ADMIN_KEY = 'dev-key'; npx tsx scripts/browser-crawl/run.ts --worker http://localhost:8793 --limit 50
+```
+
+(`npx playwright install chromium` once, for the browser.)
+
 ## Going live (once, about 10 minutes)
 
 You need a free Cloudflare account. Run these from the `worker` folder.
@@ -163,6 +220,8 @@ own address>`.
 | `DELETE /reports/:id` | `Authorization: Bearer <token>` (the reporter) or `X-Admin-Key` (you). |
 | `GET /places?tiles=a,b,c` | OpenStreetMap places in up to 12 map squares (listed nearest first): `{ tiles: { "<square>": { venues: BeerVenue[], fetchedAt } }, pending: ["<square>", ...] }`. `pending` squares could not be delivered yet; ask again. |
 | `GET /prices?tiles=a,b,c&near=lat,lng` | On-demand prices for the places in up to 12 map squares (see the next section): `{ venues: { "<osm id>": { prices, happyHours, status, needsBrowser, fetchedAt } }, pending: ["<osm id>", ...], total, checked }`. `pending` places have not been read yet; ask again. |
+| `GET /admin/needs-browser?limit=100` | `X-Admin-Key`. The places whose site needs a real browser: `{ venues: BeerVenue[] }` (the fourth job, above). |
+| `POST /admin/ingest` | `X-Admin-Key`. `{ results: { "<osm id>": { prices, happyHours, status } } }` from the browser job: `{ accepted, dropped }`. |
 | `GET /health` | `{ ok: true }` |
 
 A report is a normal `BeerPrice` with `source: 'user'`, so the ranking in the app is unchanged.

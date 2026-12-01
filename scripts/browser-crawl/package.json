@@ -1,0 +1,7 @@
+{
+  "name": "browser-crawl",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Daily job: reads the places the Worker could not read with plain fetch (JavaScript sites, PDF menus) with the full crawler and sends the results back. No dependencies of its own (it uses the repo's); not a workspace.",
+  "type": "module"
+}
