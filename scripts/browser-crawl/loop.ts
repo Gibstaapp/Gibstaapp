@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
  * Keep the crawler going while this computer is on: run.ts, a pause, run.ts again... Stop it with Ctrl+C. Nothing is left
  * half done (the Worker claims each place for 45 minutes, so a stopped run's places are simply picked up again later).
  *
- *   ADMIN_KEY=... REPORTS_URL=https://<the worker> npx tsx scripts/browser-crawl/loop.ts [--limit 100] [--pause-min 10]
+ *   npx tsx scripts/browser-crawl/loop.ts [--limit 100] [--pause-min 10]
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);

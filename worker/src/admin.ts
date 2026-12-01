@@ -52,11 +52,12 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** 'off' = no ADMIN_KEY is set (the endpoints do not exist); 'denied' = wrong or missing key. */
+/** 'off' = no ADMIN_KEY or CRAWLER_KEY is set (the endpoints do not exist); 'denied' = wrong or missing key. Either key opens /admin/*; only ADMIN_KEY deletes reports (index.ts). */
 export function adminAuth(req: Request, env: Env): 'off' | 'denied' | 'ok' {
-  if (!env.ADMIN_KEY) return 'off';
+  if (!env.ADMIN_KEY && !env.CRAWLER_KEY) return 'off';
   const given = req.headers.get('X-Admin-Key') ?? '';
-  return given && safeEqual(given, env.ADMIN_KEY) ? 'ok' : 'denied';
+  const ok = !!given && ((!!env.ADMIN_KEY && safeEqual(given, env.ADMIN_KEY)) || (!!env.CRAWLER_KEY && safeEqual(given, env.CRAWLER_KEY)));
+  return ok ? 'ok' : 'denied';
 }
 
 // ---- what the job should read ----

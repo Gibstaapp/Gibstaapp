@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tilesForCircle } from '../../shared/tiles.ts';
+import { crawlerSettings } from './settings.ts';
 
 /**
  * Fill in cities ahead of time (run it overnight): for each city, make the Worker load the map squares around it from
@@ -16,11 +17,10 @@ import { tilesForCircle } from '../../shared/tiles.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
-const worker = (flag('worker') ?? process.env.REPORTS_URL ?? '').trim().replace(/\/+$/, '');
-const key = process.env.ADMIN_KEY ?? '';
+const { worker, key } = crawlerSettings(flag('worker'));
 const only = flag('city')?.toLowerCase();
 const deadline = Date.now() + (Number(flag('max-hours') ?? 10) || 10) * 3_600_000;
-if (!/^https?:\/\//.test(worker) || !key) { console.error('usage: ADMIN_KEY=... npx tsx scripts/browser-crawl/seed.ts --worker https://<the worker> [--city Denver] [--max-hours 8]'); process.exit(2); }
+if (!/^https?:\/\//.test(worker) || !key) { console.error('usage: npx tsx scripts/browser-crawl/seed.ts [--city Denver] [--max-hours 8]. Needs the Worker address and crawler key: set REPORTS_URL and ADMIN_KEY (or CRAWLER_KEY), or put reportsUrl and crawlerKey in server/data/crawl.json'); process.exit(2); }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const cities = (JSON.parse(readFileSync(resolve(here, 'cities.json'), 'utf8')) as { cities: { name: string; lat: number; lng: number; radius: number }[] }).cities

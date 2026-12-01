@@ -88,6 +88,39 @@ describe('admin: who may call', () => {
   });
 });
 
+describe('admin: the narrower crawler key (for the PC that runs the crawler)', () => {
+  const only = (env: Partial<Env>) => {
+    const sqlite = new DatabaseSync(':memory:');
+    applySchema(sqlite);
+    const full: Env = { DB: d1FromSqlite(sqlite), IP_SALT: 'test-salt', ...env };
+    const get = (path: string, key: string | null, method = 'GET') => handle(new Request(`https://w.test${path}`, { method, headers: key ? { 'X-Admin-Key': key } : {} }), full, { now: NOW, cache: null });
+    return { get, sqlite };
+  };
+  it('opens /admin/* next to the admin key, and a wrong key still gets 403', async () => {
+    const { get } = only({ ADMIN_KEY: 'the-admin-key', CRAWLER_KEY: 'the-crawler-key' });
+    expect((await get('/admin/unread', 'the-crawler-key')).status).toBe(200);
+    expect((await get('/admin/unread', 'the-admin-key')).status).toBe(200);
+    expect((await get('/admin/unread', 'neither')).status).toBe(403);
+    expect((await get('/admin/unread', null)).status).toBe(403);
+  });
+  it('works on its own too (the endpoints exist when only the crawler key is set)', async () => {
+    const { get } = only({ CRAWLER_KEY: 'the-crawler-key' });
+    expect((await get('/admin/unread', 'the-crawler-key')).status).toBe(200);
+  });
+  it('can NOT delete a shared report: that stays with the admin key and the report owner', async () => {
+    const { get, sqlite } = only({ ADMIN_KEY: 'the-admin-key', CRAWLER_KEY: 'the-crawler-key' });
+    const id = 'user:00000000-0000-4000-8000-000000000001';
+    sqlite.prepare("INSERT INTO reports (id, tile, venue_id, json, device_hash, ip_hash, created_at, expires_at) VALUES (?, '1_1', 'osm:node/1', '{}', 'h', 'i', ?, ?)").run(id, NOW, NOW + DAY);
+    expect((await get(`/reports/${encodeURIComponent(id)}`, 'the-crawler-key', 'DELETE')).status).toBe(403);
+    expect((sqlite.prepare('SELECT deleted_at FROM reports WHERE id = ?').get(id) as any).deleted_at).toBeNull();
+    expect((await get(`/reports/${encodeURIComponent(id)}`, 'the-admin-key', 'DELETE')).status).toBeLessThan(300);
+  });
+  it('with neither key set the endpoints do not exist', async () => {
+    const { get } = only({});
+    expect((await get('/admin/unread', 'anything')).status).toBe(404);
+  });
+});
+
 describe('admin: GET /admin/needs-browser', () => {
   it('lists the places stored as needing a browser, with the website from the stored place', async () => {
     const s = setup();

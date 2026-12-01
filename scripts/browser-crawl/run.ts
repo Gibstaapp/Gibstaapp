@@ -1,5 +1,6 @@
 import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
 import { crawlVenueSites } from '../../server/src/beer/websites.ts';
+import { crawlerSettings } from './settings.ts';
 
 /**
  * Read, with a real browser, the places the Worker could not read with plain fetch (sites built by JavaScript, PDF menus),
@@ -13,13 +14,12 @@ import { crawlVenueSites } from '../../server/src/beer/websites.ts';
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
 
-const worker = (flag('worker') ?? process.env.REPORTS_URL ?? '').trim().replace(/\/+$/, '');
-const key = process.env.ADMIN_KEY ?? flag('key') ?? '';
+const { worker, key } = crawlerSettings(flag('worker'), flag('key'));
 const limit = Math.min(300, Math.max(1, Math.floor(Number(flag('limit') ?? 100)) || 100));
 const BATCH = 50;
 
 if (!/^https?:\/\//.test(worker) || !key) {
-  console.error('usage: ADMIN_KEY=... npx tsx scripts/browser-crawl/run.ts --worker https://<the worker> [--limit 100]');
+  console.error('usage: npx tsx scripts/browser-crawl/run.ts [--limit 100]. Needs the Worker address and crawler key: set REPORTS_URL and ADMIN_KEY (or CRAWLER_KEY), or put reportsUrl and crawlerKey in server/data/crawl.json');
   console.error('       (the Worker address can also come from REPORTS_URL, the key from --key; prefer the environment variable)');
   process.exit(2);
 }

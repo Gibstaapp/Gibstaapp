@@ -42,6 +42,8 @@ export interface Env {
   IP_SALT: string;
   /** Secret. Lets the owner delete any report (header X-Admin-Key). Leave unset to switch admin deletes off. */
   ADMIN_KEY?: string;
+  /** Secret. A narrower key for the computer that runs the crawler (scripts/browser-crawl): it works for /admin/* only and can NOT delete reports, so leaving it on a PC risks less. */
+  CRAWLER_KEY?: string;
   /** Extra website addresses allowed to call this, comma separated (https://gibstaapp.github.io is built in). */
   ALLOWED_ORIGINS?: string;
 }
