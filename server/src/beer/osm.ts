@@ -113,10 +113,19 @@ async function askMirror(url: string, query: string, timeoutMs: number, abort?: 
 }
 
 /** All beer places within ~miles of a point (works anywhere OpenStreetMap has data, which is most places). */
-export async function fetchOsmVenues(area: { lat: number; lng: number; miles: number }, log: (m: string) => void = () => {}, opts: OsmOptions = {}): Promise<BeerVenue[]> {
+export function fetchOsmVenues(area: { lat: number; lng: number; miles: number }, log: (m: string) => void = () => {}, opts: OsmOptions = {}): Promise<BeerVenue[]> {
+  return fetchByBbox(bboxAround(area.lat, area.lng, area.miles), log, opts);
+}
+
+/** All beer places in an exact box (a map square for the edge cache, worker/src/places.ts). A place on the border may come back too: the caller filters. */
+export function fetchOsmVenuesIn(box: { south: number; west: number; north: number; east: number }, log: (m: string) => void = () => {}, opts: OsmOptions = {}): Promise<BeerVenue[]> {
+  return fetchByBbox([box.south, box.west, box.north, box.east].map((x) => x.toFixed(4)).join(','), log, opts);
+}
+
+async function fetchByBbox(bbox: string, log: (m: string) => void, opts: OsmOptions): Promise<BeerVenue[]> {
   const timeoutMs = opts.timeoutMs ?? 150_000;
   // The server's own limit sits just under ours, so a slow mirror is dropped by both sides at about the same time.
-  const query = queryFor(bboxAround(area.lat, area.lng, area.miles), opts.restaurants ?? true, opts.timeoutMs ? Math.max(10, Math.floor(timeoutMs / 1000) - 5) : 120);
+  const query = queryFor(bbox, opts.restaurants ?? true, opts.timeoutMs ? Math.max(10, Math.floor(timeoutMs / 1000) - 5) : 120);
   let lastErr: unknown;
   // Overpass servers are often busy for a minute: go through the mirrors (twice by default), with a pause.
   const rounds = Math.max(1, opts.rounds ?? 2);
