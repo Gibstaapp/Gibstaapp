@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BeerVenue } from '@gib/shared';
-import { collapseTwins, gatePlace, keepKnown, mergeOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
+import { collapseTwins, fillFromStored, gatePlace, keepKnown, mergeOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
 
 const row = (o: Partial<OverturePlaceRow> = {}): OverturePlaceRow => ({
   id: 'abc', name: 'The Rusty Anchor', category: 'bar', status: 'open', confidence: 0.92, nsources: 2, websites: ['https://rustyanchor.com/'], lat: 47.61, lng: -122.33, ...o,
@@ -101,5 +101,21 @@ describe('keepKnown: a rebuild must not wipe what was learned about an Overture 
     const fresh = plain('2', 'New Bar');
     expect(keepKnown([fresh], [])).toEqual([fresh]);
     expect(keepKnown([{ ...plain('3', 'X'), address: 'new' }], [{ ...plain('3', 'X'), address: 'old' }])[0].address).toBe('new');
+  });
+});
+
+describe('fillFromStored: re-reading a place from OpenStreetMap keeps what we learned since', () => {
+  const osm = (o: Partial<BeerVenue> = {}): BeerVenue => ({ id: 'osm:node/1', name: 'Bar', kind: 'bar', lat: 1, lng: 2, source: 'osm', ...o });
+  it('fills hours, phone and a hinted website the map lacks, and never overrides what the map has', () => {
+    const stored = osm({ openingHours: 'Mo 12:00-22:00', phone: '+1-1', website: 'https://hint.test', websiteSource: 'overture', city: 'SD', address: 'old street' });
+    const [a] = fillFromStored([osm()], [stored]);
+    expect(a).toMatchObject({ openingHours: 'Mo 12:00-22:00', phone: '+1-1', website: 'https://hint.test', websiteSource: 'overture', city: 'SD', address: 'old street' });
+    const [b] = fillFromStored([osm({ openingHours: 'Mo-Su 10:00-20:00', website: 'https://own.test' })], [stored]);
+    expect(b).toMatchObject({ openingHours: 'Mo-Su 10:00-20:00', website: 'https://own.test' });
+    expect(b.websiteSource).toBeUndefined();
+  });
+  it('a place not stored yet comes back as it is', () => {
+    const v = osm();
+    expect(fillFromStored([v], [])).toEqual([v]);
   });
 });

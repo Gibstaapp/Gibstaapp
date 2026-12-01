@@ -8,7 +8,7 @@ import { haversineMiles } from '../pricing/engine.ts';
 import { fetchOsmVenues } from './osm.ts';
 import { crawlVenueSites, deepCrawl } from './websites.ts';
 import { applyWebsiteHints, type HintsFile, type WebsiteHint } from './hints.ts';
-import { keepKnown, mergeOverture, type Gated } from './overture.ts';
+import { fillFromStored, keepKnown, mergeOverture, type Gated } from './overture.ts';
 import { inGreece } from '../hours.ts';
 
 /**
@@ -142,7 +142,7 @@ export function ensureArea(lat: number, lng: number, wantMiles: number): Promise
   const miles = Math.min(25, Math.max(10, wantMiles + 3));
   const p = (async () => {
     const venues = await fetchOsmVenues({ lat, lng, miles }, log('osm'));
-    beerRepo.upsertVenues(venues);
+    beerRepo.upsertVenues(fillFromStored(venues, beerRepo.venues()));
     const area: BeerArea = { lat, lng, miles, fetchedAt: at(), usedAt: at() };
     beerRepo.setAreas([...beerRepo.areas(), area]);
     applySeed();
@@ -240,7 +240,7 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
           beerRepo.removeVenues(gone.map((v) => v.id));
           log(tag)(`removed ${gone.length} places OpenStreetMap no longer lists (closed or gone)`);
         }
-        beerRepo.upsertVenues(fresh);
+        beerRepo.upsertVenues(fillFromStored(fresh, beerRepo.venues())); // the map's record, plus what we learned since (site hours, hinted website)
         a.fetchedAt = at();
       } catch (e) { osmFail = (e as Error).message; }
     }

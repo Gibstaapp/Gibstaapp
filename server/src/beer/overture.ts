@@ -122,3 +122,22 @@ export function keepKnown(add: BeerVenue[], existing: BeerVenue[]): BeerVenue[] 
     };
   });
 }
+
+/**
+ * A place re-read from OpenStreetMap replaces the stored record. What the map does not have but we learned since (opening hours read from
+ * the place's own website, a website from the Overture hints, phone, city, address) is kept; whatever the map has wins.
+ */
+export function fillFromStored(fresh: BeerVenue[], stored: BeerVenue[]): BeerVenue[] {
+  const byId = new Map(stored.map((v) => [v.id, v]));
+  return fresh.map((v) => {
+    const old = byId.get(v.id);
+    if (!old) return v;
+    const out: BeerVenue = { ...v };
+    if (!out.openingHours && old.openingHours) out.openingHours = old.openingHours;
+    if (!out.phone && old.phone) out.phone = old.phone;
+    if (!out.city && old.city) out.city = old.city;
+    if (!out.address && old.address) out.address = old.address;
+    if (!out.website && old.website) { out.website = old.website; if (old.websiteSource) out.websiteSource = old.websiteSource; }
+    return out;
+  });
+}
