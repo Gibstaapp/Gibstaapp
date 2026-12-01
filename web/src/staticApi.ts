@@ -13,6 +13,7 @@ import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
 import { AREAS, WEED_FILES, regionOf } from '@gib/shared';
 import { loadCachedAreas, saveCachedArea, STALE_MS } from './areaCache.ts';
 import { TILE_INDEX, tileBounds, tileFile, tilesForCircle, type TileIndex } from '../../shared/tiles.ts';
+import { LOCAL_REPORTS_KEY, fetchNearbyReports, removeSharedReport, reportsEnabled, shareReport } from './reportsApi.ts';
 
 interface WeedSnapshot { stores: Store[]; products: import('@gib/shared').Product[]; deals: import('@gib/shared').Deal[]; status: RefreshStatus }
 /** One square of the map (data/beer/<square>.json): the places in it and their prices. */
@@ -98,7 +99,11 @@ async function ensureArea(daily: { lat: number; lng: number; miles: number }[], 
   }
 }
 
-const reports = () => load<BeerPrice[]>('gib.beerReports', []);
+const reports = () => load<BeerPrice[]>(LOCAL_REPORTS_KEY, []);
+/** Reports made on this phone plus (when shared reports are on) other people's, once each. This phone's own copy wins. */
+const withShared = (shared: BeerPrice[]) => (shared.length ? [...new Map([...shared, ...reports()].map((p) => [p.id, p])).values()] : reports());
+/** Places seen in recent searches, so a report can say where the place is (the service files it by map square). */
+const knownVenues = new Map<string, BeerVenue>();
 
 export const staticApi = {
   auth: async (_pass: string) => ({ ok: true }),
@@ -151,15 +156,19 @@ export const staticApi = {
       const dist = (id: string) => { const b = tileBounds(id); return haversineMiles(lat, lng, (b.south + b.north) / 2, (b.west + b.east) / 2); };
       const exists = new Set(idx.tiles);
       const wanted = tilesForCircle(lat, lng, Math.min(q.maxMiles ?? 10, 25)).filter((id) => exists.has(id)).sort((a, b) => dist(a) - dist(b)).slice(0, MAX_TILES);
-      const [tiles, loading] = await Promise.all([
+      // Other people's reports for the squares around you (only when shared reports are switched on; never holds up the search).
+      const around = tilesForCircle(lat, lng, Math.min(q.maxMiles ?? 10, 25)).sort((a, b) => dist(a) - dist(b)).slice(0, MAX_TILES);
+      const [tiles, loading, shared] = await Promise.all([
         Promise.all(wanted.map(loadTile)),
         // Places come from OpenStreetMap only when your search reaches outside what the daily data covers.
         ensureArea(idx.venues > 0 ? idx.areas : [], lat, lng, q.maxMiles ?? 10), // an empty daily file = load places in the browser
+        reportsEnabled ? fetchNearbyReports(around) : Promise.resolve([] as BeerPrice[]),
       ]);
       const have = tiles.filter((t): t is BeerTile => !!t);
       const byId = new Map(have.flatMap((t) => t.venues).map((v) => [v.id, v]));
       for (const a of areas) for (const v of a.venues) if (!byId.has(v.id)) byId.set(v.id, v);
-      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, [...byId.values()], [...have.flatMap((t) => t.prices), ...reports()], have.flatMap((t) => t.happyHours));
+      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, [...byId.values()], [...have.flatMap((t) => t.prices), ...withShared(shared)], have.flatMap((t) => t.happyHours));
+      if (reportsEnabled) for (const r of venues) knownVenues.set(r.venue.id, r.venue);
       return { venues, loading };
     },
     status: async () => {
@@ -168,7 +177,7 @@ export const staticApi = {
     },
     // The website refreshes on GitHub (each city every morning, or by hand from the Actions tab), not from the phone.
     refresh: async (_region?: 'us' | 'nyc' | 'europe'): Promise<RefreshStatus> => ({ ...(await beerIndex()).status, running: false, throttled: true, nextAllowedAt: nextMorning() }),
-    /** No server here: reports are kept on this phone. */
+    /** Kept on this phone; with shared reports switched on (VITE_REPORTS_URL) it is also sent to everyone's list. */
     report: async (r: BeerReport): Promise<BeerPrice> => {
       const price = Number(r.price);
       if (!r.item?.trim() || !(price > 0 && price < 100)) throw new Error('Need a beer name and a price');
@@ -178,10 +187,21 @@ export const staticApi = {
         size: r.size, kind: r.kind, days: r.days, start: r.start, end: r.end, source: 'user', snippet: r.note?.trim() || undefined,
         reportedAt: new Date().toISOString(),
       };
-      save('gib.beerReports', [...reports(), p]);
+      // Shared reports on: the service takes it first. A firm "no" (links in the note...) is shown to the person instead of
+      // being kept; busy or offline keeps it on this phone and sends it on a later visit.
+      const venue = reportsEnabled ? knownVenues.get(r.venueId) : undefined;
+      if (venue) {
+        const sent = await shareReport(p, venue.lat, venue.lng);
+        if (sent.status === 'rejected') throw new Error(sent.message);
+      }
+      save(LOCAL_REPORTS_KEY, [...reports(), p]);
       return p;
     },
-    removeReport: async (id: string) => { save('gib.beerReports', reports().filter((p) => p.id !== id)); return { ok: true }; },
+    removeReport: async (id: string) => {
+      save(LOCAL_REPORTS_KEY, reports().filter((p) => p.id !== id));
+      void removeSharedReport(id); // takes it off the shared list too (no-op when shared reports are off)
+      return { ok: true };
+    },
   },
 };
 
