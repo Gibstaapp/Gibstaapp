@@ -28,6 +28,7 @@ export const RESTAURANT_DAYS = 4;
 
 export const LAUNCH_AREAS = [
   { name: 'Athens', lat: 37.9838, lng: 23.7275, miles: 25 },
+  { name: 'Seattle', lat: 47.6062, lng: -122.3321, miles: 15 },
   { name: 'New York', lat: REGIONS.nyc.center.lat, lng: REGIONS.nyc.center.lng, miles: REGIONS.nyc.center.miles },
 ];
 
