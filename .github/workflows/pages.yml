@@ -80,6 +80,8 @@ jobs:
         run: npm run build -w web
         env:
           VITE_STATIC: '1'
+          # Shared price reports (the Worker in /worker). Set the repo variable REPORTS_URL to switch them on; empty = off.
+          VITE_REPORTS_URL: ${{ vars.REPORTS_URL }}
 
       - name: Decide whether to refresh prices
         id: mode

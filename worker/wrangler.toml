@@ -1,0 +1,18 @@
+# Cloudflare Worker for shared price reports. See README.md in this folder for the steps.
+name = "gibstaapp-reports"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gibstaapp-reports"
+# Replace with the id that `npx wrangler d1 create gibstaapp-reports` prints.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Nightly clean-up of expired and removed reports.
+[triggers]
+crons = ["17 4 * * *"]
+
+# Websites allowed to call this besides https://gibstaapp.github.io (and localhost, for development).
+# [vars]
+# ALLOWED_ORIGINS = "https://your-own-domain.example"

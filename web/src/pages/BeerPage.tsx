@@ -3,6 +3,7 @@ import { BEER_STATUS_SOURCES, CURRENCY_SYMBOL, regionAt, distanceChoices, fmtDis
 import { snapTo, useRegion } from '../region.ts';
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
 import { api, STATIC } from '../api.ts';
+import { isMyReport, reportsEnabled } from '../reportsApi.ts';
 import { haversine } from '../geo.ts';
 import Compass, { type CompassTarget } from '../compass/Compass.tsx';
 import { directionsUrl, useLocation } from '../compass/sensors.ts';
@@ -289,7 +290,7 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
                 </div>
                 {p.snippet && <div className="text-xs text-zinc-500 mt-1">“{p.snippet}”</div>}
                 {p.sourceUrl && <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="text-[11px] text-zinc-500 underline">source</a>}
-                {p.source === 'user' && <button onClick={async () => { await api.beer.removeReport(p.id); onChanged(); }} className="text-[11px] text-zinc-500 underline ml-2">remove</button>}
+                {p.source === 'user' && (!reportsEnabled || isMyReport(p.id)) && <button onClick={async () => { await api.beer.removeReport(p.id); onChanged(); }} className="text-[11px] text-zinc-500 underline ml-2">remove</button>}
               </li>
             ))}
           </ul>
@@ -390,7 +391,7 @@ function ReportForm({ venue, onDone, onCancel }: { venue: { id: string; lat: num
         <button onClick={submit} className="flex-1 rounded-lg bg-amber-500 text-black font-semibold py-2 text-sm">Save</button>
         <button onClick={onCancel} className="rounded-lg bg-zinc-800 px-4 py-2 text-sm">Cancel</button>
       </div>
-      <p className="text-[11px] text-zinc-500">{STATIC ? 'Saved on this phone only for now (shared reports need the PC version).' : 'Everyone using this link sees reports, marked "Reported".'}</p>
+      <p className="text-[11px] text-zinc-500">{STATIC ? (reportsEnabled ? 'Shared with everyone using the website, marked "Reported". You can remove your own.' : 'Saved on this phone only for now (shared reports need the PC version).') : 'Everyone using this link sees reports, marked "Reported".'}</p>
     </section>
   );
 }
