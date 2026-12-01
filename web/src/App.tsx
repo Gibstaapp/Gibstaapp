@@ -1,4 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { LoadGuard, lazyPage } from './components/LazyGuard.tsx';
 import { localRules, regionOf, type Region, type UserProfile } from '@gib/shared';
 import { useHere } from './here.ts';
 import { RegionContext } from './region.ts';
@@ -8,11 +9,11 @@ import Welcome from './pages/Welcome.tsx';
 import ServerSetup from './pages/ServerSetup.tsx';
 import BeerPage from './pages/BeerPage.tsx';
 // Pages the first screen (Beer) does not need are downloaded when someone opens them, so the app starts faster and uses less memory.
-const DealsPage = lazy(() => import('./pages/DealsPage.tsx'));
-const StoresPage = lazy(() => import('./pages/StoresPage.tsx'));
-const SettingsPage = lazy(() => import('./pages/SettingsPage.tsx'));
-const BadgesPage = lazy(() => import('./pages/BadgesPage.tsx'));
-const HistoryPage = lazy(() => import('./pages/HistoryPage.tsx'));
+const DealsPage = lazyPage(() => import('./pages/DealsPage.tsx'));
+const StoresPage = lazyPage(() => import('./pages/StoresPage.tsx'));
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage.tsx'));
+const BadgesPage = lazyPage(() => import('./pages/BadgesPage.tsx'));
+const HistoryPage = lazyPage(() => import('./pages/HistoryPage.tsx'));
 import { Logo } from './components/Place.tsx';
 
 type AppMode = 'weed' | 'beer';
@@ -106,14 +107,14 @@ export default function App() {
     <RegionContext.Provider value={region}>
     <div className="min-h-full flex flex-col max-w-3xl mx-auto">
       <main className="flex-1 pb-20">
-        <Suspense fallback={<div className="p-8 text-center text-sm text-zinc-400">Loading…</div>}>
+        <LoadGuard><Suspense fallback={<div className="p-8 text-center text-sm text-zinc-400">Loading…</div>}>
         {side === 'weed' && shown === 'deals' && <DealsPage key={`${region.id}-${region.units}`} profile={located} onProfile={setProfile} top={top} />}
         {side === 'weed' && shown === 'stores' && <>{plainTop}<StoresPage key={`${region.id}-${region.units}`} profile={located} onProfile={setProfile} /></>}
         {side === 'beer' && shown === 'deals' && <BeerPage key={`${region.id}-${region.units}`} profile={located} top={top} />}
         {shown === 'badges' && <>{plainTop}<BadgesPage side={side} /></>}
         {shown === 'history' && <>{plainTop}<HistoryPage side={side} /></>}
         {shown === 'settings' && <>{plainTop}<SettingsPage accent={side} profile={profile} onProfile={setProfile} onChangeServer={() => setNeedServer(true)} /></>}
-        </Suspense>
+        </Suspense></LoadGuard>
       </main>
       <nav className={`fixed bottom-0 inset-x-0 backdrop-blur border-t border-zinc-800 pb-[env(safe-area-inset-bottom)] ${side === 'weed' ? 'bg-[#0e1714]/95' : 'bg-[#17130b]/95'}`}>
         <div className={`max-w-3xl mx-auto grid ${NAV_COLS[navItems.length]}`}>

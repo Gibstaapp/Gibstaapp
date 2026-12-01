@@ -1,4 +1,5 @@
 import OpeningHours from 'opening_hours';
+import { parseWeek, stateAndNext, steadyClock } from './fast-hours.ts';
 import type { OpenStatus } from '@gib/shared';
 
 /**
@@ -69,13 +70,21 @@ const stateCache = new Map<string, OpenStatus & { minsLeft?: number | null }>();
 
 function computeOpenState(value: string, now: Date, where?: { lat: number; lng: number }): OpenStatus & { minsLeft?: number | null } {
   if (/^24\/7$/.test(value.trim())) return { isOpen: true, label: 'Open 24/7', minsLeft: null };
-  const oh = parse(value, where);
-  if (!oh) return { isOpen: null };
   try {
-    const isOpen = oh.getState(now);
-    // Always give the search an end: without one, some hours (e.g. "Th-Fr 17:30+; Sa 17:00+ || \"by appointment\"")
-    // make the library loop forever, which froze the whole beer page on phones.
-    const next = oh.getNextChange(now, new Date(now.getTime() + 8 * 24 * 3600_000)) as Date | undefined;
+    let isOpen: boolean, next: Date | undefined;
+    // Plain hours (most places) are read by the small fast reader; anything unusual by the library.
+    const week = steadyClock(now) ? parseWeek(value) : null;
+    if (week) {
+      const r = stateAndNext(week, now);
+      isOpen = r.isOpen; next = r.next ?? undefined;
+    } else {
+      const oh = parse(value, where);
+      if (!oh) return { isOpen: null };
+      isOpen = oh.getState(now);
+      // Always give the search an end: without one, some hours (e.g. "Th-Fr 17:30+; Sa 17:00+ || \"by appointment\"")
+      // make the library loop forever, which froze the whole beer page on phones.
+      next = oh.getNextChange(now, new Date(now.getTime() + 8 * 24 * 3600_000)) as Date | undefined;
+    }
     if (!next) return { isOpen, label: isOpen ? 'Open 24/7' : 'Closed', minsLeft: null };
     const minsLeft = (next.getTime() - now.getTime()) / 60_000;
     const sameDay = next.toDateString() === now.toDateString() || minsLeft < 12 * 60;
