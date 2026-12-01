@@ -167,11 +167,15 @@ export async function getPrices(input: PricesInput): Promise<PricesResult> {
   for (const c of skippable) await store(c, { status: 'skipped', prices: [], happyHours: [], needsBrowser: false });
 
   /** Read one place's website if nobody else is, within the caps. Never throws: a place that can't be read stays pending. */
+  // Places this request really took a lease on (it reads up to L.readsPerRequest of them), and places it tried at all.
+  let acquired = 0, attempts = 0;
   const readOne = async (c: Candidate): Promise<void> => {
     let until: number | null = null;
     try {
+      attempts++;
       until = await takeLease(env, c.venue.id, now, L.leaseMs);
-      if (until === null) return; // somebody is reading it right now
+      if (until === null) return; // somebody is reading it right now: the next place in line is tried instead
+      acquired++;
       // The address first, so an abusive address cannot drain the whole day's allowance.
       const hour = Math.floor(now / HOUR), day = new Date(now).toISOString().slice(0, 10);
       if (!(await spend(env, `rip:${ipHash}:${hour}`, L.readsPerIpHour, now)) || !(await spend(env, `rday:${day}`, L.readsPerDay, now))) return;
@@ -186,10 +190,13 @@ export async function getPrices(input: PricesInput): Promise<PricesResult> {
 
   // 3. Places never read: nearest first, a dozen at most, three at a time, never two on one host at once, within the time budget.
   const dist = (c: Candidate) => (near ? miles(near, c.venue) : 0);
-  const queue = (near ? [...todo].sort((a, b) => dist(a) - dist(b)) : [...todo]).slice(0, L.readsPerRequest);
+  // The whole nearest-first list is walked, not only its first dozen: when several requests arrive together (a phone asks
+  // side by side) the nearest places are already leased by the others, and this one must go on to the next ones, or the
+  // requests would all fight over the same dozen and read almost nothing.
+  const queue = near ? [...todo].sort((a, b) => dist(a) - dist(b)) : [...todo];
   const running = new Map<string, Promise<void>>();
   for (;;) {
-    while (queue.length && running.size < L.concurrency && clock() - startedAt < L.budgetMs) {
+    while (queue.length && running.size < L.concurrency && acquired < L.readsPerRequest && attempts < L.readsPerRequest * 6 && clock() - startedAt < L.budgetMs) {
       const i = queue.findIndex((c) => !running.has(c.host));
       if (i < 0) break;
       const [c] = queue.splice(i, 1);

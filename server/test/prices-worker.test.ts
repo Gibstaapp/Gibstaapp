@@ -166,6 +166,25 @@ describe('on-demand prices: sharing the work', () => {
     expect(s.fetched.length).toBe(oneRead);
   });
 
+  it('requests that arrive together share a big city between them instead of fighting over the same nearest dozen', async () => {
+    // The phone asks side by side. If each took the nearest 12 and only then tried the leases, all of them would pick the
+    // same 12, one would win each lease and the rest would read almost nothing.
+    const s = setup();
+    s.addPlaces(Array.from({ length: 40 }, (_, i) => synth(i + 1)));
+    s.state.delay = 20;
+    const near = '47.66,-122.3133';
+    const answers = await Promise.all([0, 1, 2, 3].map((i) => s.call(T, { near, ip: `9.9.9.${i}` }).then(json)));
+    // Between them the four requests read 40 places... or at least far more than the 12 one request reads.
+    const read = new Set(answers.flatMap((a) => Object.keys(a.venues)));
+    expect(read.size).toBeGreaterThan(PRICE_LIMITS.readsPerRequest * 2);
+    // And no place was read twice (the leases kept them apart).
+    const perHost = [...s.state.maxByHost.values()];
+    expect(Math.max(...perHost)).toBe(1);
+    expect(rows(s, 'site_reads').length).toBe(read.size);
+    // Each request stops once it has read its dozen (it does not read the whole city by itself).
+    for (const a of answers) expect(Object.keys(a.venues).length).toBeLessThanOrEqual(PRICE_LIMITS.readsPerRequest + PRICE_LIMITS.concurrency);
+  });
+
   it('a lease somebody else holds means pending, not waiting and not reading', async () => {
     const s = setup();
     s.addPlaces([EARLS]);

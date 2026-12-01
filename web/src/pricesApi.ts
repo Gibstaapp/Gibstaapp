@@ -25,7 +25,7 @@ const MAX_ROUNDS = 40;
 const MAX_IDLE_ROUNDS = 3;
 /** Loops asking side by side. The Worker gives each one different places (a lease per place), so they add up: a city is priced
  * in a third of the time. Each loop starts a moment after the last, so the first requests are not three identical ones. */
-export const PARALLEL = 3;
+export const PARALLEL = 5;
 /** A finished run for the same squares is not repeated for this long. */
 const RECENT_MS = 5 * 60_000;
 
