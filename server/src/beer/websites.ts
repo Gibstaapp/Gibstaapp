@@ -1,5 +1,6 @@
 import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
-import { extractEuroHappyHour, extractHappyHour, extractSpecials, htmlToText, parseDays, parseBareBeerPrices, parseEuroPrices, parseMenuSections, parsePrices, type FoundFood } from './extract.ts';
+import { htmlToText } from './extract.ts';
+import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
 import { looksLikeVenue } from './hints.ts';
 
@@ -167,9 +168,6 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   const ocr = readPdfs && ocrBudget > 0 ? new OcrSession(eur ? 'eng+ell' : 'eng', ocrBudget) : null;
   const renderer = new Renderer(opts.renderPages ?? (deep ? DEEP.renderPages : 40));
   let pdfsRead = 0, pdfsOcr = 0, rendered = 0, pagesRead = 0, foodFound = 0, failedSites = 0, unreachable = 0, done = 0, wrongSite = 0;
-  const hhOf = eur ? extractEuroHappyHour : extractHappyHour;
-  const menuPrices = (text: string) => (eur ? parseEuroPrices(text, false) : parsePrices(text, false));
-  const tag = eur ? { currency: 'EUR' as const } : {};
   const targets = venues.filter((v) => v.website && v.kind !== 'store' && !SKIP_HOST.test(v.website));
   const prices: BeerPrice[] = [];
   const happyHours: HappyHour[] = [];
@@ -238,7 +236,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       // Web pages, plus PDF menus linked from them (text, or OCR when the PDF is only pictures).
       const docs: { url: string; text: string; menu: boolean; menuDate?: string }[] = pages.map(([url, html, renderedText]) => {
         const text = renderedText ?? htmlToText(html);
-        return { url, text, menu: /menu|drink|beer|tap|κατ[αά]λογ|μεν[οού]|ποτ[αά]|μπ[υύ]ρ/iu.test(safeDecode(url)) || /\bon tap\b|draft list|beer list|craft beer|κατάλογος|μπύρες|βαρέλι/iu.test(text) };
+        return { url, text, menu: looksLikeMenu(url, text) };
       });
       // A menu PDF that fails to download today: keep this place's previous prices rather than wiping them.
       let pdfFailed = false;
@@ -261,82 +259,12 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         }
       }
       if (!pdfFailed) readIds.push(v.id);
-      let found = false;
-      const seen = new Set<string>();
-      let foodHere = 0;
-      // Food prices and deals from the same pages (at most 15 per place).
-      const addFood = (f: FoundFood, url: string, dated: { menuDate?: string }, w?: { days: number[]; start: string; end: string }) => {
-        if (foodHere >= 15) return;
-        const id = `web:${v.id}:food:${f.item}:${f.price}`;
-        const lc = f.item.toLowerCase();
-        // "Beach Club Monday Burger Mondays $8" and "Burger Mondays $8" are the same deal.
-        if (prices.some((x) => x.id === id || (x.venueId === v.id && x.category === 'food' && x.price === f.price && (x.item.toLowerCase().endsWith(lc) || lc.endsWith(x.item.toLowerCase()))))) return;
-        // A day in the name ("Taco Tuesday", "Wing Wednesday") is that day's special, not part of a happy hour.
-        const dayDeal = /\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b/i.test(f.item) ? parseDays(f.item) : null;
-        prices.push({
-          id, venueId: v.id, item: f.item, price: f.price, category: 'food', kind: dayDeal ? 'special' : f.happyHour ? 'happy_hour' : 'regular',
-          ...(f.withBeer ? { withBeer: true } : {}), ...(f.addOn ? { addOn: true } : {}),
-          ...(dayDeal ? { days: dayDeal } : f.happyHour && w ? { days: w.days, start: w.start, end: w.end } : {}),
-          source: 'website', sourceUrl: url, snippet: f.text.slice(0, 200), reportedAt: now, ...dated,
-        });
-        foodHere++; foodFound++;
-        found = true;
-      };
-      for (const { url, text, menu, menuDate } of docs) {
-        const dated = menuDate ? { menuDate } : {};
-        const { windows, prices: hhPrices } = hhOf(text);
-        for (const w of windows) {
-          const key = `${w.days.join()}|${w.start}|${w.end}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          happyHours.push({ venueId: v.id, days: w.days, start: w.start, end: w.end, text: w.text.slice(0, 280), source: 'website', sourceUrl: url });
-          found = true;
-        }
-        const window = windows[0];
-        // Standing weekly specials written price-first outside a happy-hour block ("$7 draft beer Sunday-Thursday after 10 pm").
-        if (!eur) {
-          for (const sp of extractSpecials(text)) {
-            const id = `web:${v.id}:sp:${sp.item}:${sp.price}:${sp.days.join('')}`;
-            if (prices.some((x) => x.id === id)) continue;
-            prices.push({ id, venueId: v.id, item: sp.item, price: sp.price, size: sp.size, kind: 'special', days: sp.days, start: sp.start, end: sp.end, source: 'website', sourceUrl: url, snippet: sp.text.slice(0, 200), reportedAt: now, ...dated });
-            found = true;
-          }
-        }
-        for (const p of hhPrices) {
-          const id = `web:${v.id}:hh:${p.item}:${p.price}`;
-          if (prices.some((x) => x.id === id)) continue;
-          prices.push({
-            id, venueId: v.id, item: p.item, price: p.price, ...tag, size: p.size, kind: 'happy_hour',
-            days: window?.days, start: window?.start, end: window?.end,
-            source: 'website', sourceUrl: url, snippet: p.text.slice(0, 200), reportedAt: now, ...dated,
-          });
-          found = true;
-        }
-        // Food from the happy-hour text ("$1 wings 4-6pm").
-        for (const f of (eur ? [] : (hhOf(text) as { food?: FoundFood[] }).food ?? [])) addFood(f, url, dated, window);
-        // Menus laid out in sections: beers under a beer heading, food under food headings ("Burgers", "Hot Dogs").
-        if (!eur) {
-          const sec = parseMenuSections(text);
-          for (const p of [...sec.beer, ...(menu ? parseBareBeerPrices(text) : [])]) {
-            const id = `web:${v.id}:${p.happyHour ? 'hh' : 'reg'}:${p.item}:${p.price}`;
-            if (prices.some((x) => x.id === id || (x.venueId === v.id && x.category !== 'food' && x.price === p.price && x.item.toLowerCase() === p.item.toLowerCase()))) continue;
-            prices.push({ id, venueId: v.id, item: p.item, price: p.price, size: p.size, kind: p.happyHour ? 'happy_hour' : 'regular', ...(p.happyHour && window ? { days: window.days, start: window.start, end: window.end } : {}), source: 'website', sourceUrl: url, snippet: p.text.slice(0, 200), reportedAt: now, ...dated });
-            found = true;
-          }
-          for (const f of sec.food) addFood(f, url, dated, f.happyHour ? window : undefined);
-        }
-        // Regular beer prices on drink menus (only on pages that look like menus, to avoid noise).
-        if (menu) {
-          for (const p of menuPrices(text).slice(0, deep ? 80 : 10)) {
-            const id = `web:${v.id}:reg:${p.item}:${p.price}`;
-            const lc = p.item.toLowerCase();
-            if (prices.some((x) => x.id === id || (x.venueId === v.id && x.category !== 'food' && x.price === p.price && (x.item.toLowerCase().endsWith(lc) || lc.endsWith(x.item.toLowerCase()))))) continue;
-            prices.push({ id, venueId: v.id, item: p.item, price: p.price, ...tag, size: p.size, kind: 'regular', source: 'website', sourceUrl: url, snippet: p.text.slice(0, 200), reportedAt: now, ...dated });
-            found = true;
-          }
-        }
-      }
-      if (found) withInfo++;
+      // Pages -> prices and happy hours: one shared step (site-docs.ts), also used by the Worker that prices new areas.
+      const read = readDocs(v, docs, { eur, deep, now });
+      prices.push(...read.prices);
+      happyHours.push(...read.happyHours);
+      foodFound += read.foodFound;
+      if (read.found) withInfo++;
       } catch (e) {
         failedSites++;
         if (failedSites <= 5) log(`skipped ${v.website}: ${(e as Error).message?.slice(0, 120)}`);

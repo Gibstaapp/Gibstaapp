@@ -1,0 +1,856 @@
+{
+ "prices": [
+  {
+   "id": "web:osm:node/9001:sp:Modelo:6:3",
+   "venueId": "osm:node/9001",
+   "item": "Modelo",
+   "price": 6,
+   "kind": "special",
+   "days": [
+    3
+   ],
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/",
+   "snippet": "Moscow Mule $6 Modelo $6",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Rainier/Olympia 16oz. cans are *always* just:4",
+   "venueId": "osm:node/9001",
+   "item": "Rainier/Olympia 16oz. cans are *always* just",
+   "price": 4,
+   "size": "12oz",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Rainier/Olympia 16oz. cans are *always* just $4. Earl's On The Ave Favorites",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Tavern Beer:5",
+   "venueId": "osm:node/9001",
+   "item": "Tavern Beer",
+   "price": 5,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Tavern Beer $5/$16 Coors Light $6/$18",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Coors Light:6",
+   "venueId": "osm:node/9001",
+   "item": "Coors Light",
+   "price": 6,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Coors Light $6/$18 Georgetown Mannys $7/$20",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Georgetown Mannys:7",
+   "venueId": "osm:node/9001",
+   "item": "Georgetown Mannys",
+   "price": 7,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Georgetown Mannys $7/$20 Georgetown Bodhizafa IPA $7/$20",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Georgetown Bodhizafa IPA:7",
+   "venueId": "osm:node/9001",
+   "item": "Georgetown Bodhizafa IPA",
+   "price": 7,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Georgetown Bodhizafa IPA $7/$20 Hellbent Hazy IPA $7/$20",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Hellbent Hazy IPA:7",
+   "venueId": "osm:node/9001",
+   "item": "Hellbent Hazy IPA",
+   "price": 7,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Hellbent Hazy IPA $7/$20 Boneyard RPM IPA $7/$20",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Boneyard RPM IPA:7",
+   "venueId": "osm:node/9001",
+   "item": "Boneyard RPM IPA",
+   "price": 7,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Boneyard RPM IPA $7/$20 Blue Moon $7/$20",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Blue Moon:7",
+   "venueId": "osm:node/9001",
+   "item": "Blue Moon",
+   "price": 7,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Blue Moon $7/$20 Stoup Pilsner $7/$20",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Stoup Pilsner:7",
+   "venueId": "osm:node/9001",
+   "item": "Stoup Pilsner",
+   "price": 7,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Stoup Pilsner $7/$20 Modelo $7/$20",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Modelo:7",
+   "venueId": "osm:node/9001",
+   "item": "Modelo",
+   "price": 7,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Modelo $7/$20 Deschutes Porter $7/$20",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Deschutes Porter:7",
+   "venueId": "osm:node/9001",
+   "item": "Deschutes Porter",
+   "price": 7,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Deschutes Porter $7/$20 Schilling Moon Berry Cider $7/$20",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Pbr:5",
+   "venueId": "osm:node/9001",
+   "item": "Pbr",
+   "price": 5,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Pbr $5 Rainier $5",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Rainier:5",
+   "venueId": "osm:node/9001",
+   "item": "Rainier",
+   "price": 5,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Rainier $5 DOMESTIC BOTTLE",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Bud:5",
+   "venueId": "osm:node/9001",
+   "item": "Bud",
+   "price": 5,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Bud $5 Bud Light $5",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Bud Light:5",
+   "venueId": "osm:node/9001",
+   "item": "Bud Light",
+   "price": 5,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Bud Light $5 Michelob Ultra $6",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Michelob Ultra:6",
+   "venueId": "osm:node/9001",
+   "item": "Michelob Ultra",
+   "price": 6,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Michelob Ultra $6 CIDER",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Heineken:6",
+   "venueId": "osm:node/9001",
+   "item": "Heineken",
+   "price": 6,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Heineken $6 Corona $6",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Corona:6",
+   "venueId": "osm:node/9001",
+   "item": "Corona",
+   "price": 6,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Corona $6 Stella Artois $6",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Stella Artois:6",
+   "venueId": "osm:node/9001",
+   "item": "Stella Artois",
+   "price": 6,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Stella Artois $6 Guiness $6",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Guiness:6",
+   "venueId": "osm:node/9001",
+   "item": "Guiness",
+   "price": 6,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Guiness $6 High Noon Seltzer $7",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9001:reg:Stella Rosa:2",
+   "venueId": "osm:node/9001",
+   "item": "Stella Rosa",
+   "price": 2,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
+   "snippet": "Stella Rosa $2 or 3/$5 WINE",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9002:sp:Draft Beers:7:0",
+   "venueId": "osm:node/9002",
+   "item": "Draft Beers",
+   "price": 7,
+   "kind": "special",
+   "days": [
+    0
+   ],
+   "source": "website",
+   "sourceUrl": "https://hillcrestbrewingcompany.com/",
+   "snippet": "🍺 $7 Draft Beers",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:1PD of WINGS:9",
+   "venueId": "osm:node/9003",
+   "item": "1PD of WINGS",
+   "price": 9,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com",
+   "snippet": "1PD of WINGS $9 06:00 PM - 10:00 PM",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:sp:PBR:3:4",
+   "venueId": "osm:node/9003",
+   "item": "PBR",
+   "price": 3,
+   "kind": "special",
+   "days": [
+    4
+   ],
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-happy-hours-specials",
+   "snippet": "12oz PBR $3",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:sp:DOMESTIC:5:5",
+   "venueId": "osm:node/9003",
+   "item": "DOMESTIC",
+   "price": 5,
+   "kind": "special",
+   "days": [
+    5
+   ],
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-happy-hours-specials",
+   "snippet": "$5 DOMESTIC 12 OZ DRAFT",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:hh:PBR:3",
+   "venueId": "osm:node/9003",
+   "item": "PBR",
+   "price": 3,
+   "kind": "happy_hour",
+   "days": [
+    4
+   ],
+   "start": "12:00",
+   "end": "22:00",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-happy-hours-specials",
+   "snippet": "3rd Try Something NEW off the MENU 12:00 PM - 10:00 PM 12oz PBR $3 06:00 PM - 10:00 PM Smash Burger $10 06:00 PM - 10:00 PM BURGER & 12oz PB",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:hh:PBR:13",
+   "venueId": "osm:node/9003",
+   "item": "PBR",
+   "price": 13,
+   "kind": "happy_hour",
+   "days": [
+    4
+   ],
+   "start": "12:00",
+   "end": "22:00",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-happy-hours-specials",
+   "snippet": "10:00 PM Smash Burger $10 06:00 PM - 10:00 PM BURGER & 12oz PBR $13 06:00 PM - 10:00 PM Friday December 4th $5 DOMESTIC 12 OZ DRAFT 11:00 AM",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:reg:12oz PBR:3",
+   "venueId": "osm:node/9003",
+   "item": "12oz PBR",
+   "price": 3,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-happy-hours-specials",
+   "snippet": "12oz PBR $3 06:00 PM - 10:00 PM",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:Smash Burger:10",
+   "venueId": "osm:node/9003",
+   "item": "Smash Burger",
+   "price": 10,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-happy-hours-specials",
+   "snippet": "Smash Burger $10 06:00 PM - 10:00 PM",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:BURGER & 12oz PBR:13",
+   "venueId": "osm:node/9003",
+   "item": "BURGER & 12oz PBR",
+   "price": 13,
+   "category": "food",
+   "kind": "regular",
+   "withBeer": true,
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-happy-hours-specials",
+   "snippet": "BURGER & 12oz PBR $13 06:00 PM - 10:00 PM",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:Choice of Fries:5",
+   "venueId": "osm:node/9003",
+   "item": "Choice of Fries",
+   "price": 5,
+   "category": "food",
+   "kind": "happy_hour",
+   "days": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "start": "15:00",
+   "end": "18:00",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "1 sauce Spicy Cauliflower $5.00 Small Basket Case $5.00 Choice of Fries Tots Onion Rings Choice of 1 sauce Chick-Arrones $6.00 Perf",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:Fries:6.5",
+   "venueId": "osm:node/9003",
+   "item": "Fries",
+   "price": 6.5,
+   "category": "food",
+   "kind": "happy_hour",
+   "days": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "start": "15:00",
+   "end": "18:00",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": " -Friday 3 - 6pm Half size appetizers 1/2 Wings & Fries $6.50 Buffalo House made bbq hot & sour Thai Teriyaki Carolina Re",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:reg:Que Rico Nacho:15",
+   "venueId": "osm:node/9003",
+   "item": "Que Rico Nacho",
+   "price": 15,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "Que Rico Nacho $15.00 house chips made to order, spicy queso, shredded lettuce, black beans, roasted corn, cilantro cream, pickled jalapenos ~ Add Chicken $5 Add Ground Beef or Fire Braized Pulled Por",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:reg:Chick-arrones:9",
+   "venueId": "osm:node/9003",
+   "item": "Chick-arrones",
+   "price": 9,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "Chick-arrones $9.00 Perfect combination of chicken thigh meat and skin-fried up to crunchy perfection",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:reg:The Dutchman:13",
+   "venueId": "osm:node/9003",
+   "item": "The Dutchman",
+   "price": 13,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "The Dutchman $13.00 fries, sea salt, coarse black pepper, smoked gouda beer cheese, bacon, green onion",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:reg:Onion Rings:9",
+   "venueId": "osm:node/9003",
+   "item": "Onion Rings",
+   "price": 9,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "Onion Rings $9.00 BURGERS",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:reg:SMALL BASKET CASE:5",
+   "venueId": "osm:node/9003",
+   "item": "SMALL BASKET CASE",
+   "price": 5,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "SMALL BASKET CASE $5.00 fries / tots / onion rings your choice of sauce",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:reg:CHICK~ARRONES:6",
+   "venueId": "osm:node/9003",
+   "item": "CHICK~ARRONES",
+   "price": 6,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "CHICK~ARRONES $6.00 perfect combination of juicy dark thigh meat & crispy skin fried to crunchy perfection w/sirracha mayo",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:reg:DOMESTIC DRAFTS:5",
+   "venueId": "osm:node/9003",
+   "item": "DOMESTIC DRAFTS",
+   "price": 5,
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "DOMESTIC DRAFTS $5.00 BUD LT. & COORS LT.",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:reg:DOMESTIC BOTTLES:5",
+   "venueId": "osm:node/9003",
+   "item": "DOMESTIC BOTTLES",
+   "price": 5,
+   "size": "12oz",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "DOMESTIC BOTTLES $5.00 DOMESTIC DRAFTS",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:Deep Fried Pickles:8",
+   "venueId": "osm:node/9003",
+   "item": "Deep Fried Pickles",
+   "price": 8,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "Deep Fried Pickles $8.00 beer battered pickle chips, ranch",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:Chicken Fingers:11",
+   "venueId": "osm:node/9003",
+   "item": "Chicken Fingers",
+   "price": 11,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "Chicken Fingers $11.00 Que Rico Nacho",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:Smoked Gouda Bites:10",
+   "venueId": "osm:node/9003",
+   "item": "Smoked Gouda Bites",
+   "price": 10,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "Smoked Gouda Bites $10.00 mac and cheese fried in light crispy batter, chipotle ranch",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:Elote Bites:8",
+   "venueId": "osm:node/9003",
+   "item": "Elote Bites",
+   "price": 8,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "Elote Bites $8.00 Fired street corn in a bite a little spicy. cilantro cream limes",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:MINI Que Rico Nachos:10",
+   "venueId": "osm:node/9003",
+   "item": "MINI Que Rico Nachos",
+   "price": 10,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "MINI Que Rico Nachos $10.00 house chips made to order, spicy queso, shredded lettuce, black beans, roasted corn, cilantro cream, pickled jalapenos ~ Add Chicken $5 Add Ground Beef or Fire Braized Pull",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:Choice of: fries:6",
+   "venueId": "osm:node/9003",
+   "item": "Choice of: fries",
+   "price": 6,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "choice of: fries $6, tots $7, onion rings $8 served with choice of 2 sauces. classic sauces: ranch, blue cheese, buffalo; house made sauces: house-made bbq, chipotle, spicy bacon ketchup, maple dijon ",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:The Fat Ass Fries:14",
+   "venueId": "osm:node/9003",
+   "item": "The Fat Ass Fries",
+   "price": 14,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "The Fat Ass Fries $14.00 fries, sea salt, black pepper, melted butter, sour cream, bacon, green onion with Cheddar Cheese Sauce",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:French Fries:7",
+   "venueId": "osm:node/9003",
+   "item": "French Fries",
+   "price": 7,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "French Fries $7.00 Crispy, Golden Brown",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:Tater Tots:8",
+   "venueId": "osm:node/9003",
+   "item": "Tater Tots",
+   "price": 8,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "Tater Tots $8.00 Onion Rings",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9003:food:The New Standard:13",
+   "venueId": "osm:node/9003",
+   "item": "The New Standard",
+   "price": 13,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
+   "snippet": "The New Standard $13.00 angus beef patty, lettuce, tomato, red onion, mayo, pickles, toasted artisan bun",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:sp:Drafts:4:3",
+   "venueId": "osm:node/9004",
+   "item": "Drafts",
+   "price": 4,
+   "kind": "special",
+   "days": [
+    3
+   ],
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-daily-specials-events",
+   "snippet": "$4 drafts (all drafts)",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:sp:Coors light:4:4",
+   "venueId": "osm:node/9004",
+   "item": "Coors light",
+   "price": 4,
+   "kind": "special",
+   "days": [
+    4
+   ],
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-daily-specials-events",
+   "snippet": "$4 coors light/banquet drafts",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Mini Corn Dog Platter:10",
+   "venueId": "osm:node/9004",
+   "item": "Mini Corn Dog Platter",
+   "price": 10,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Mini Corn Dog Platter $10.00 Mini turkey corn dogs dipped in cornmeal and fried to perfection. Served with french fries and honey mustard sauce.",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Jack Daniels Buffalo Wings:10",
+   "venueId": "osm:node/9004",
+   "item": "Jack Daniels Buffalo Wings",
+   "price": 10,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Jack Daniels Buffalo Wings $10.00 Jack Daniels Smokey & Bold Sauce",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Nachos:10",
+   "venueId": "osm:node/9004",
+   "item": "Nachos",
+   "price": 10,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Nachos $10.00 Choice of grilled chicken, or steak, crispy tortilla chips, refried beans, cheese sauce, lime crema sauce, pickled jalapenos, pico de gallo, cotija cheese, cilantro & guacamole",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Quesadilla:10",
+   "venueId": "osm:node/9004",
+   "item": "Quesadilla",
+   "price": 10,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Quesadilla $10.00 Butter pressed quesadilla, cheese blend, grilled chicken, house salsa, sour cream| Add guacamole $3",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Chicken Strips:10",
+   "venueId": "osm:node/9004",
+   "item": "Chicken Strips",
+   "price": 10,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Chicken Strips $10.00 Crispy hand-breaded chicken tenders served with your choice of fries or tots and a side of ranch",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Grilled Chicken Flatbread:15",
+   "venueId": "osm:node/9004",
+   "item": "Grilled Chicken Flatbread",
+   "price": 15,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Grilled Chicken Flatbread $15.00 Roasted pepper sauce, mozzarella cheese, grilled chicken, red onion, red pepper flakes, lime crema *PEANUT ALLERGY*",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Supreme Flatbread:15",
+   "venueId": "osm:node/9004",
+   "item": "Supreme Flatbread",
+   "price": 15,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Supreme Flatbread $15.00 Pepperoni, bacon, mushrooms, bell peppers, onions.",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Caprese Flatbread:15",
+   "venueId": "osm:node/9004",
+   "item": "Caprese Flatbread",
+   "price": 15,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Caprese Flatbread $15.00 Basil-Spinach Pesto, tomatoes, mozzarella, spinach, olive oil, cracked pepper.",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Italian Flatbread:15",
+   "venueId": "osm:node/9004",
+   "item": "Italian Flatbread",
+   "price": 15,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Italian Flatbread $15.00 Tomato sauce, mozzarella cheese, pepperoni, parmesan cheese.",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:BBQ Burger:15",
+   "venueId": "osm:node/9004",
+   "item": "BBQ Burger",
+   "price": 15,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "BBQ Burger $15.00 Cheddar cheese, crispy onions, bacon, BBQ sauce",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Classic Burger:15",
+   "venueId": "osm:node/9004",
+   "item": "Classic Burger",
+   "price": 15,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Classic Burger $15.00 Cheddar cheese, bacon, green leaf lettuce, tomato, red onion with mayo",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:Caesar Salad:15",
+   "venueId": "osm:node/9004",
+   "item": "Caesar Salad",
+   "price": 15,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "Caesar Salad $15.00 Baby Romaine lettuce, Caesar dressing, Parmesan, and Croutons.",
+   "reportedAt": "NOW"
+  },
+  {
+   "id": "web:osm:node/9004:food:South West Chicken Salad:15",
+   "venueId": "osm:node/9004",
+   "item": "South West Chicken Salad",
+   "price": 15,
+   "category": "food",
+   "kind": "regular",
+   "source": "website",
+   "sourceUrl": "https://doubledeucesd.com/san-diego-gaslamp-district-double-deuce-food-menu",
+   "snippet": "South West Chicken Salad $15.00 Grilled chicken, romaine lettuce, cheese, chipotle vinaigrette, avocado crema, tomato, corn salsa, tortillas strips, black beans, pickled habanero onions",
+   "reportedAt": "NOW"
+  }
+ ],
+ "happyHours": [
+  {
+   "venueId": "osm:node/9001",
+   "days": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "start": "13:00",
+   "end": "00:00",
+   "text": "Rotating Microbrew $6 SUnday Purple Gecko $6 Kill the Keg $4 Contact Us INTERESTED IN HOSTING A PARTY, CELEBRATION, OR HAPPY HOUR GET-TOGETHER AT EARLS? 206.525.4493 • University Way NE Seattle, WA 98105 • Open Everyday 12P-12A *(currently 1pm-12am due to Covid restrictions) Welc",
+   "source": "website",
+   "sourceUrl": "https://www.earlsontheave.com/"
+  },
+  {
+   "venueId": "osm:node/9003",
+   "days": [
+    4
+   ],
+   "start": "12:00",
+   "end": "22:00",
+   "text": "NDAYS!!!! 2PM - 1AM 04:00 PM - 01:00 AM WING NITE IS BACK!!! 1PD of WINGS $9 06:00 PM - 10:00 PM Wednesday December 2nd HAPPY HOUR DRINKS & FOOD TIL 10PM HAPPY HOUR FOOD DINE-IN ONLY 12:00 PM - 10:00 PM Thursday December 3rd Try Something NEW off the MENU 12:00 PM - 10:00 PM 12oz",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-happy-hours-specials"
+  },
+  {
+   "venueId": "osm:node/9003",
+   "days": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "start": "15:00",
+   "end": "18:00",
+   "text": "S W/SLAW & FRIES $16.00 Tender pork ribs with a fresh house slaw drenched in our house made bbq sauce served with fries Happy Hour Tuesday -Friday 3 - 6pm Half size appetizers 1/2 Wings & Fries $6.50 Buffalo House made bbq hot & sour Thai Teriyaki Carolina Reaper Chx Fingers & Fr",
+   "source": "website",
+   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu"
+  }
+ ],
+ "readIds": [
+  "osm:node/9001",
+  "osm:node/9002",
+  "osm:node/9003",
+  "osm:node/9004"
+ ],
+ "closedIds": []
+}
