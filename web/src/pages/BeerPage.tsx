@@ -1,7 +1,7 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BEER_STATUS_SOURCES, CURRENCIES, CURRENCY_SYMBOL, DRINKS, fixedCurrencyAt, isCurrency, distanceChoices, fmtDistance, type BeerPrice, type BeerSort, type BeerVenueKind, type Currency, type DrinkCategory, type OpenStatus, type RankedVenue, type UserProfile } from '@gib/shared';
 import { snapTo, useRegion } from '../region.ts';
-import { MapContainer, TileLayer, CircleMarker, Popup, useMapEvents } from 'react-leaflet';
+import { money, venueOpen } from '../beerFormat.ts';
 import { api, STATIC } from '../api.ts';
 import { canShare, isMyReport, reportsEnabled } from '../reportsApi.ts';
 import { PLACES_MORE_EVENT } from '../placesApi.ts';
@@ -22,7 +22,6 @@ const KIND_ICON: Record<BeerVenueKind, string> = { bar: '🍻', brewery: '🏭',
 const foodLabel = (p: BeerPrice) => `${p.withBeer && !/beer|draft|pint|lager|ipa/i.test(p.item) ? '🍺 ' : ''}${p.item} ${p.addOn ? '+' : ''}${money(p.price, p.currency)}${p.addOn && p.withBeer ? ' (with beer)' : ''}`;
 
 /** $5 / €5.50: each price keeps the currency it was posted in (San Diego data is dollars). */
-const money = (n: number, currency: BeerPrice['currency'] = 'USD') => `${CURRENCY_SYMBOL[currency ?? 'USD']}${n % 1 === 0 ? n.toFixed(0) : n.toFixed(2)}`;
 const t12 = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
 export function daysLabel(days?: number[]) {
   if (!days?.length) return 'Days not listed';
@@ -47,7 +46,6 @@ function sourceBadge(p: BeerPrice): ReactNode {
   return <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-700 text-zinc-300">Added by us</span>;
 }
 const sizeLabel = (p: Pick<BeerPrice, 'size'>) => (p.size ? ` · ${p.size}` : '');
-const venueOpen = (r: RankedVenue): OpenStatus => ({ isOpen: r.isOpen, label: r.hoursLabel, ...(r.closingSoon ? { closingSoon: true } : {}) });
 
 /** Under the big price: what kind of price it is ("Happy hour till 6pm"). */
 function priceNote(r: RankedVenue): ReactNode {
@@ -94,6 +92,9 @@ function VenueCard({ r, rank, onOpen, onPointMe }: { r: RankedVenue; rank: numbe
 
 // Farther than this from where the shown places were searched = a different area.
 const NEW_AREA_MILES = 5;
+
+// The map library is large: it is only downloaded when someone opens the Map view.
+const BeerMap = lazy(() => import('../components/BeerMap.tsx'));
 
 export default function BeerPage({ profile, top }: { profile: UserProfile; top: ReactNode }) {
   const [kind, setKind] = useState<BeerVenueKind | 'all'>(() => (pref.get('gib.beer.kind') as BeerVenueKind) || 'all');
@@ -308,61 +309,10 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       )}
 
       {/* The map only opens once there is something to show (or the search is over): never an empty map while places load. */}
-      {list && view === 'map' && (list.length > 0 || !loadingNote) && <BeerMap list={list} fix={fix} searchedAt={at} picked={!!area} busy={searchingArea} onPick={setDetail} onSearchHere={(c) => { setSearchingArea(true); setArea(c); }} onBack={() => { setArea(null); setSearchingArea(false); }} />}
+      {list && view === 'map' && (list.length > 0 || !loadingNote) && <Suspense fallback={<div className="p-6 text-center text-sm text-zinc-400">Loading the map…</div>}><BeerMap list={list} fix={fix} searchedAt={at} picked={!!area} busy={searchingArea} onPick={setDetail} onSearchHere={(c) => { setSearchingArea(true); setArea(c); }} onBack={() => { setArea(null); setSearchingArea(false); }} /></Suspense>}
 
       {detail && <VenueSheet r={detail} onClose={() => setDetail(null)} onChanged={() => refreshDetail(detail.venue.id)}
         onCompass={() => pointAt(detail.venue.id)} />}
-    </div>
-  );
-}
-
-/** Tells the page where the map's centre is after every pan or zoom. */
-function MapWatcher({ onMove }: { onMove: (c: { lat: number; lng: number }) => void }) {
-  const map = useMapEvents({ moveend: () => { const c = map.getCenter(); onMove({ lat: c.lat, lng: c.lng }); } });
-  return null;
-}
-
-function BeerMap({ list, fix, searchedAt, picked, busy, onPick, onSearchHere, onBack }: {
-  list: RankedVenue[]; fix: { lat: number; lng: number }; searchedAt: { lat: number; lng: number }; picked: boolean; busy: boolean;
-  onPick: (r: RankedVenue) => void; onSearchHere: (c: { lat: number; lng: number }) => void; onBack: () => void;
-}) {
-  // Where the map is looking now; the button shows once it has moved away from the spot the places were searched around.
-  const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
-  const moved = !!center && haversine(center.lat, center.lng, searchedAt.lat, searchedAt.lng) > 0.5;
-  const prices = list.filter((r) => r.best).map((r) => r.best!.price);
-  const min = Math.min(...prices), max = Math.max(...prices);
-  const color = (r: RankedVenue) => {
-    if (!r.best) return '#71717a';
-    const t = max === min ? 0 : (r.best.price - min) / (max - min);
-    return `hsl(${45 - t * 40} 95% ${55 - t * 10}%)`;
-  };
-  return (
-    <div className="relative h-[calc(100vh-14rem)] m-3 rounded-2xl overflow-hidden border border-zinc-800">
-      {moved && !busy && center && (
-        <button className="absolute top-3 left-1/2 z-[1000] -translate-x-1/2 rounded-full bg-amber-400 px-4 py-2 text-sm font-semibold text-black shadow-lg" onClick={() => onSearchHere(center)}>
-          🔍 Search this area
-        </button>
-      )}
-      {busy && <div className="absolute top-3 left-1/2 z-[1000] -translate-x-1/2 rounded-full bg-zinc-900/90 px-4 py-2 text-sm text-zinc-200 shadow-lg">Searching…</div>}
-      {picked && <button className="absolute bottom-3 left-3 z-[1000] rounded-full border border-zinc-700 bg-zinc-900/90 px-3 py-1.5 text-xs text-zinc-200" onClick={onBack}>📍 Back to my location</button>}
-      <MapContainer center={[searchedAt.lat, searchedAt.lng]} zoom={13} className="h-full w-full">
-        <MapWatcher onMove={setCenter} />
-        <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        <CircleMarker center={[fix.lat, fix.lng]} radius={7} pathOptions={{ color: '#fff', fillColor: '#3b82f6', fillOpacity: 1 }}><Popup>You</Popup></CircleMarker>
-        {list.map((r) => (
-          <CircleMarker key={r.venue.id} center={[r.venue.lat, r.venue.lng]} radius={r.best ? 10 : 6}
-            pathOptions={{ color: '#000', weight: 1, fillColor: color(r), fillOpacity: r.isOpen === false ? 0.35 : 0.95 }}>
-            <Popup>
-              <div className="text-sm">
-                <strong>{r.venue.name}</strong><br />
-                {r.best ? <>{money(r.best.price, r.best.currency)} {r.best.item} ({r.best.label})</> : 'No price yet'}<br />
-                {openText(venueOpen(r))}<br />
-                <button className="underline" onClick={() => onPick(r)}>Details</button>
-              </div>
-            </Popup>
-          </CircleMarker>
-        ))}
-      </MapContainer>
     </div>
   );
 }
