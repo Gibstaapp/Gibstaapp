@@ -12,6 +12,8 @@
     "build": "npm run build -w web",
     "start": "npm run build -w web && npm start -w server",
     "refresh": "npm run refresh -w server",
+    "seed:cities": "tsx scripts/browser-crawl/seed.ts",
+    "crawl:loop": "tsx scripts/browser-crawl/loop.ts",
     "apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
     "autostart": "powershell -ExecutionPolicy Bypass -File scripts/install-autostart.ps1"
   }

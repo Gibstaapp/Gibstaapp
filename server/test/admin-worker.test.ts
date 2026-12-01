@@ -184,6 +184,33 @@ describe('admin: GET /admin/unread (the queue for places nobody has read yet)', 
   });
 });
 
+describe('admin: POST /admin/demand (squares a job wants read, e.g. the overnight city seeding)', () => {
+  it('marks squares as wanted, renewing the time, and ignores things that are not squares', async () => {
+    const s = setup();
+    s.demand('476_-1224', NOW - 9 * DAY);
+    const out = await j(await s.call('/admin/demand', { body: { tiles: ['476_-1224', '477_-1224', 'x', "1'; DROP TABLE site_demand;--", 5] } }));
+    expect(out).toEqual({ marked: 2, ignored: 3 });
+    const rows = Object.fromEntries(s.table('site_demand').map((r) => [r.tile, r]));
+    expect(Object.keys(rows).sort()).toEqual(['476_-1224', '477_-1224']);
+    expect(rows['476_-1224'].requested_at).toBe(NOW);
+  });
+  it('needs the key, JSON with a list, and at most 200 squares', async () => {
+    const s = setup();
+    expect((await s.call('/admin/demand', { key: 'nope', body: { tiles: [] } })).status).toBe(403);
+    expect((await s.call('/admin/demand', { raw: 'not json' })).status).toBe(400);
+    expect((await s.call('/admin/demand', { body: { tiles: 'a' } })).status).toBe(400);
+    expect((await s.call('/admin/demand', { body: { tiles: Array.from({ length: 201 }, (_, i) => `${i}_1`) } })).status).toBe(400);
+    expect((await s.call('/admin/demand', { body: { tiles: Array.from({ length: 200 }, (_, i) => `${i}_1`) } })).status).toBe(200);
+  });
+  it('what it marks is what /admin/unread then works through', async () => {
+    const s = setup();
+    const v = venue(1); s.place(v);
+    expect((await j(await s.call('/admin/unread'))).venues).toHaveLength(0);
+    await s.call('/admin/demand', { body: { tiles: [tileOf(v)] } });
+    expect((await j(await s.call('/admin/unread'))).venues.map((x: BeerVenue) => x.id)).toEqual([v.id]);
+  });
+});
+
 describe('admin: POST /admin/ingest', () => {
   it('stores the first read of a place the Worker has in a stored square, when the job names that square', async () => {
     const s = setup();

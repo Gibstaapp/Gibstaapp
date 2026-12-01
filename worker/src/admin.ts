@@ -8,6 +8,7 @@
  *
  *   GET  /admin/needs-browser?limit=100   the places to read (from the Worker's own stored places, website included)
  *   GET  /admin/unread?limit=100          places in recently searched squares with a website and no read yet (claimed for 45 min), with their squares
+ *   POST /admin/demand                    { tiles: [...] } marks squares as wanted (the overnight seeding of cities uses it)
  *   POST /admin/ingest                    { results: { "<venue id>": { prices, happyHours, status } } } -> { accepted, dropped }
  *
  * Both need the header X-Admin-Key equal to the ADMIN_KEY secret. With ADMIN_KEY unset the endpoints do not exist (404),
@@ -31,7 +32,7 @@ export const ADMIN_LIMITS = {
   /** Rows of `site_browser` older than this are deleted by the nightly job. */
   keepMs: 60 * 86_400_000,
   /** /admin/unread: squares looked at per call, and how long a place handed out stays claimed (the PC and GitHub never read the same place together). */
-  unreadTiles: 12, claimMs: 45 * 60_000,
+  demandTiles: 200, unreadTiles: 12, claimMs: 45 * 60_000,
 };
 
 const STATUSES = new Set(['ok', 'unreachable', 'refused', 'closed', 'wrong-site', 'skipped']);
@@ -220,6 +221,15 @@ export async function handleAdmin(req: Request, env: Env, url: URL, path: string
       const asked = Number(url.searchParams.get('limit') ?? ADMIN_LIMITS.listDefault);
       const limit = Math.min(ADMIN_LIMITS.listMax, Math.max(1, Number.isFinite(asked) ? Math.floor(asked) : ADMIN_LIMITS.listDefault));
       return json(await listUnread(env, limit, now));
+    }
+    if (path === '/admin/demand' && req.method === 'POST') {
+      const raw = await req.text();
+      let body: { tiles?: unknown } | null = null;
+      try { body = JSON.parse(raw) as { tiles?: unknown }; } catch { return json({ error: 'Send JSON' }, 400); }
+      if (!Array.isArray(body?.tiles) || body!.tiles.length > ADMIN_LIMITS.demandTiles) return json({ error: `Send { "tiles": [up to ${ADMIN_LIMITS.demandTiles} map square ids] }` }, 400);
+      const tiles = [...new Set(body!.tiles.filter((t): t is string => typeof t === 'string' && /^-?\d{1,5}_-?\d{1,6}$/.test(t)))];
+      for (const t of tiles) await env.DB.prepare('INSERT INTO site_demand (tile, requested_at, requests) VALUES (?1, ?2, 1) ON CONFLICT(tile) DO UPDATE SET requested_at = ?2').bind(t, now).run();
+      return json({ marked: tiles.length, ignored: body!.tiles.length - tiles.length });
     }
     if (path === '/admin/ingest' && req.method === 'POST') {
       if (Number(req.headers.get('Content-Length') ?? 0) > ADMIN_LIMITS.ingestBytes) return json({ error: 'Too big' }, 413);
