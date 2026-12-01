@@ -47,6 +47,13 @@ const CUT_OFF = /\s[—–]\s*$/;
 // An offer line, not an item ("Make it a Pitcher for").
 const UPSELL = /^make it (?:a|an|your)\b/i;
 
+// Things a menu page sells that are not a drink at all: credits, passes, memberships, fees ("Annual online dining credit $15", "Only $3.75 per month").
+const COMMERCE = /\b(?:credits?|gift ?cards?|e-?gift|memberships?|subscriptions?|rewards?|loyalty|points|plate pass|per (?:month|year)|a (?:month|year)|billed|annual(?:ly)?|delivery fee|service fee|surcharge|gratuity|tip)\b/i;
+// The same, found in the text around a price (kept narrow: ordinary words like "tip" or "points" can sit near a real beer).
+const COMMERCE_TEXT = /\b(?:per (?:month|year)|billed (?:monthly|annually|every)|dining credit|gift ?cards?|memberships?|plate pass)\b/i;
+// A name that is only a word of an offer ("Only", "From", "Save"): the real name was lost.
+const OFFER_WORD = /^(?:only|just|from|save|get|add|plus|each|starting|now|was|reg)\W*$/i;
+
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 /** True when an item listed as beer is really something else. `snippet` = the text it was read from. */
@@ -56,6 +63,7 @@ export function isNotBeer(item: string, snippet = ''): boolean {
   if (WINE_COLOUR.test(name) || NEVER.test(name) || FREE_AT_END.test(name) || GREEK_OTHER.test(plain(name))) return true;
   if ((OTHER_DRINK.test(name) || INGREDIENTS.test(name)) && !BEER_STYLE.test(name)) return true;
   if (NA_MARK.test(name) || ABV_NAME.test(name)) return true;
+  if (OFFER_WORD.test(name) || ((COMMERCE.test(name) || COMMERCE_TEXT.test(snippet.slice(0, 160))) && !BEER_STYLE.test(name))) return true;
   if (!BEER_STYLE.test(name) && (COCKTAIL_NAME.test(name) || CUT_OFF.test(name) || UPSELL.test(name))) return true;
   // The words right after this item's own price, up to the next price: a description made of spirits, cream, espresso...
   // is a cocktail or a mocktail. (An item whose name already says a beer style is never judged by this.)
@@ -75,3 +83,35 @@ export function isNotBeer(item: string, snippet = ''): boolean {
 
 /** "Mocktail and Drafts" ($5 for either): what's left once the soft drink is taken off is still a beer deal. */
 export const trimSoftDrink = (item: string) => item.replace(/^(?:mocktails?|sodas?|soft drinks?)\s*(?:and|&|\/|,)\s*(?=(?:drafts?|draughts?|beers?|pints?)\b)/i, '');
+
+// What a beer's own text shows: a style, a brewery, an ABV, a pour size, or a draft/bottle/can word.
+const BREWERY = /\b(?:brew(?:ing|ery|eries|ers?|house|works|co)?|brewpub|ales?|beer|hops?|hoppy|cervecer[ií]a|bräu|brau)\b/i;
+const BEER_TEXT = /\b\d+(?:\.\d+)?\s*%|\babv\b|\b\d+(?:\.\d+)?\s?oz\b|\bpints?\b|\bdraft\b|\bdraught\b|\bon tap\b|\bbottles?\b|\bcans?\b|\b(?:lager|ale|ipa|pils(?:ner)?|stout|porter|hefeweizen|k[oö]lsch|saison|gose|wheat|pale|amber)\b/i;
+/**
+ * Does anything show this priced item is a beer? A name with a beer style or brewery, or text around it (its snippet) with an ABV,
+ * a size in oz or a pint, or a draft / bottle / can / style word. Used where the place is not a bar, so a menu's passes, credits and
+ * other non-drinks that happen to have a "$" never become beer prices. People's own reports and the team's entries do not need it.
+ */
+export function hasBeerEvidence(item: string, snippet = ''): boolean {
+  return BEER_STYLE.test(item) || BREWERY.test(item) || BRAND.test(item) || BEER_TEXT.test(snippet);
+}
+
+// Well-known beers whose names carry no style word ("Corona $7", "Guinness $9"). Not a filter for what to drop: it only counts as evidence.
+const BRAND = /\b(?:corona|heineken|guinness|stella|budweiser|bud(?: light)?|coors|miller|michelob|modelo|pacifico|peroni|blue moon|lagunitas|allagash|brooklyn|sierra nevada|dos equis|tecate|carlsberg|kronenbourg|1664|amstel|becks?|beck's|asahi|sapporo|kirin|tsingtao|singha|chang|tiger|hoegaarden|paulaner|franziskaner|erdinger|weihenstephaner|leffe|chimay|duvel|smithwick'?s|harp|newcastle|red stripe|presidente|victoria|bohemia|sol|estrella|moretti|pilsner urquell|samuel adams|sam adams|yuengling|pabst|pbr|rolling rock|shiner|negra modelo|kaiser|mythos|fix|alfa|nisos|vergina|athenian|stone|ballast point|karl strauss|modern times|green flash|lost abbey|firestone|goose island|founders|bell'?s|dogfish|sixpoint|montauk|hitachino|saint archer|st\.? archer|mother earth|coronado|societe|pizza port|alesmith|belching beaver|helm'?s|abnormal|resident|rip current|harland)\b/i;
+
+/**
+ * Which of one place's website prices (not food) are beers, for a place that is not a bar (a restaurant). A price passes on its own
+ * evidence; otherwise it passes when its page ALSO shows a beer list: two or more prices on the same page that pass on their own
+ * vouch for the page's other prices. A page with no beer on it ("Plate Pass", membership credits) vouches for nothing.
+ */
+export function keepEvidenced<T extends { item: string; snippet?: string; sourceUrl?: string; source?: string }>(ps: T[]): Set<T> {
+  const own = new Set(ps.filter((p) => p.source !== 'website' || hasBeerEvidence(p.item, p.snippet)));
+  const seeds = new Map<string, number>();
+  for (const p of own) seeds.set(p.sourceUrl ?? '', (seeds.get(p.sourceUrl ?? '') ?? 0) + 1);
+  const out = new Set(own);
+  for (const p of ps) if ((seeds.get(p.sourceUrl ?? '') ?? 0) >= 2 && !isNotBeer(p.item, p.snippet)) out.add(p);
+  return out;
+}
+
+/** Text a menu prints with a happy-hour price ("Not valid on holidays or special events", "Monday through Friday | 4-6PM"). */
+export const HAPPY_HOUR_TEXT = /\bhappy\s*hour\b|not valid on holidays|specials? events|unavailable for takeout/i;

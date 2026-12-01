@@ -25,7 +25,7 @@ import { config } from './config.ts';
 import { refreshAll } from './refresh.ts';
 import { LAUNCH_AREAS, applySeed, refreshBeer } from './beer/refresh.ts';
 import { rankItems } from './pricing/engine.ts';
-import { isNotBeer } from './beer/not-beer.ts';
+import { isNotBeer, keepEvidenced } from './beer/not-beer.ts';
 import { withStatedSize } from './beer/size.ts';
 import { collapseTwins } from './beer/overture.ts';
 import { otherCityPage } from './beer/other-city.ts';
@@ -166,7 +166,18 @@ const elsewhere = (x: { venueId: string; source: string; sourceUrl?: string }) =
   const v = venueById.get(x.venueId);
   return !!v && x.source === 'website' && otherCityPage(x.sourceUrl, regionAt(v).id, v.website);
 };
-const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && isBeerPrice(p) && isNotBeer(p.item, p.snippet))).filter((p) => !elsewhere(p)).map(withStatedSize);
+// A restaurant's price counts as beer only when something on its menu shows it is a beer (see hasBeerEvidence).
+const evidencedByVenue = new Map<string, Set<unknown>>();
+{
+  const groups = new Map<string, ReturnType<typeof beerRepo.prices>>();
+  for (const p of beerRepo.prices()) {
+    if (p.source !== 'website' || !isBeerPrice(p) || isNotBeer(p.item, p.snippet) || venueById.get(p.venueId)?.kind !== 'restaurant') continue;
+    (groups.get(p.venueId) ?? groups.set(p.venueId, []).get(p.venueId)!).push(p);
+  }
+  for (const [vid, ps] of groups) evidencedByVenue.set(vid, keepEvidenced(ps));
+}
+const noEvidence = (p: { venueId: string; source: string }) => evidencedByVenue.has(p.venueId) && p.source === 'website' && !evidencedByVenue.get(p.venueId)!.has(p);
+const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && isBeerPrice(p) && (isNotBeer(p.item, p.snippet) || noEvidence(p)))).filter((p) => !elsewhere(p)).map(withStatedSize);
 const allHh = beerRepo.happyHours().filter((h) => !elsewhere(h));
 const beerInfo = new Set([...allPrices.filter((p) => p.category !== 'food').map((p) => p.venueId), ...allHh.map((h) => h.venueId)]);
 // One place listed twice (map point + building outline, two Overture records) is shown once; its prices follow the copy that stays.
