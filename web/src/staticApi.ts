@@ -11,7 +11,7 @@ import { rankItems, effectiveStore, haversineMiles } from '../../server/src/pric
 import { rankVenues } from '../../server/src/beer/rank.ts';
 import { ensureHoursLibrary } from '../../server/src/hours.ts';
 import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
-import { AREAS, WEED_FILES, localRules, regionOf, reportCategory, reportProblem } from '@gib/shared';
+import { AREAS, WEED_FILES, localRules, regionOf, reportCategory, reportProblem, type WeedCityId } from '@gib/shared';
 import { getHere, NEW_PLACE_EVENT } from './here.ts';
 import { loadCachedAreas, saveCachedArea } from './areaCache.ts';
 import { edgeEnabled, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
@@ -42,9 +42,10 @@ const getJson = async <T>(name: string): Promise<T> => {
   if (!r.ok) throw new Error(`Couldn't load today's data (${r.status}). Try again in a minute.`);
   return r.json() as Promise<T>;
 };
-/** Weed data for your city only (weed.json = San Diego, weed-nyc.json = New York). */
+/** Weed data for your city only (weed.json = San Diego, weed-nyc.json = New York, weed-la.json, weed-sf.json). */
 const weed = () => {
-  const file = WEED_FILES[cityRules().id] ?? 'weed.json';
+  const c = cityRules();
+  const file = WEED_FILES[c.weedCity ?? (c.id as WeedCityId)] ?? 'weed.json';
   if (!weedP.has(file)) weedP.set(file, Promise.all([getJson<WeedSnapshot>(file), ensureHoursLibrary().catch(() => {})]).then(([w]) => w).catch((e) => { weedP.delete(file); throw e; }));
   return weedP.get(file)!;
 };

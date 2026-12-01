@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { PricedItem } from '@gib/shared';
 import FinePrint from './FinePrint.tsx';
 import { shortDate } from '../freshness.ts';
-import { regionAt } from '@gib/shared';
+import { taxStateAt } from '@gib/shared';
 import { CardLink, PlaceHeader, cardClass } from './Place.tsx';
 
 const $ = (n: number) => `$${n.toFixed(2)}`;
@@ -34,7 +34,7 @@ export default function DealCard({ item, rank, onVisited, onPointMe, oldSince }:
   const taxLabel = tax.included
     ? 'Taxes included'
     : `+${$(tax.total)} tax est.`;
-  const ny = regionAt(s).taxState === 'NY';
+  const ny = taxStateAt(s) === 'NY';
   const taxTitle = tax.included ? 'Shelf price already includes all taxes'
     : ny ? `NY state 9% ${$(tax.excise)} · Local 4% ${$(tax.local)} · no sales tax` : `Local ${$(tax.local)} · CA excise ${$(tax.excise)} · Sales ${$(tax.sales)}`;
 

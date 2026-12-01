@@ -40,7 +40,7 @@ function NoWeedHere({ region, onClose }: { region: Region; onClose: () => void }
         <h2 className="text-xl font-bold">{greece ? `No weed in ${region.city}` : 'No weed listings here'}</h2>
         <p className="text-sm text-zinc-300">{greece
           ? "Recreational cannabis isn't legal in Greece, so our compass has nowhere to point. It's in the corner crying into its ouzo."
-          : 'We only track shops around San Diego and New York, so our compass has nothing to point at. Check the local law wherever you are.'}</p>
+          : 'We only track shops around San Diego, Los Angeles, San Francisco and New York, so our compass has nothing to point at. Check the local law wherever you are.'}</p>
         <p className="text-sm text-zinc-400">{greece ? 'The beer, on the other hand, is extremely legal. Opa! 🍺' : 'The beer side still works here. 🍺'}</p>
         <button onClick={onClose} className="w-full rounded-xl py-2.5 font-semibold text-black bg-amber-500">Take me to the beer</button>
       </div>
