@@ -1,0 +1,48 @@
+name: Overture places and websites
+
+# Once a month (Overture publishes a release about every month), or by hand: Actions -> this workflow -> Run workflow.
+# Regenerates server/website-hints.json (websites for places OpenStreetMap lists without one) and server/overture-places.json
+# (bars, breweries and stores OpenStreetMap does not list), and commits them only when they changed.
+# Both are open data; every source record must carry a permissive license (see scripts/overture-websites/README.md).
+# A push made with the workflow's own token does not start the Website workflow: the new places appear at its next daily run.
+on:
+  schedule:
+    - cron: '30 3 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: overture
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install the generator's own dependencies (DuckDB)
+        working-directory: scripts/overture-websites
+        run: npm ci
+      - name: Overture-only places
+        working-directory: scripts/overture-websites
+        run: npx tsx places.ts
+      - name: Websites for places OpenStreetMap lists without one
+        working-directory: scripts/overture-websites
+        run: npx tsx generate.ts --beer https://gibstaapp.github.io/Gibstaapp/data/beer.json
+      - name: Commit what changed
+        run: |
+          git config user.name "gibstaapp-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add server/overture-places.json server/website-hints.json
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -m "Overture: monthly refresh of places and website hints"
+          git pull --rebase origin main
+          git push origin HEAD:main
