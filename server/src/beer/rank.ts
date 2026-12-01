@@ -130,7 +130,7 @@ export function rankVenues(
     const home = regionAt(v).id;
     // Where there is no one local currency, people's own reports count in whichever they chose.
     const open = !fixedCurrencyAt(v);
-    const mine = (byVenue.get(v.id) ?? []).filter((p) => ((p.currency ?? 'USD') === currency || (open && p.source === 'user' && isCurrency(p.currency ?? 'USD'))) && !(p.source === 'website' && otherCityPage(p.sourceUrl, home, v.website)));
+    const mine = (byVenue.get(v.id) ?? []).filter((p) => ((p.currency ?? 'USD') === currency || (open && p.source === 'user' && isCurrency(p.currency ?? 'USD'))) && !(p.source === 'website' && otherCityPage(p.sourceUrl, home, v.website, v)));
     // Food never counts as a beer price.
     // Website prices saved before a not-beer rule existed are dropped here too (people's own reports stay).
     const drink = q.drink ?? 'beer'; // cocktails and wine are ranked on their own; beer never includes them
@@ -138,7 +138,7 @@ export function rankVenues(
     const vp = dedupePrices(withoutShadowed((drink === 'beer'
       ? mine.filter((p) => isBeerPrice(p) && !derive(p).notBeer).filter(v.kind === 'restaurant' ? ((ok) => (p: BeerPrice) => ok.has(p))(keepEvidenced(mine.filter((p) => isBeerPrice(p) && !derive(p).notBeer))) : () => true)
       : mine.filter((p) => p.category === drink)), hhHere > 0).map((p) => derive(p).sized)).sort((a, b) => comparable(a) - comparable(b));
-    const hh = (hhByVenue.get(v.id) ?? []).filter((h) => !(h.source === 'website' && otherCityPage(h.sourceUrl, home, v.website)));
+    const hh = (hhByVenue.get(v.id) ?? []).filter((h) => !(h.source === 'website' && otherCityPage(h.sourceUrl, home, v.website, v)));
     // Restaurants are only beer places when their own menu shows beer prices or a happy hour.
     if (v.kind === 'restaurant' && !vp.length && !hh.length) continue;
     // "With prices": a place needs an actual beer price (a happy-hour time with no price would still say "No price yet").
