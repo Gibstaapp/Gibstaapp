@@ -1,5 +1,5 @@
 import type { BeerPrice, HappyHour } from '@gib/shared';
-import { extractEuroHappyHour, extractHappyHour, extractSpecials, parseBareBeerPrices, parseDays, parseEuroPrices, parseMenuSections, parsePrices, type FoundFood } from './extract.ts';
+import { extractEuroHappyHour, extractHappyHour, extractSpecials, findTimedBlocks, parseBareBeerPrices, parseDays, parseEuroPrices, parseFoodPrices, parseMenuSections, parsePrices, type FoundFood } from './extract.ts';
 
 /**
  * Turn the text of a place's web pages into beer prices, food prices and happy hours. Pure and browser-safe (no node:
@@ -79,8 +79,28 @@ export function readDocs(v: { id: string }, docs: SiteDoc[], opts: { eur: boolea
     foodHere++; foodFound++;
     found = true;
   };
-  for (const { url, text, menu, menuDate } of docs) {
+  for (const { url, text: fullText, menu, menuDate } of docs) {
     const dated = menuDate ? { menuDate } : {};
+    // A section headed only by days and a time ("Monday through Friday | 4-6PM  Drinks  Lager $7") is a happy hour: its prices
+    // belong to that window, and must not be read again below as regular prices.
+    const blocks = eur ? [] : findTimedBlocks(fullText);
+    let text = fullText;
+    for (const b of [...blocks].reverse()) text = `${text.slice(0, b.from)} ${text.slice(b.to)}`;
+    for (const b of blocks) {
+      const key = `${b.days.join()}|${b.start}|${b.end}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        happyHours.push({ venueId: v.id, days: b.days, start: b.start, end: b.end, text: b.text.slice(0, 280), source: 'website', sourceUrl: url });
+      }
+      const body = fullText.slice(b.from, b.to);
+      for (const p of parsePrices(body, true)) {
+        const id = `web:${v.id}:hh:${p.item}:${p.price}`;
+        if (prices.some((x) => x.id === id)) continue;
+        prices.push({ id, venueId: v.id, item: p.item, price: p.price, size: p.size, kind: 'happy_hour', days: b.days, start: b.start, end: b.end, source: 'website', sourceUrl: url, snippet: p.text.slice(0, 200), reportedAt: now, ...dated });
+      }
+      for (const f of parseFoodPrices(body, true)) addFood(f, url, dated, b);
+      found = true;
+    }
     const { windows, prices: hhPrices } = hhOf(text);
     for (const w of windows) {
       const key = `${w.days.join()}|${w.start}|${w.end}`;

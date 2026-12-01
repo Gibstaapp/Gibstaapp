@@ -56,6 +56,12 @@ function to24(h: number, m: number, ap: string | undefined, fallbackAp?: string)
 
 /** "3-6pm", "3:00 PM – 6:00 PM", "4pm to close", "2 - 5" -> {start, end} */
 export function parseTimeRange(text: string): { start: string; end: string } | null {
+  const r = timeRangeAt(text);
+  return r ? { start: r.start, end: r.end } : null;
+}
+
+/** parseTimeRange, plus where in the text the range ends (so days can be read from before it only). */
+function timeRangeAt(text: string): { start: string; end: string; endsAt: number } | null {
   const re = /(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*(?:-|–|—|to|until|til|'til|till)\s*(?:(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?|(close|closing))/i;
   const m = re.exec(text);
   if (!m) return null;
@@ -70,7 +76,36 @@ export function parseTimeRange(text: string): { start: string; end: string } | n
   // Sanity: happy hours start between 10am and 11pm (or late-night reverse happy hours)
   const sh = +start.slice(0, 2);
   if (sh < 10 && sh > 2) return null;
-  return { start, end };
+  return { start, end, endsAt: m.index + m[0].length };
+}
+
+/**
+ * A menu section headed only by days and a time ("Monday through Friday | 4-6PM  Drinks  Lager $7  Food  Burger $8")
+ * is a happy hour even though it never says so. Returns each such block with its window and the text it covers.
+ * Opening hours ("Mon-Fri 11am-10pm") are not blocks: a happy hour is 5 hours or less and starts in the afternoon or evening.
+ */
+export interface TimedBlock { from: number; to: number; days: number[]; start: string; end: string; text: string }
+export function findTimedBlocks(text: string): TimedBlock[] {
+  const AP = String.raw`(?:a\.?m\.?|p\.?m\.?)`;
+  const heading = new RegExp(
+    String.raw`(?:\b(${DAY})\s*(?:-|–|—|thru|through|to)\s*(${DAY})|\b(?:daily|weekdays?|every ?day))\s*[|:,\-–—·]?\s*(\d{1,2}(?::\d{2})?\s*${AP}?\s*(?:-|–|—|to)\s*\d{1,2}(?::\d{2})?\s*${AP})`, 'gi');
+  const found = [...text.matchAll(heading)];
+  const out: TimedBlock[] = [];
+  for (const [i, m] of found.entries()) {
+    const at = m.index ?? 0;
+    if (/\b(?:open|hours?|kitchen|dinner|brunch|lunch|breakfast|delivery|takeout)\W{0,12}$/i.test(text.slice(Math.max(0, at - 30), at))) continue;
+    const t = timeRangeAt(m[3]);
+    const days = parseDays(m[0].replace(m[3], ' '));
+    if (!t || !days) continue;
+    const mins = (x: string) => +x.slice(0, 2) * 60 + +x.slice(3);
+    const len = (mins(t.end) - mins(t.start) + 1440) % 1440;
+    if (len > 300 || mins(t.start) < 14 * 60) continue;
+    const end = Math.min(text.length, at + m[0].length + 900, found[i + 1]?.index ?? Infinity);
+    const body = text.slice(at + m[0].length, end);
+    if (!/\$\s?\d/.test(body.slice(0, 500)) || !/\b(?:drinks?|beers?|drafts?|lagers?|pints?|ipas?|wells?)\b/i.test(body.slice(0, 500))) continue;
+    out.push({ from: at, to: end, days, start: t.start, end: t.end, text: text.slice(at, at + 280) });
+  }
+  return out;
 }
 
 const BEER_WORD = String.raw`(?:drafts?|draughts?|pints?|beers?|brews?|taps?|domestics?|crafts?|tall ?boys?|lagers?|ipas?|pilsners?|ales?|porters?|stouts?|bottles?|cans?|mich(?:elob)?(?: ultra)?|coors(?: light)?|bud(?: light)?|modelo|pacifico|tecate|corona|stella|blue moon|pbr|miller(?: lite| high life)?|house beers?)`;
@@ -231,8 +266,15 @@ export function extractHappyHour(pageText: string): { windows: FoundWindow[]; pr
     let after = text.slice(at, at + 160);
     const stop = /\b(?:hours of operation|opening hours|(?<!happy\s?)hours\b|kitchen|dinner|brunch|lunch menu|location|address)/i.exec(after.slice(m[0].length + 2));
     if (stop) after = after.slice(0, m[0].length + 2 + stop.index);
-    const time = parseTimeRange(after);
-    const days = parseDays(after) ?? parseDays(text.slice(Math.max(0, at - 40), at)) ?? []; // [] = days not listed
+    // "Wednesday December 2nd  HAPPY HOUR ... 12:00 PM - 10:00 PM": an entry in an events calendar for one date, not a weekly window.
+    if (new RegExp(String.raw`\b${DAY}\W+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?\W{0,6}$`, 'i').test(text.slice(Math.max(0, at - 40), at))) continue;
+    const tr = timeRangeAt(after);
+    const time = tr ? { start: tr.start, end: tr.end } : null;
+    // Days: up to the end of the time range first ("Happy Hour Mon-Fri 3-6pm"), then just before the words ("Monday Happy Hour |
+    // 4-6PM": the next heading's day, "Tuesday", comes after the time and is not this window's), then after the time ("3-6pm Mon-Fri").
+    const beforeTime = tr ? after.slice(0, tr.endsAt) : after;
+    const afterTime = tr ? after.slice(tr.endsAt).split(/happy\s*hour/i)[0].slice(0, 40) : '';
+    const days = parseDays(beforeTime) ?? parseDays(text.slice(Math.max(0, at - 40), at)) ?? (tr ? parseDays(afterTime) : null) ?? []; // [] = days not listed
     if (time && !windows.some((w) => w.start === time.start && w.end === time.end && w.days.join() === days.join())) {
       windows.push({ ...time, days, text: squish(chunk) });
     }
@@ -247,7 +289,14 @@ export function extractHappyHour(pageText: string): { windows: FoundWindow[]; pr
       if (!food.some((x) => x.price === f.price && x.item.toLowerCase() === f.item.toLowerCase())) food.push(f);
     }
   }
-  return { windows: windows.slice(0, 4), prices: prices.slice(0, 8), food: food.slice(0, 8) };
+  // "Monday Happy Hour 4-6PM", "Tuesday Happy Hour 4-6PM"...: one window for the days that share a time.
+  const merged: FoundWindow[] = [];
+  for (const w of windows) {
+    const same = merged.find((x) => x.start === w.start && x.end === w.end && x.days.length && w.days.length);
+    if (same) same.days = [...new Set([...same.days, ...w.days])].sort();
+    else merged.push({ ...w });
+  }
+  return { windows: merged.slice(0, 4), prices: prices.slice(0, 8), food: food.slice(0, 8) };
 }
 
 /** HTML -> visible text (good enough: no scripts/styles, tags to spaces, entities decoded). */
