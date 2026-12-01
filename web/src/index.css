@@ -3,7 +3,9 @@
 
 html, body, #root { height: 100%; }
 body { -webkit-tap-highlight-color: transparent; }
-.leaflet-container { background: #0b1210; }
+/* Leaflet's own layers and controls use z-index up to 1000. Without a stacking context of its own, a map's layers paint over the
+   sticky header and its buttons when you zoom. z-index 0 keeps all of them inside the map. */
+.leaflet-container { background: #0b1210; position: relative; z-index: 0; isolation: isolate; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 
@@ -26,3 +28,6 @@ body { -webkit-tap-highlight-color: transparent; }
   .gib-burn-drift, .gib-burn-flicker, .gib-slosh, .gib-confetti, .gib-pop { animation: none; }
   .gib-heat-grow { transition: none; }
 }
+
+/* Loading bar with no known end ("Finding where you are", "Loading places"): a bar that slides along. */
+@keyframes gib-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
