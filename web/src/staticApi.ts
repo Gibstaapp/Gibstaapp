@@ -64,8 +64,8 @@ const inflight = new Map<string, Promise<void>>();
 // Areas this phone loaded on earlier visits (restored once per page load).
 let restored: Promise<void> | null = null;
 const restore = () => (restored ??= loadCachedAreas().then((cached) => { for (const a of cached) areas.push(a); }));
-/** A phone waits for these: all map servers asked at once, two quick tries, and no restaurants (they never show without prices anyway). */
-const BROWSER_OSM = { restaurants: false, timeoutMs: 30_000, rounds: 2, pauseMs: 4_000, parallel: true };
+/** A phone waits for these: map servers asked one after another a couple of seconds apart (the first answer wins), two quick tries, and no restaurants (they never show without prices anyway). */
+const BROWSER_OSM = { restaurants: false, timeoutMs: 30_000, rounds: 2, pauseMs: 4_000, parallel: true, staggerMs: 2_000 };
 function loadArea(lat: number, lng: number, miles: number): Promise<void> {
   const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
   if (!inflight.has(key)) {

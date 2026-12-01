@@ -82,6 +82,8 @@ export interface OsmOptions {
   parallel?: boolean;
   /** Pause between rounds (default 20 s, kind to busy servers; a phone waiting uses less). */
   pauseMs?: number;
+  /** With `parallel`: start mirror number i only after i * staggerMs, and not at all if one has answered by then (default 0 = all at once). */
+  staggerMs?: number;
 }
 
 /** One mirror's answer: the places, or a short error ("map server busy (504)"; the server's HTML error page is not shown). */
@@ -121,10 +123,24 @@ export async function fetchOsmVenues(area: { lat: number; lng: number; miles: nu
   for (let round = 0; round < rounds; round++) {
     if (round > 0) await new Promise((r) => setTimeout(r, opts.pauseMs ?? 20_000));
     if (opts.parallel) {
-      // Ask every mirror at once; the first good answer wins and the others are cancelled.
+      // Ask the mirrors side by side, each starting `staggerMs` after the one before; the first good answer wins and the
+      // rest are cancelled (or never start). With many users, asking every mirror at once would multiply the load on
+      // volunteer servers, so the usual case is one request and the others are only a backup.
       const stop = new AbortController();
+      const stagger = opts.staggerMs ?? 0;
       try {
-        const venues = await Promise.any(MIRRORS.map((url) => askMirror(url, query, timeoutMs, stop.signal).then((v) => { log(`${url}: ${v.length} venues`); return v; })));
+        const venues = await Promise.any(MIRRORS.map(async (url, i) => {
+          if (i > 0 && stagger > 0) {
+            await new Promise<void>((resolve) => {
+              const timer = setTimeout(resolve, i * stagger);
+              stop.signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); });
+            });
+          }
+          if (stop.signal.aborted) throw new Error('not needed');
+          const v = await askMirror(url, query, timeoutMs, stop.signal);
+          log(`${url}: ${v.length} venues`);
+          return v;
+        }));
         stop.abort();
         return venues;
       } catch (e) {
