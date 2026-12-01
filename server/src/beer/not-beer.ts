@@ -115,3 +115,45 @@ export function keepEvidenced<T extends { item: string; snippet?: string; source
 
 /** Text a menu prints with a happy-hour price ("Not valid on holidays or special events", "Monday through Friday | 4-6PM"). */
 export const HAPPY_HOUR_TEXT = /\bhappy\s*hour\b|not valid on holidays|specials? events|unavailable for takeout/i;
+
+/**
+ * The ids of the website prices at restaurant venues that show nothing of being a beer, to leave out of the data. Matches by price id,
+ * never by object: callers read the prices again (a fresh copy of every price) before filtering, and a comparison of objects then
+ * matches nothing and drops every restaurant price (this happened once: all restaurant beer prices vanished from the live site).
+ */
+export function unevidencedIds<T extends { id: string; venueId: string; item: string; snippet?: string; sourceUrl?: string; source?: string }>(
+  prices: T[], isRestaurant: (venueId: string) => boolean, isBeer: (p: T) => boolean,
+): Set<string> {
+  const groups = new Map<string, T[]>();
+  for (const p of prices) {
+    if (p.source !== 'website' || !isBeer(p) || isNotBeer(p.item, p.snippet) || !isRestaurant(p.venueId)) continue;
+    (groups.get(p.venueId) ?? groups.set(p.venueId, []).get(p.venueId)!).push(p);
+  }
+  const drop = new Set<string>();
+  for (const ps of groups.values()) {
+    const ok = new Set([...keepEvidenced(ps)].map((p) => p.id));
+    for (const p of ps) if (!ok.has(p.id)) drop.add(p.id);
+  }
+  return drop;
+}
+
+/**
+ * Everything the export leaves out of the website beer prices, in ONE pass over ONE list (so there is nothing to match between two
+ * reads): what is not beer at all, and, at restaurants, what shows no sign of being beer. Other prices pass through untouched.
+ * Returns what it removed so the export can refuse to publish if the numbers look wrong.
+ */
+export function dropNonBeerWebsitePrices<T extends { id: string; venueId: string; item: string; snippet?: string; sourceUrl?: string; source?: string }>(
+  prices: T[], isRestaurant: (venueId: string) => boolean, isBeer: (p: T) => boolean,
+): { kept: T[]; considered: number; notBeer: number; noEvidence: number } {
+  const websiteBeer = (p: T) => p.source === 'website' && isBeer(p);
+  const unevidenced = unevidencedIds(prices, isRestaurant, isBeer);
+  let considered = 0, notBeer = 0, noEvidence = 0;
+  const kept = prices.filter((p) => {
+    if (!websiteBeer(p)) return true;
+    considered++;
+    if (isNotBeer(p.item, p.snippet)) { notBeer++; return false; }
+    if (unevidenced.has(p.id)) { noEvidence++; return false; }
+    return true;
+  });
+  return { kept, considered, notBeer, noEvidence };
+}

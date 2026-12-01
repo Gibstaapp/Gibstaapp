@@ -8,7 +8,7 @@ import { haversineMiles } from '../pricing/engine.ts';
 import { fetchOsmVenues } from './osm.ts';
 import { crawlVenueSites, deepCrawl } from './websites.ts';
 import { applyWebsiteHints, type HintsFile, type WebsiteHint } from './hints.ts';
-import { mergeOverture, type Gated } from './overture.ts';
+import { fillFromStored, keepKnown, mergeOverture, type Gated } from './overture.ts';
 import { inGreece } from '../hours.ts';
 
 /**
@@ -115,7 +115,7 @@ export function applySeed() {
   if (hinted.length) beerRepo.upsertVenues(hinted);
   // Overture-only places: added unless OpenStreetMap lists the same place; dropped as soon as it does.
   const over = mergeOverture(beerRepo.venues(), loadOverturePlaces());
-  if (over.add.length) beerRepo.upsertVenues(over.add);
+  if (over.add.length) beerRepo.upsertVenues(keepKnown(over.add, beerRepo.venues())); // keeps the hours read from their own websites
   if (over.remove.length) beerRepo.removeVenues(over.remove);
 }
 
@@ -142,7 +142,7 @@ export function ensureArea(lat: number, lng: number, wantMiles: number): Promise
   const miles = Math.min(25, Math.max(10, wantMiles + 3));
   const p = (async () => {
     const venues = await fetchOsmVenues({ lat, lng, miles }, log('osm'));
-    beerRepo.upsertVenues(venues);
+    beerRepo.upsertVenues(fillFromStored(venues, beerRepo.venues()));
     const area: BeerArea = { lat, lng, miles, fetchedAt: at(), usedAt: at() };
     beerRepo.setAreas([...beerRepo.areas(), area]);
     applySeed();
@@ -240,7 +240,7 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
           beerRepo.removeVenues(gone.map((v) => v.id));
           log(tag)(`removed ${gone.length} places OpenStreetMap no longer lists (closed or gone)`);
         }
-        beerRepo.upsertVenues(fresh);
+        beerRepo.upsertVenues(fillFromStored(fresh, beerRepo.venues())); // the map's record, plus what we learned since (site hours, hinted website)
         a.fetchedAt = at();
       } catch (e) { osmFail = (e as Error).message; }
     }
@@ -259,7 +259,8 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
     // changed menu must not wait its turn); only restaurants with nothing to show rotate.
     const shown = new Set([...beerRepo.prices().filter((x) => x.source === 'website').map((x) => x.venueId), ...beerRepo.happyHours().filter((x) => x.source === 'website').map((x) => x.venueId)]);
     // A deep sweep reads every restaurant at once.
-    const skipRest = new Set(deepCrawl() ? [] : rest.filter((v, i) => i >= MAX_RESTAURANTS || (v.source === 'osm' && !shown.has(v.id) && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
+    // READ_ALL_RESTAURANTS=1 (the workflow's "all restaurants" box) reads every one this run, e.g. after a filter bug lost their prices.
+    const skipRest = new Set(deepCrawl() || process.env.READ_ALL_RESTAURANTS === '1' ? [] : rest.filter((v, i) => i >= MAX_RESTAURANTS || (v.source === 'osm' && !shown.has(v.id) && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
     inUse = inUse.filter((v) => !skipRest.has(v.id));
     statuses.push({ source: placesSrc, ok: !osmFail, stores: inUse.length, products: 0, error: osmFail, finishedAt: at() });
 

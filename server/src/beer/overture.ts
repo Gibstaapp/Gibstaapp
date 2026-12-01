@@ -48,9 +48,12 @@ const metres = (a: { lat: number; lng: number }, b: { lat: number; lng: number }
 };
 
 /** A place OpenStreetMap (or a hand-entered seed) already has: the same name key within 150 m. */
-export function hasTwin(p: { name: string; lat: number; lng: number }, others: { name: string; lat: number; lng: number }[], maxMetres = 150): boolean {
+export function hasTwin(p: { name: string; lat: number; lng: number; kind?: string }, others: { name: string; lat: number; lng: number; kind?: string }[], maxMetres = 150): boolean {
   const k = nameKey(p.name);
-  return !!k && others.some((o) => nameKey(o.name) === k && metres(o, p) <= maxMetres);
+  // A bar and a restaurant of the same name next door ("Tipsy Crow Bar" / "Tipsy Crow Restaurant") are two listings, not one place:
+  // a restaurant never stands in for a bar, or the bar is never added and the restaurant (hidden without beer info) leaves nothing.
+  const sameClass = (o: { kind?: string }) => p.kind === undefined || o.kind === undefined || (o.kind === 'restaurant') === (p.kind === 'restaurant');
+  return !!k && others.some((o) => nameKey(o.name) === k && sameClass(o) && metres(o, p) <= maxMetres);
 }
 
 /**
@@ -59,27 +62,36 @@ export function hasTwin(p: { name: string; lat: number; lng: number }, others: {
  * (website, hours, address), then the hand-entered / OpenStreetMap one over an Overture one. Returns the shorter list and which
  * id each dropped copy became, so the prices and happy hours that were attached to it can follow.
  */
-export function collapseTwins<T extends { id: string; name: string; lat: number; lng: number; source: string; website?: string; openingHours?: string; address?: string }>(
+export function collapseTwins<T extends { id: string; name: string; lat: number; lng: number; source: string; kind?: string; website?: string; websiteSource?: string; openingHours?: string; address?: string; phone?: string }>(
   venues: T[], infoOf: (id: string) => number, maxMetres = 60,
 ): { venues: T[]; moved: Map<string, string> } {
-  const rank = (v: T) => [infoOf(v.id), +!!v.website + +!!v.openingHours + +!!v.address, v.source === 'overture' ? 0 : 1];
+  // A bar beats a restaurant listing of the same place (the restaurant is only shown when it has beer information, the bar always is);
+  // the dropped listing's website, hours, address and phone are given to the survivor so nothing known is lost.
+  const rank = (v: T) => [+(v.kind !== 'restaurant'), infoOf(v.id), +!!v.website + +!!v.openingHours + +!!v.address, v.source === 'overture' ? 0 : 1];
   const better = (a: T, b: T) => { const x = rank(a), y = rank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i]; return a.id < b.id; };
   const groups = new Map<string, T[]>();
   for (const v of venues) { const k = nameKey(v.name); if (k) (groups.get(k) ?? groups.set(k, []).get(k)!).push(v); }
   const dropped = new Map<string, string>();
+  const fill = new Map<string, Partial<T>>();
   for (const g of groups.values()) {
     if (g.length < 2) continue;
     const kept: T[] = [];
     for (const v of [...g].sort((a, b) => (better(a, b) ? -1 : 1))) {
       const twin = kept.find((k) => metres(k, v) <= maxMetres);
-      if (twin) dropped.set(v.id, twin.id); else kept.push(v);
+      if (twin) {
+        dropped.set(v.id, twin.id);
+        const add = fill.get(twin.id) ?? fill.set(twin.id, {}).get(twin.id)!;
+        for (const f of ['website', 'openingHours', 'address', 'phone'] as const) if (!twin[f] && !add[f] && v[f]) add[f] = v[f] as never;
+        if (!twin.website && !add.websiteSource && add.website && v.websiteSource) add.websiteSource = v.websiteSource;
+      } else kept.push(v);
     }
   }
-  return { venues: dropped.size ? venues.filter((v) => !dropped.has(v.id)) : venues, moved: dropped };
+  if (!dropped.size) return { venues, moved: dropped };
+  return { venues: venues.filter((v) => !dropped.has(v.id)).map((v) => (fill.has(v.id) && Object.keys(fill.get(v.id)!).length ? { ...v, ...fill.get(v.id) } : v)), moved: dropped };
 }
 
 /** A list that mixes sources (daily tiles + places the Worker loaded): an Overture place OpenStreetMap lists too is shown once, as the OpenStreetMap one. */
-export function withoutOvertureTwins<T extends { name: string; lat: number; lng: number; source: string }>(venues: T[]): T[] {
+export function withoutOvertureTwins<T extends { name: string; lat: number; lng: number; source: string; kind?: string }>(venues: T[]): T[] {
   const base = venues.filter((v) => v.source !== 'overture');
   return venues.length === base.length ? venues : venues.filter((v) => v.source !== 'overture' || !hasTwin(v, base));
 }
@@ -122,4 +134,42 @@ export function withKeptOverture(fresh: BeerVenue[], old: BeerVenue[]): BeerVenu
   const kept = old.filter((v) => v.source === 'overture');
   if (!kept.length) return fresh;
   return [...fresh, ...mergeOverture(fresh, kept as unknown as Gated[]).add];
+}
+
+/**
+ * Overture places are re-added on every rebuild of the data. A place already stored keeps what was learned about it since (opening
+ * hours read from its own website, phone, city, address): the plain Overture record has none of those and would wipe them out.
+ */
+export function keepKnown(add: BeerVenue[], existing: BeerVenue[]): BeerVenue[] {
+  const byId = new Map(existing.map((v) => [v.id, v]));
+  return add.map((a) => {
+    const old = byId.get(a.id);
+    if (!old) return a;
+    return {
+      ...a,
+      ...(old.openingHours ? { openingHours: old.openingHours } : {}),
+      ...(old.phone ? { phone: old.phone } : {}),
+      ...(old.city ? { city: old.city } : {}),
+      ...(old.address && !a.address ? { address: old.address } : {}),
+    };
+  });
+}
+
+/**
+ * A place re-read from OpenStreetMap replaces the stored record. What the map does not have but we learned since (opening hours read from
+ * the place's own website, a website from the Overture hints, phone, city, address) is kept; whatever the map has wins.
+ */
+export function fillFromStored(fresh: BeerVenue[], stored: BeerVenue[]): BeerVenue[] {
+  const byId = new Map(stored.map((v) => [v.id, v]));
+  return fresh.map((v) => {
+    const old = byId.get(v.id);
+    if (!old) return v;
+    const out: BeerVenue = { ...v };
+    if (!out.openingHours && old.openingHours) out.openingHours = old.openingHours;
+    if (!out.phone && old.phone) out.phone = old.phone;
+    if (!out.city && old.city) out.city = old.city;
+    if (!out.address && old.address) out.address = old.address;
+    if (!out.website && old.website) { out.website = old.website; if (old.websiteSource) out.websiteSource = old.websiteSource; }
+    return out;
+  });
 }

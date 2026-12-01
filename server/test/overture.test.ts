@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BeerVenue } from '@gib/shared';
-import { collapseTwins, gatePlace, mergeOverture, overtureForSquare, withKeptOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
+import { collapseTwins, fillFromStored, gatePlace, hasTwin, keepKnown, mergeOverture, overtureForSquare, withKeptOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
 
 const row = (o: Partial<OverturePlaceRow> = {}): OverturePlaceRow => ({
   id: 'abc', name: 'The Rusty Anchor', category: 'bar', status: 'open', confidence: 0.92, nsources: 2, websites: ['https://rustyanchor.com/'], lat: 47.61, lng: -122.33, ...o,
@@ -109,5 +109,58 @@ describe('Overture places inside one map square (the PC stores them for the Work
   it('nothing to keep leaves the fresh answer as it is', () => {
     const fresh = [osm('2', 'Bar', 37.6, -118.9)];
     expect(withKeptOverture(fresh as any, [osm('1', 'Bar', 37.6, -118.9)] as any)).toBe(fresh);
+  });
+});
+
+describe('keepKnown: a rebuild must not wipe what was learned about an Overture place', () => {
+  const plain = (id: string, name: string): BeerVenue => ({ id: `overture:${id}`, name, kind: 'bar', lat: 32.7, lng: -117.1, source: 'overture', website: 'https://x.test', websiteSource: 'overture' });
+  it('keeps hours, phone and city read earlier (The Cordova Bar lost its hours at every rebuild)', () => {
+    const stored = { ...plain('1', 'The Cordova Bar'), openingHours: 'Tu 17:00-24:00', phone: '+1-619-555-0100', city: 'San Diego' };
+    const [out] = keepKnown([plain('1', 'The Cordova Bar')], [stored]);
+    expect(out).toMatchObject({ openingHours: 'Tu 17:00-24:00', phone: '+1-619-555-0100', city: 'San Diego', website: 'https://x.test' });
+  });
+  it('a new place is added as it is, and Overture\'s own address wins when it has one', () => {
+    const fresh = plain('2', 'New Bar');
+    expect(keepKnown([fresh], [])).toEqual([fresh]);
+    expect(keepKnown([{ ...plain('3', 'X'), address: 'new' }], [{ ...plain('3', 'X'), address: 'old' }])[0].address).toBe('new');
+  });
+});
+
+describe('fillFromStored: re-reading a place from OpenStreetMap keeps what we learned since', () => {
+  const osm = (o: Partial<BeerVenue> = {}): BeerVenue => ({ id: 'osm:node/1', name: 'Bar', kind: 'bar', lat: 1, lng: 2, source: 'osm', ...o });
+  it('fills hours, phone and a hinted website the map lacks, and never overrides what the map has', () => {
+    const stored = osm({ openingHours: 'Mo 12:00-22:00', phone: '+1-1', website: 'https://hint.test', websiteSource: 'overture', city: 'SD', address: 'old street' });
+    const [a] = fillFromStored([osm()], [stored]);
+    expect(a).toMatchObject({ openingHours: 'Mo 12:00-22:00', phone: '+1-1', website: 'https://hint.test', websiteSource: 'overture', city: 'SD', address: 'old street' });
+    const [b] = fillFromStored([osm({ openingHours: 'Mo-Su 10:00-20:00', website: 'https://own.test' })], [stored]);
+    expect(b).toMatchObject({ openingHours: 'Mo-Su 10:00-20:00', website: 'https://own.test' });
+    expect(b.websiteSource).toBeUndefined();
+  });
+  it('a place not stored yet comes back as it is', () => {
+    const v = osm();
+    expect(fillFromStored([v], [])).toEqual([v]);
+  });
+});
+
+describe('a bar and a restaurant of the same name next door are not one place (audit finding)', () => {
+  const v = (id: string, name: string, kind: BeerVenue['kind'], extra: Partial<BeerVenue> = {}): BeerVenue => ({ id, name, kind, lat: 32.7, lng: -117.1, source: 'osm', ...extra });
+  it('the bar survives a restaurant twin that has the website, and takes over its website, hours and address', () => {
+    const bar = v('osm:node/1', 'Tipsy Crow Bar', 'bar');
+    const rest = v('osm:node/2', 'Tipsy Crow Restaurant', 'restaurant', { website: 'https://tc.test', openingHours: 'Mo-Su 11:00-22:00', address: '1 Main St' });
+    const out = collapseTwins([bar, rest], () => 0);
+    expect(out.venues.map((x) => x.id)).toEqual(['osm:node/1']);
+    expect(out.moved.get('osm:node/2')).toBe('osm:node/1');
+    expect(out.venues[0]).toMatchObject({ website: 'https://tc.test', openingHours: 'Mo-Su 11:00-22:00', address: '1 Main St' });
+  });
+  it('two listings of the same kind still collapse as before', () => {
+    const a = v('osm:node/1', 'Tipsy Crow Bar', 'bar', { website: 'https://a.test' }), b = v('overture:9', 'Tipsy Crow Bar', 'bar', { source: 'overture' });
+    expect(collapseTwins([a, b], () => 0).venues.map((x) => x.id)).toEqual(['osm:node/1']);
+  });
+  it('an Overture bar is still added when OpenStreetMap only has a restaurant of that name; a bar twin still blocks it', () => {
+    const osmRestaurant = v('osm:node/2', 'Tipsy Crow Restaurant', 'restaurant');
+    const gatedBar = { id: 'overture:1', name: 'Tipsy Crow Bar', kind: 'bar' as const, lat: 32.7, lng: -117.1, website: 'https://x.test' };
+    expect(hasTwin(gatedBar, [osmRestaurant])).toBe(false);
+    expect(mergeOverture([osmRestaurant], [gatedBar]).add).toHaveLength(1);
+    expect(hasTwin(gatedBar, [v('osm:node/3', 'Tipsy Crow Bar', 'bar')])).toBe(true);
   });
 });

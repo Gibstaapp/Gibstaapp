@@ -169,7 +169,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       };
       const maxPages = deep ? DEEP.pages : MAX_PAGES;
       // A chain's pages for its other cities aren't read at all, so they don't use up this place's page limit.
-      const links = (h: string, base: string) => siteLinks(h, base, Infinity, deep ? DEEP.depth : 3).filter((u) => !otherCityPage(u, regionAt(v).id, v.website)).slice(0, maxPages - 1);
+      const links = (h: string, base: string) => siteLinks(h, base, Infinity, deep ? DEEP.depth : 3).filter((u) => !otherCityPage(u, regionAt(v).id, v.website, v)).slice(0, maxPages - 1);
       const asked = new Set([v.website!]);
       let queue = links(home, v.website!);
       const stopAt = Date.now() + DEEP.siteMs;
