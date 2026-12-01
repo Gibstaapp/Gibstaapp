@@ -18,6 +18,7 @@
 import type { BeerPrice, BeerPriceKind } from '../../shared/beer.ts';
 import { tileId } from '../../shared/tiles.ts';
 import { getPlaces, parseTiles, purgePlaces, type PlacesOptions } from './places.ts';
+import { getPrices, parseNear, purgePrices, type PricesOptions } from './prices.ts';
 
 // ---- the few parts of Cloudflare's runtime we use (no dependency: these are the shapes, nothing more) ----
 export interface D1Result<T = unknown> { results?: T[]; success: boolean; meta: { changes?: number } }
@@ -149,7 +150,7 @@ const getCache = (): CacheLike | null => ((globalThis as { caches?: { default?: 
 
 interface Row { id: string; device_hash: string; json: string; deleted_at: number | null; tile: string }
 
-export interface Options { now?: number; cache?: CacheLike | null; ctx?: { waitUntil(p: Promise<unknown>): void }; /** Tests: a fake OpenStreetMap, instant waiting, smaller limits. */ places?: PlacesOptions }
+export interface Options { now?: number; cache?: CacheLike | null; ctx?: { waitUntil(p: Promise<unknown>): void }; /** Tests: a fake OpenStreetMap, instant waiting, smaller limits. */ places?: PlacesOptions; /** Tests: fake websites, a hand-moved clock, smaller limits. */ prices?: PricesOptions }
 
 /** The whole API. `now` and `cache` can be passed in so tests control the clock and see the database reads. */
 export async function handle(req: Request, env: Env, opts: Options = {}): Promise<Response> {
@@ -165,6 +166,7 @@ export async function handle(req: Request, env: Env, opts: Options = {}): Promis
   if (!allowedOrigin(origin, env)) return reply(req, env, { error: 'Not allowed from this website' }, 403);
 
   if (path === '/places' && req.method === 'GET') return listPlaces(req, env, url, now, cache, opts);
+  if (path === '/prices' && req.method === 'GET') return listPrices(req, env, url, now, opts);
   if (path === '/reports' && req.method === 'GET') return listReports(req, env, url, now, cache, opts);
   if (path === '/reports' && req.method === 'POST') return addReport(req, env, now, cache, opts);
   const del = /^\/reports\/(.+)$/.exec(path);
@@ -191,6 +193,25 @@ async function listPlaces(req: Request, env: Env, url: URL, now: number, cache: 
     return reply(req, env, { error: 'Places cache is not set up yet (run schema.sql on the database)' }, 503, { 'Retry-After': '60' });
   }
   // An answer with squares still pending is kept only briefly, so the retry is not served the same gap from a cache.
+  return reply(req, env, result, 200, { 'Cache-Control': result.pending.length ? 'public, max-age=5' : 'public, max-age=300' });
+}
+
+// ---- GET /prices?tiles=a,b,c&near=lat,lng (the work is in prices.ts) ----
+// The websites that get read are the ones stored with the places: nothing in the request (a `website` or `url` parameter,
+// say) is ever fetched.
+async function listPrices(req: Request, env: Env, url: URL, now: number, opts: Options): Promise<Response> {
+  const parsed = parseTiles(url.searchParams.get('tiles'));
+  if (!parsed.ok) return reply(req, env, { error: parsed.error }, 400);
+  if (!parsed.tiles.length) return reply(req, env, { venues: {}, pending: [], total: 0, checked: 0 }, 200, { 'Cache-Control': 'public, max-age=300' });
+  const ipHash = await sha256(`${env.IP_SALT}|ip|${req.headers.get('CF-Connecting-IP') ?? 'unknown'}`);
+  let result;
+  try {
+    result = await getPrices({ tiles: parsed.tiles, near: parseNear(url.searchParams.get('near')), ipHash, env, now, ctx: opts.ctx, opts: opts.prices });
+  } catch (e) {
+    // Most likely the new tables are missing (the code was deployed but schema.sql was not run again). Say so, readably.
+    console.error('[prices]', (e as Error).message);
+    return reply(req, env, { error: 'Price reading is not set up yet (run schema.sql on the database)' }, 503, { 'Retry-After': '60' });
+  }
   return reply(req, env, result, 200, { 'Cache-Control': result.pending.length ? 'public, max-age=5' : 'public, max-age=300' });
 }
 
@@ -304,6 +325,7 @@ async function deleteReport(req: Request, env: Env, id: string, now: number, cac
 export async function purge(env: Env, now = Date.now()): Promise<number> {
   const res = await env.DB.prepare('DELETE FROM reports WHERE expires_at < ?1 OR (deleted_at IS NOT NULL AND deleted_at < ?1)').bind(now - 7 * DAY).run();
   await purgePlaces(env, now);
+  await purgePrices(env, now);
   return res.meta.changes ?? 0;
 }
 

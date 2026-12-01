@@ -39,6 +39,35 @@ is fetched **once** and served to everybody.
 
 Nothing new to set up: it is the same Worker, the same database and the same secrets.
 
+## The third job: prices for places nobody has read yet (`GET /prices`)
+
+The daily crawl only reads the websites of San Diego, New York and Athens. Everywhere else the places are known (the job
+above) but every one of them says "No price yet". `GET /prices?tiles=a,b,c&near=lat,lng` reads those places' websites
+**the moment somebody searches near them** and keeps the result for everybody.
+
+- **Same reading code as the daily crawl** (`readSite` in `server/src/beer/site-fetch.ts`, which shares its pages-to-prices
+  step with `websites.ts`), so a place gets the same prices either way and the phone dedupes them.
+- **Read once for everybody:** results live in the D1 table `site_reads` (one row per place). Fresh for 7 days when it
+  worked, 1 day when the site did not answer, 3 days when it turned the visit away, 14 otherwise. After that the old result is
+  still served at once while one background read renews it.
+- **A request reads at most 12 places**, nearest to `near` first, 3 at a time, never two on the same website at once, and starts
+  no new one after about 20 s. The rest come back as `pending`; the phone asks again.
+- **Two requests never read one place together:** a lease row per place (`site_leases`), taken with one atomic statement. A
+  request that finds the lease held does not wait; that place is `pending`.
+- **The website always comes from the place's own stored record,** never from the request. A `website=` or `url=` in the
+  address is ignored. Only the site's own pages (and open tap-list hosts) are fetched, never an IP address, `localhost` or
+  an internal name; pages are cut off at 600 KB.
+- **Caps** (`PRICE_LIMITS` in `src/prices.ts`): 300 places read per network address per hour and 6000 per UTC day. Stored
+  results are always served, whatever the caps say.
+- **`needs_browser`** marks places whose site is built by JavaScript or whose menu is a PDF: neither can be read here. The daily
+  crawl can, and `site_demand` records which map squares people ask prices for, so a later job can deep-crawl the busy ones.
+
+> **This needs the Workers Paid plan ($5/month).** On the Free plan a request gets **10 ms of CPU** and **50 outgoing
+> requests**, and reading a dozen websites (about ten pages each, parsed) needs far more of both. The Paid plan allows 30 s of
+> CPU and 10,000 outgoing requests per request, which is plenty. `/reports` and `/places` are light enough for the Free plan;
+> only `/prices` needs Paid. Without it, `/prices` would fail with a Cloudflare limit error and the phone would show prices
+> only where the daily crawl has been.
+
 ### If you already deployed the reports Worker
 
 Two steps, once (the schema file is written so that running it again changes nothing that exists):
@@ -49,7 +78,7 @@ npx wrangler d1 execute gibstaapp-reports --remote --file=schema.sql
 npx wrangler deploy
 ```
 
-Without the first step `/places` answers with an error, because its tables do not exist yet. `/reports` keeps working.
+Without the first step `/places` and `/prices` answer with an error (503), because their tables do not exist yet. `/reports` keeps working.
 
 ## Going live (once, about 10 minutes)
 
@@ -133,6 +162,7 @@ own address>`.
 | `GET /reports?tiles=a,b,c` | Live reports in up to 25 map squares: `{ reports: BeerPrice[] }`. |
 | `DELETE /reports/:id` | `Authorization: Bearer <token>` (the reporter) or `X-Admin-Key` (you). |
 | `GET /places?tiles=a,b,c` | OpenStreetMap places in up to 12 map squares (listed nearest first): `{ tiles: { "<square>": { venues: BeerVenue[], fetchedAt } }, pending: ["<square>", ...] }`. `pending` squares could not be delivered yet; ask again. |
+| `GET /prices?tiles=a,b,c&near=lat,lng` | On-demand prices for the places in up to 12 map squares (see the next section): `{ venues: { "<osm id>": { prices, happyHours, status, needsBrowser, fetchedAt } }, pending: ["<osm id>", ...], total, checked }`. `pending` places have not been read yet; ask again. |
 | `GET /health` | `{ ok: true }` |
 
 A report is a normal `BeerPrice` with `source: 'user'`, so the ranking in the app is unchanged.
