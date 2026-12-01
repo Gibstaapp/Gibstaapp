@@ -14,7 +14,7 @@ import { AREAS, WEED_FILES, localRules, regionOf, reportProblem } from '@gib/sha
 import { getHere, NEW_PLACE_EVENT } from './here.ts';
 import { loadCachedAreas, saveCachedArea } from './areaCache.ts';
 import { edgeEnabled, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
-import { withoutOvertureTwins } from '../../server/src/beer/overture.ts';
+import { collapseTwins, withoutOvertureTwins } from '../../server/src/beer/overture.ts';
 import { pricingEnabled, pricingSnapshot, startPricing } from './pricesApi.ts';
 import { DATA_RECHECK_EVENT, returnWatcher } from './recheck.ts';
 import { TILE_INDEX, tileBounds, tileFile, tilesForCircle, type TileIndex } from '../../shared/tiles.ts';
@@ -247,8 +247,14 @@ export const staticApi = {
       const dailyHh = have.flatMap((t) => t.happyHours);
       const allHh = onDemand?.happyHours.length ? [...new Map([...dailyHh, ...onDemand.happyHours].map((h) => [`${h.venueId}|${h.days.join()}|${h.start}|${h.end}`, h])).values()] : dailyHh;
       // A place with no hours on the map gets the hours its own website publishes (never over hours the map already has).
-      const withHours = withoutOvertureTwins([...byId.values()]).map((v) => (!v.openingHours && onDemand?.hours[v.id] ? { ...v, openingHours: onDemand.hours[v.id] } : v));
-      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, withHours, [...allPrices, ...withShared(shared)], allHh);
+      // The same place can arrive twice (the daily data keeps one copy, the map servers' answer the other): shown once, prices follow.
+      const info = new Map<string, number>();
+      for (const p of allPrices) if (p.category !== 'food') info.set(p.venueId, (info.get(p.venueId) ?? 0) + 1);
+      for (const h of allHh) info.set(h.venueId, (info.get(h.venueId) ?? 0) + 1);
+      const once = collapseTwins(withoutOvertureTwins([...byId.values()]), (id) => info.get(id) ?? 0);
+      const follow = <T extends { venueId: string }>(x: T): T => (once.moved.has(x.venueId) ? { ...x, venueId: once.moved.get(x.venueId)! } : x);
+      const withHours = once.venues.map((v) => (!v.openingHours && onDemand?.hours[v.id] ? { ...v, openingHours: onDemand.hours[v.id] } : v));
+      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, withHours, [...allPrices, ...withShared(shared)].map(follow), allHh.map(follow));
       if (reportsEnabled) for (const r of venues) knownVenues.set(r.venue.id, r.venue);
       return { venues, loading, ...(onDemand ? { pricing: onDemand.state } : {}) };
     },

@@ -27,6 +27,7 @@ import { LAUNCH_AREAS, applySeed, refreshBeer } from './beer/refresh.ts';
 import { rankItems } from './pricing/engine.ts';
 import { isNotBeer } from './beer/not-beer.ts';
 import { withStatedSize } from './beer/size.ts';
+import { collapseTwins } from './beer/overture.ts';
 import { otherCityPage } from './beer/other-city.ts';
 import { mergeResults } from './normalize.ts';
 import { repairPackWeight } from './sanitize.ts';
@@ -168,13 +169,20 @@ const elsewhere = (x: { venueId: string; source: string; sourceUrl?: string }) =
 const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && isBeerPrice(p) && isNotBeer(p.item, p.snippet))).filter((p) => !elsewhere(p)).map(withStatedSize);
 const allHh = beerRepo.happyHours().filter((h) => !elsewhere(h));
 const beerInfo = new Set([...allPrices.filter((p) => p.category !== 'food').map((p) => p.venueId), ...allHh.map((h) => h.venueId)]);
-const beerVenues = beerRepo.venues().filter((v) => v.kind !== 'restaurant' || beerInfo.has(v.id));
+// One place listed twice (map point + building outline, two Overture records) is shown once; its prices follow the copy that stays.
+const infoCount = new Map<string, number>();
+for (const p of allPrices) if (p.category !== 'food') infoCount.set(p.venueId, (infoCount.get(p.venueId) ?? 0) + 1);
+for (const h of allHh) infoCount.set(h.venueId, (infoCount.get(h.venueId) ?? 0) + 1);
+const twins = collapseTwins(beerRepo.venues(), (id) => infoCount.get(id) ?? 0);
+const follow = (id: string) => twins.moved.get(id) ?? id;
+if (twins.moved.size) console.log(`[export] ${twins.moved.size} places listed twice are shown once`);
+const beerVenues = twins.venues.filter((v) => v.kind !== 'restaurant' || beerInfo.has(follow(v.id)) || beerInfo.has(v.id));
 const kept = new Set(beerVenues.map((v) => v.id));
 const foodCount = new Map<string, number>();
 const beer: BeerSnapshot = {
   venues: beerVenues,
-  prices: allPrices.filter((p) => kept.has(p.venueId) && (p.category !== 'food' || (foodCount.set(p.venueId, (foodCount.get(p.venueId) ?? 0) + 1).get(p.venueId)! <= 10))),
-  happyHours: allHh.filter((h) => kept.has(h.venueId)),
+  prices: allPrices.map((p) => (twins.moved.has(p.venueId) ? { ...p, venueId: follow(p.venueId) } : p)).filter((p) => kept.has(p.venueId) && (p.category !== 'food' || (foodCount.set(p.venueId, (foodCount.get(p.venueId) ?? 0) + 1).get(p.venueId)! <= 10))),
+  happyHours: allHh.map((h) => (twins.moved.has(h.venueId) ? { ...h, venueId: follow(h.venueId) } : h)).filter((h) => kept.has(h.venueId)),
   status: beerRepo.status(),
   area: { lat: home.lat, lng: home.lng, miles: 25 },
   // Every area whose places are in this file (home + launch cities like Athens).

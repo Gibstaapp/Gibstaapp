@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BeerVenue } from '@gib/shared';
-import { gatePlace, mergeOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
+import { collapseTwins, gatePlace, mergeOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
 
 const row = (o: Partial<OverturePlaceRow> = {}): OverturePlaceRow => ({
   id: 'abc', name: 'The Rusty Anchor', category: 'bar', status: 'open', confidence: 0.92, nsources: 2, websites: ['https://rustyanchor.com/'], lat: 47.61, lng: -122.33, ...o,
@@ -23,6 +23,40 @@ describe('which Overture places are shown at all', () => {
     for (const category of ['winery', 'distillery', 'pizza_restaurant', 'smoothie_juice_bar', 'salad_bar', 'barbecue_restaurant', 'barber']) expect(gatePlace(row({ category })), category).toBeNull();
     expect(gatePlace(row({ category: 'brewery' }))?.kind).toBe('brewery');
     expect(gatePlace(row({ category: 'liquor_store' }))?.kind).toBe('store');
+  });
+});
+
+describe('the same place listed twice is shown once', () => {
+  const at = (id: string, name: string, o: Record<string, unknown> = {}) => ({ id, name, lat: 32.7106, lng: -117.1589, source: 'osm', ...o });
+  const none = () => 0;
+
+  it('a map point and its building outline (same name, a few metres apart) become one', () => {
+    const { venues, moved } = collapseTwins([at('osm:node/1', 'Tivoli Bar and Grill'), at('osm:way/2', 'Tivoli Bar and Grill', { lat: 32.71062 })], none);
+    expect(venues).toHaveLength(1);
+    expect(moved.size).toBe(1);
+  });
+  it('keeps the copy that has the prices, and says where the other one went so its prices follow', () => {
+    const a = at('osm:node/1', 'Resident Brewing'), b = at('osm:way/2', 'Resident Brewing', { website: 'https://x.com' });
+    const r = collapseTwins([a, b], (id) => (id === 'osm:node/1' ? 3 : 0)); // the node has prices, the way has the website
+    expect(r.venues.map((v) => v.id)).toEqual(['osm:node/1']);
+    expect(r.moved.get('osm:way/2')).toBe('osm:node/1');
+  });
+  it('with nothing to tell them apart, the one with more facts stays, and OpenStreetMap beats Overture', () => {
+    expect(collapseTwins([at('a', 'Pub X'), at('b', 'Pub X', { website: 'https://pubx.com' })], none).venues.map((v) => v.id)).toEqual(['b']);
+    expect(collapseTwins([at('overture:1', 'Pub X', { source: 'overture' }), at('osm:node/1', 'Pub X')], none).venues.map((v) => v.id)).toEqual(['osm:node/1']);
+  });
+  it('is the same answer whichever order they come in', () => {
+    const x = at('osm:node/1', 'Pub Y'), y = at('osm:way/2', 'Pub Y');
+    expect(collapseTwins([x, y], none).venues.map((v) => v.id)).toEqual(collapseTwins([y, x], none).venues.map((v) => v.id));
+  });
+  it('different places stay: another name, or the same name farther than 60 m', () => {
+    expect(collapseTwins([at('a', 'Pub X'), at('b', 'Pub Z')], none).venues).toHaveLength(2);
+    expect(collapseTwins([at('a', 'Pub X'), at('b', 'Pub X', { lat: 32.7116 })], none).venues).toHaveLength(2); // about 110 m
+    expect(collapseTwins([at('a', 'Bar'), at('b', 'Bar')], none).venues).toHaveLength(2); // a name that is only "bar" says nothing
+  });
+  it('two Overture records for one place are added once', () => {
+    const a = gatePlace(row({ id: 'one' }))!, b = gatePlace(row({ id: 'two', lat: 47.61001 }))!;
+    expect(mergeOverture([], [a, b]).add).toHaveLength(1);
   });
 });
 

@@ -53,6 +53,31 @@ export function hasTwin(p: { name: string; lat: number; lng: number }, others: {
   return !!k && others.some((o) => nameKey(o.name) === k && metres(o, p) <= maxMetres);
 }
 
+/**
+ * The same place listed twice (a map point and its building outline, two Overture records, a bar and its restaurant entry):
+ * same name key within 60 m. Keeps the copy with the most beer information (prices, happy hours), then the one with more facts
+ * (website, hours, address), then the hand-entered / OpenStreetMap one over an Overture one. Returns the shorter list and which
+ * id each dropped copy became, so the prices and happy hours that were attached to it can follow.
+ */
+export function collapseTwins<T extends { id: string; name: string; lat: number; lng: number; source: string; website?: string; openingHours?: string; address?: string }>(
+  venues: T[], infoOf: (id: string) => number, maxMetres = 60,
+): { venues: T[]; moved: Map<string, string> } {
+  const rank = (v: T) => [infoOf(v.id), +!!v.website + +!!v.openingHours + +!!v.address, v.source === 'overture' ? 0 : 1];
+  const better = (a: T, b: T) => { const x = rank(a), y = rank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i]; return a.id < b.id; };
+  const groups = new Map<string, T[]>();
+  for (const v of venues) { const k = nameKey(v.name); if (k) (groups.get(k) ?? groups.set(k, []).get(k)!).push(v); }
+  const dropped = new Map<string, string>();
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const kept: T[] = [];
+    for (const v of [...g].sort((a, b) => (better(a, b) ? -1 : 1))) {
+      const twin = kept.find((k) => metres(k, v) <= maxMetres);
+      if (twin) dropped.set(v.id, twin.id); else kept.push(v);
+    }
+  }
+  return { venues: dropped.size ? venues.filter((v) => !dropped.has(v.id)) : venues, moved: dropped };
+}
+
 /** A list that mixes sources (daily tiles + places the Worker loaded): an Overture place OpenStreetMap lists too is shown once, as the OpenStreetMap one. */
 export function withoutOvertureTwins<T extends { name: string; lat: number; lng: number; source: string }>(venues: T[]): T[] {
   const base = venues.filter((v) => v.source !== 'overture');
@@ -67,11 +92,14 @@ export function mergeOverture(existing: BeerVenue[], places: Gated[]): { add: Be
   const base = existing.filter((v) => v.source !== 'overture');
   const wanted = new Map<string, Gated>();
   for (const p of places) if (!hasTwin(p, base)) wanted.set(p.id, p);
-  const add = [...wanted.values()].map((p): BeerVenue => ({
+  // Overture sometimes has two records for one place: only one of them is added.
+  const once = collapseTwins([...wanted.values()].map((p) => ({ ...p, source: 'overture' })), () => 0).venues;
+  const add = once.map((p): BeerVenue => ({
     id: p.id, name: p.name, kind: p.kind, lat: p.lat, lng: p.lng, source: 'overture',
     ...(p.address ? { address: p.address } : {}),
     ...(p.website ? { website: p.website, websiteSource: 'overture' as const } : {}),
   }));
-  const remove = existing.filter((v) => v.source === 'overture' && !wanted.has(v.id)).map((v) => v.id);
+  const keep = new Set(once.map((p) => p.id));
+  const remove = existing.filter((v) => v.source === 'overture' && !keep.has(v.id)).map((v) => v.id);
   return { add, remove };
 }
