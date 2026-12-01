@@ -126,7 +126,7 @@ const serverApi = {
   testNotify: () => call<{ sent: boolean; body: string; reason?: string }>('/api/notify/test', { method: 'POST' }),
 
   beer: {
-    venues: (q: BeerQuery) => call<{ venues: RankedVenue[]; loading: string | null }>('/api/beer/venues', { method: 'POST', body: JSON.stringify({ ...q, tzOffset: new Date().getTimezoneOffset() }) }),
+    venues: (q: BeerQuery) => call<{ venues: RankedVenue[]; loading: string | null; pricing?: { total: number; checked: number; running: boolean } }>('/api/beer/venues', { method: 'POST', body: JSON.stringify({ ...q, tzOffset: new Date().getTimezoneOffset() }) }),
     status: () => call<RefreshStatus & { venues: number; areas: number }>('/api/beer/status'),
     /** Refresh one city's beer data (San Diego 'us' / New York 'nyc' / Athens 'europe'); none = all. */
     refresh: (region?: 'us' | 'nyc' | 'europe') => call<RefreshStatus>('/api/beer/refresh', { method: 'POST', body: JSON.stringify(region ? { region } : {}) }),

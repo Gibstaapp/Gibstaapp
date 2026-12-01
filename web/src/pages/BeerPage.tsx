@@ -94,6 +94,8 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   const [withPrices, setWithPrices] = useState(() => pref.get('gib.beer.priced') !== '0');
   // Nothing in this area has a price yet: every place is shown instead of an empty list, and the page says so.
   const [showingAll, setShowingAll] = useState(false);
+  // Prices of a new area are being looked up on the places' websites: how far along.
+  const [lookup, setLookup] = useState<{ checked: number; total: number } | null>(null);
   const region = useRegion();
   const choices = distanceChoices(region.units, DISTANCES_MI, DISTANCES_KM);
   const [maxMiles, setMaxMiles] = useState(() => snapTo(Number(pref.get('gib.beer.miles')) || 10, choices));
@@ -136,13 +138,19 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
     const q = { lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow, maxMiles, limit: 200 };
     api.beer.venues({ ...q, withPrices })
       .then(async (r) => {
-        // Nothing priced here (a new area): show every place rather than an empty list.
+        // Nothing priced here (a new area), or prices are still being looked up: show every place (priced ones come first)
+        // rather than an empty list, or a list that shrinks to a few places as prices arrive.
+        const looking = !!r.pricing?.running;
         let shown = r, all = false;
-        if (withPrices && r.venues.length === 0) {
+        if (withPrices && (r.venues.length === 0 || looking)) {
           const every = await api.beer.venues(q);
-          if (every.venues.length) { shown = { venues: every.venues, loading: every.loading ?? r.loading }; all = true; }
+          if (every.venues.length) { shown = { ...every, loading: every.loading ?? r.loading }; all = true; }
         }
-        if (mine === latestLoad.current) { setList(shown.venues); setLoadingNote(shown.loading); setShowingAll(all); setIdx(0); }
+        if (mine === latestLoad.current) {
+          setList(shown.venues); setLoadingNote(shown.loading); setShowingAll(all && !looking);
+          setLookup(looking && r.pricing ? { checked: r.pricing.checked, total: r.pricing.total } : null);
+          setIdx(0);
+        }
       })
       .catch((e) => { if (mine === latestLoad.current) setError(String(e.message ?? e)); });
   }, [queryAt, kind, sort, openNow, maxMiles, withPrices]);
@@ -204,6 +212,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       </header>
 
       {loadingNote && <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">{loadingNote}</div>}
+      {lookup && <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">Looking up prices on the bars' websites… {lookup.checked} of {lookup.total} places checked. Places with prices come first.</div>}
       {showingAll && <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">No prices known around here yet, so every place is shown. Saw a price? Tap a place, then "Report a price".</div>}
       {error && <p className="m-4 p-3 rounded-lg bg-red-950 text-red-200 text-sm">{error}</p>}
       {!list && !error && <p className="p-6 text-zinc-400">Finding beer near you…</p>}

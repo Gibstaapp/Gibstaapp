@@ -1,0 +1,136 @@
+/// <reference types="vite/client" />
+import type { BeerPrice, HappyHour } from '@gib/shared';
+import { PLACES_MORE_EVENT } from './placesApi.ts';
+
+/**
+ * Prices for places nobody has read yet (any new city), read on demand by the Worker (worker/src/prices.ts, GET /prices):
+ * the Worker opens each place's own website, finds the beer prices and happy hours, and keeps them for everybody. The
+ * phone asks for the squares around you, nearest places first, and keeps asking while results trickle in, so prices
+ * appear within seconds for the nearest places and fill in behind. Switched on by VITE_REPORTS_URL (the Worker's
+ * address); unset = nothing here does anything.
+ *
+ * Nothing here can break the app: if the Worker is slow or down there are simply no extra prices, and the list shows
+ * the places as before. A run only announces itself (PLACES_MORE_EVENT, which makes the Beer page search again) when
+ * something genuinely new arrived or the run finished: announcing the same thing again would start another search that
+ * asks again that announces again, forever.
+ */
+const BASE = ((import.meta.env.VITE_REPORTS_URL as string | undefined) ?? '').trim().replace(/\/+$/, '');
+export const pricingEnabled = BASE !== '';
+
+/** Squares per request (the Worker's limit): the ones nearest you. */
+export const MAX_TILES = 12;
+const REQUEST_MS = 40_000;
+const MAX_ROUNDS = 40;
+/** A run that brings nothing new this many times in a row stops (a stuck or slow Worker is not waited on forever). */
+const MAX_IDLE_ROUNDS = 3;
+/** A finished run for the same squares is not repeated for this long. */
+const RECENT_MS = 5 * 60_000;
+
+export interface SiteResult { prices: BeerPrice[]; happyHours: HappyHour[]; status: string; needsBrowser?: boolean; fetchedAt: number }
+export interface PricingState {
+  /** Places with a website that are being priced. */
+  total: number;
+  /** Places with a result (priced or checked: a site with no prices counts as checked). */
+  checked: number;
+  /** Still asking the Worker. */
+  running: boolean;
+}
+
+export interface PricesDeps {
+  base: string;
+  fetch: (url: string, init?: RequestInit) => Promise<Response>;
+  sleep(ms: number): Promise<void>;
+  now(): number;
+  /** Tell the page something changed (it searches again). */
+  emit(): void;
+}
+
+export function makePrices(deps: PricesDeps) {
+  const results = new Map<string, SiteResult>();
+  const running = new Map<string, Promise<void>>();
+  const finished = new Map<string, number>();
+  let state: PricingState = { total: 0, checked: 0, running: false };
+
+  const valid = (r: unknown): r is SiteResult => !!r && typeof r === 'object' && Array.isArray((r as SiteResult).prices) && Array.isArray((r as SiteResult).happyHours);
+
+  /** One request. null = the Worker did not answer properly. */
+  async function ask(tiles: string[], near: { lat: number; lng: number }) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), REQUEST_MS);
+    try {
+      const res = await deps.fetch(`${deps.base}/prices?tiles=${encodeURIComponent(tiles.join(','))}&near=${near.lat.toFixed(4)},${near.lng.toFixed(4)}`, { signal: ctl.signal });
+      if (!res.ok) return null;
+      const body = await res.json() as { venues?: Record<string, unknown>; pending?: unknown; total?: unknown; checked?: unknown };
+      let added = 0;
+      for (const [id, r] of Object.entries(body.venues ?? {})) {
+        if (!valid(r) || results.has(id)) continue;
+        results.set(id, { prices: r.prices, happyHours: r.happyHours, status: String(r.status ?? ''), needsBrowser: !!r.needsBrowser, fetchedAt: typeof r.fetchedAt === 'number' ? r.fetchedAt : deps.now() });
+        added++;
+      }
+      const pending = Array.isArray(body.pending) ? body.pending.length : 0;
+      return { added, pending, total: Number(body.total) || 0, checked: Number(body.checked) || 0 };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function run(tiles: string[], near: { lat: number; lng: number }) {
+    state = { ...state, running: true };
+    let idle = 0;
+    for (let round = 0; round < MAX_ROUNDS; round++) {
+      const r = await ask(tiles, near);
+      if (!r) { idle++; } else {
+        state = { total: Math.max(r.total, results.size), checked: Math.max(r.checked, results.size), running: true };
+        if (r.added) { idle = 0; deps.emit(); } else idle++;
+        if (r.pending === 0) break;
+      }
+      if (idle >= MAX_IDLE_ROUNDS) break;
+      await deps.sleep(r?.added ? 400 : 3000);
+    }
+    // Finished: the page needs one more look so a "looking up prices..." message can go away. (Safe: a finished run for the
+    // same squares is not started again for a while, so this look cannot start another run.)
+    state = { ...state, running: false };
+    deps.emit();
+  }
+
+  /**
+   * Start pricing the places in these squares (nearest `near` first). Does nothing when the same squares are being
+   * priced right now or were priced a moment ago. Returns at once; results arrive through PLACES_MORE_EVENT.
+   */
+  function start(tileIds: string[], near: { lat: number; lng: number }): void {
+    const tiles = [...new Set(tileIds)].slice(0, MAX_TILES);
+    if (!tiles.length) return;
+    const key = [...tiles].sort().join(',');
+    if (running.has(key)) return;
+    const done = finished.get(key);
+    if (done !== undefined && deps.now() - done < RECENT_MS) return;
+    const p = run(tiles, near).catch(() => { state = { ...state, running: false }; }).finally(() => { running.delete(key); finished.set(key, deps.now()); });
+    running.set(key, p);
+  }
+
+  /** Everything read so far, as prices and happy hours to hand to the ranking. */
+  function snapshot(): { prices: BeerPrice[]; happyHours: HappyHour[]; state: PricingState } {
+    const all = [...results.values()];
+    return { prices: all.flatMap((r) => r.prices), happyHours: all.flatMap((r) => r.happyHours), state };
+  }
+
+  /** Resolves when nothing is running (tests and tools). */
+  const idle = async () => { while (running.size) await Promise.all([...running.values()]); };
+
+  return { start, snapshot, idle };
+}
+
+const real = makePrices({
+  base: BASE,
+  fetch: (url, init) => fetch(url, init),
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  now: () => Date.now(),
+  emit: () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(PLACES_MORE_EVENT)); },
+});
+
+/** Start pricing the places around `near` (see makePrices.start). */
+export const startPricing = (tileIds: string[], near: { lat: number; lng: number }) => { if (pricingEnabled) real.start(tileIds, near); };
+/** What has been read so far, and whether the lookup is still going. */
+export const pricingSnapshot = real.snapshot;

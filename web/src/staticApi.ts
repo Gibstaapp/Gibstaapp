@@ -13,6 +13,7 @@ import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
 import { AREAS, WEED_FILES, regionOf } from '@gib/shared';
 import { loadCachedAreas, saveCachedArea, STALE_MS } from './areaCache.ts';
 import { edgeEnabled, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
+import { pricingEnabled, pricingSnapshot, startPricing } from './pricesApi.ts';
 import { TILE_INDEX, tileBounds, tileFile, tilesForCircle, type TileIndex } from '../../shared/tiles.ts';
 import { LOCAL_REPORTS_KEY, fetchNearbyReports, removeSharedReport, reportsEnabled, shareReport } from './reportsApi.ts';
 
@@ -96,6 +97,8 @@ async function ensureEdge(lat: number, lng: number, wantMiles: number): Promise<
   const r = await tilesVenues(ids.slice(0, EDGE_FIRST));
   if (r.failed) return null;
   for (const v of r.venues) edgeById.set(v.id, v);
+  // Places nobody has read yet (a new city): the Worker opens their websites and sends back prices as it goes (nearest first).
+  startPricing(ids, { lat, lng });
   const rest = ids.slice(EDGE_FIRST);
   if (rest.length) {
     void tilesVenues(rest).then((more) => {
@@ -184,7 +187,7 @@ export const staticApi = {
   testNotify: async () => ({ sent: false, body: '', reason: 'notifications run on the PC version' }),
 
   beer: {
-    venues: async (q: BeerQuery): Promise<{ venues: RankedVenue[]; loading: string | null }> => {
+    venues: async (q: BeerQuery): Promise<{ venues: RankedVenue[]; loading: string | null; pricing?: { total: number; checked: number; running: boolean } }> => {
       const idx = await beerIndex();
       const lat = Number.isFinite(q.lat) ? q.lat : profile().lat, lng = Number.isFinite(q.lng) ? q.lng : profile().lng;
       // The squares around you that exist in the daily data (nearest first), read in parallel.
@@ -203,9 +206,15 @@ export const staticApi = {
       const byId = new Map(have.flatMap((t) => t.venues).map((v) => [v.id, v]));
       for (const a of areas) for (const v of a.venues) if (!byId.has(v.id)) byId.set(v.id, v);
       for (const v of edgeById.values()) if (!byId.has(v.id)) byId.set(v.id, v);
-      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, [...byId.values()], [...have.flatMap((t) => t.prices), ...withShared(shared)], have.flatMap((t) => t.happyHours));
+      // Prices read on demand by the Worker add to the daily ones; the same price (same id) found both ways counts once.
+      const onDemand = pricingEnabled ? pricingSnapshot() : null;
+      const dailyPrices = have.flatMap((t) => t.prices);
+      const allPrices = onDemand?.prices.length ? [...new Map([...dailyPrices, ...onDemand.prices].map((p) => [p.id, p])).values()] : dailyPrices;
+      const dailyHh = have.flatMap((t) => t.happyHours);
+      const allHh = onDemand?.happyHours.length ? [...new Map([...dailyHh, ...onDemand.happyHours].map((h) => [`${h.venueId}|${h.days.join()}|${h.start}|${h.end}`, h])).values()] : dailyHh;
+      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, [...byId.values()], [...allPrices, ...withShared(shared)], allHh);
       if (reportsEnabled) for (const r of venues) knownVenues.set(r.venue.id, r.venue);
-      return { venues, loading };
+      return { venues, loading, ...(onDemand ? { pricing: onDemand.state } : {}) };
     },
     status: async () => {
       const idx = await beerIndex();
