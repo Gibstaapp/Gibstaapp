@@ -52,6 +52,14 @@ async function fetchSquare(tile: string) {
   return venues.filter((v) => tileId(v.lat, v.lng) === tile);
 }
 
+/** Squares stored but not yet marked as wanted: marked a few at a time, so the crawler can start on a city's first places while the rest of it is still loading. */
+const unmarked: string[] = [];
+async function mark(force = false) {
+  if (!unmarked.length || (!force && unmarked.length < 4)) return;
+  const batch = unmarked.splice(0, unmarked.length);
+  try { await admin('/admin/demand', { tiles: batch }); } catch (e) { unmarked.push(...batch); console.log(`  could not mark squares yet: ${(e as Error).message.slice(0, 80)}`); }
+}
+
 for (const city of cities) {
   if (Date.now() > deadline) { console.log('time is up: stopping before', city.name); break; }
   const all = tilesForCircle(city.lat, city.lng, city.radius);
@@ -66,7 +74,7 @@ for (const city of cities) {
       try {
         const venues = await fetchSquare(tile);
         const r = await admin<{ stored: number; rejected: number }>('/admin/places', { tiles: { [tile]: venues } });
-        if (r.stored) have.add(tile); else { failed.push(tile); console.log(`  ${tile}: the Worker did not accept it`); }
+        if (r.stored) { have.add(tile); unmarked.push(tile); await mark(); } else { failed.push(tile); console.log(`  ${tile}: the Worker did not accept it`); }
       } catch (e) { failed.push(tile); console.log(`  ${tile}: ${(e as Error).message.slice(0, 120)}`); }
       console.log(`  ${have.size}/${all.length} stored`);
       await sleep(PAUSE_MS);
@@ -74,10 +82,10 @@ for (const city of cities) {
     todo = failed;
     if (todo.length && pass < 3) { console.log(`  ${todo.length} squares failed, trying them again in 5 minutes`); await sleep(5 * 60_000); }
   }
+  // Squares that were already stored before this run (and anything left over) are marked too.
+  for (const t of all) if (have.has(t) && !unmarked.includes(t)) unmarked.push(t);
   const loaded = all.filter((t) => have.has(t));
-  if (loaded.length) {
-    const r = await admin<{ marked: number }>('/admin/demand', { tiles: loaded });
-    console.log(`  ${city.name}: ${r.marked} squares marked for reading (200)`);
-  }
+  await mark(true);
+  if (loaded.length) console.log(`  ${city.name}: ${loaded.length} squares marked for reading (200)`);
 }
 console.log('done. Now run the crawler (run.ts / npm run crawl:loop) to read the websites.');

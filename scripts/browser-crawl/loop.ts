@@ -36,6 +36,8 @@ for (let round = 1; ; round++) {
   });
   current = undefined;
   if (status === 2) { console.error('run.ts could not start (no Worker address / crawler key?): stopping.'); process.exit(2); }
-  console.log(`pausing ${pauseMin} min`);
-  await sleep(pauseMin * 60_000);
+  // A round that read places goes straight on to the next one (there is probably more); only an empty round (exit 3) or a crash waits.
+  const idle = status !== 0;
+  console.log(idle ? `pausing ${pauseMin} min` : 'more places may be waiting: next round in 15 s');
+  await sleep(idle ? pauseMin * 60_000 : 15_000);
 }

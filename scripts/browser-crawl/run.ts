@@ -46,7 +46,7 @@ const seen = new Set(needing.map((v) => v.id));
 const venues = [...needing, ...fresh.venues.filter((v) => !seen.has(v.id))].slice(0, limit);
 const tiles: Record<string, string> = Object.fromEntries(venues.filter((v) => fresh.tiles[v.id]).map((v) => [v.id, fresh.tiles[v.id]]));
 console.log(`${needing.length} places need a browser, ${fresh.venues.length} have never been read`);
-if (!venues.length) process.exit(0);
+if (!venues.length) process.exit(3); // 3 = nothing to read right now (loop.ts waits longer after this; after a round that did work it goes straight on)
 
 const t0 = Date.now();
 // PDFs on (menus), a real browser for JavaScript sites, OCR for menus that are only pictures.
