@@ -39,7 +39,35 @@ CREATE TABLE IF NOT EXISTS place_leases (
   until INTEGER NOT NULL             -- epoch milliseconds
 );
 
+-- ---- On-demand prices: GET /prices?tiles=...&near=... (worker/src/prices.ts) ----
+-- One row per place whose website has been read: what was found there (BeerPrice[] and HappyHour[]) and how it went.
+-- Fresh 7 days when it worked, 1 day when the site didn't answer, 3 when it turned the visit away, 14 otherwise;
+-- past that it is still served while one background read renews it. Deleted after 60 days.
+CREATE TABLE IF NOT EXISTS site_reads (
+  venue_id      TEXT PRIMARY KEY,      -- "osm:node/123", as in the places
+  tile          TEXT NOT NULL,         -- map square of the place
+  json          TEXT NOT NULL,         -- {"prices": BeerPrice[], "happyHours": HappyHour[]}
+  status        TEXT NOT NULL,         -- ok | unreachable | refused | closed | wrong-site | skipped
+  needs_browser INTEGER NOT NULL DEFAULT 0, -- 1 = built by JavaScript or its menu is a PDF: the daily crawl can read more
+  fetched_at    INTEGER NOT NULL       -- epoch milliseconds
+);
+CREATE INDEX IF NOT EXISTS site_reads_tile ON site_reads (tile);
+
+-- "Somebody is already reading this place's website": one atomic statement, so two requests never read one place together.
+CREATE TABLE IF NOT EXISTS site_leases (
+  venue_id TEXT PRIMARY KEY,
+  until    INTEGER NOT NULL            -- epoch milliseconds
+);
+
+-- Which map squares people ask prices for, so a later background job can deep-crawl the busy ones (browser, PDFs, OCR).
+CREATE TABLE IF NOT EXISTS site_demand (
+  tile         TEXT PRIMARY KEY,
+  requested_at INTEGER NOT NULL,       -- epoch milliseconds of the latest request
+  requests     INTEGER NOT NULL
+);
+
 -- Counters for the cost limits: cold fetches per network address (hashed) per hour, and in all per UTC day.
+-- (The price reads count here too, under the keys "rip:<hash>:<hour>" and "rday:<yyyy-mm-dd>".)
 CREATE TABLE IF NOT EXISTS place_counters (
   key TEXT PRIMARY KEY,              -- "ip:<hash>:<hour number>" or "day:<yyyy-mm-dd>"
   n   INTEGER NOT NULL,
