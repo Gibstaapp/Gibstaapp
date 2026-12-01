@@ -137,6 +137,11 @@ $env:ADMIN_KEY = 'dev-key'; npx tsx scripts/browser-crawl/run.ts --worker http:/
 
 (`npx playwright install chromium` once, for the browser.)
 
+### Seeding cities overnight, and the narrower crawler key
+
+- `npx wrangler secret put CRAWLER_KEY` makes a second key that opens only `/admin/*` (not report deletes). Put it, and the Worker address, in `server/data/crawl.json` on the crawling PC: `{ "reportsUrl": "https://...", "crawlerKey": "..." }` (that folder is never committed). Revoke it with `npx wrangler secret delete CRAWLER_KEY`.
+- Run `npm run overnight` from the repo root. `seed.ts` fetches the map squares around each city in `scripts/browser-crawl/cities.json` on the PC and sends them to `POST /admin/places`; `loop.ts` reads the websites in those squares. After deploying new code, run `worker/schema.sql` again (`site_scans` is new).
+
 ## Going live (once, about 10 minutes)
 
 You need a free Cloudflare account. Run these from the `worker` folder.
