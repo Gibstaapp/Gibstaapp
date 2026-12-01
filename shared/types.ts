@@ -200,6 +200,9 @@ export interface SourceStatus {
   products: number;
   error?: string;
   finishedAt: string;
+  /** Set when a later run failed and the data from `finishedAt` is still shown. */
+  lastTriedAt?: string;
+  lastError?: string;
 }
 
 export interface RefreshStatus {
@@ -214,3 +217,4 @@ export * from './badges.ts';
 export * from './areas.ts';
 export * from './athens-postcodes.ts';
 export * from './nyc-zips.ts';
+export * from './freshness.ts';

@@ -19,13 +19,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { TILE_DIR, TILE_INDEX, tileFile, tileId, type TileIndex } from '../../shared/tiles.ts';
 import { resolve } from 'node:path';
-import { REGIONS, isBeerPrice, WEED_FILES, weedRegionAt, type RegionId, type BeerPrice, type BeerVenue, type Deal, type HappyHour, type Product, type RefreshStatus, type Store } from '@gib/shared';
+import { REGIONS, WEED_FILES, isBeerPrice, keepGood, regionAt, weedRegionAt, type RegionId, type BeerPrice, type BeerVenue, type Deal, type HappyHour, type Product, type RefreshStatus, type Store } from '@gib/shared';
 import { beerRepo, repo, DEFAULT_PROFILE } from './db.ts';
 import { config } from './config.ts';
 import { refreshAll } from './refresh.ts';
 import { LAUNCH_AREAS, applySeed, refreshBeer } from './beer/refresh.ts';
 import { rankItems } from './pricing/engine.ts';
 import { isNotBeer } from './beer/not-beer.ts';
+import { withStatedSize } from './beer/size.ts';
+import { otherCityPage } from './beer/other-city.ts';
 import { mergeResults } from './normalize.ts';
 import { repairPackWeight } from './sanitize.ts';
 import './sources/register.ts';
@@ -139,11 +141,6 @@ if (process.env.SKIP_REFRESH) {
 }
 const weedRun = repo.refreshStatus();
 
-// A source that failed today is still shown with its last good data: report that, not the failure.
-const keepGood = (now: RefreshStatus, before: RefreshStatus): RefreshStatus => ({
-  ...now,
-  sources: now.sources.map((x) => (x.ok ? x : before.sources.find((b) => b.source === x.source && (b.region ?? 'us') === (x.region ?? 'us') && b.ok) ?? x)),
-});
 const weedStatus = keepGood(weedRun, weedBefore);
 beerRepo.setStatus(keepGood(beerRepo.status(), beerBefore));
 
@@ -163,8 +160,13 @@ const weedFiles = Object.entries(WEED_FILES).map(([region, file]) => {
 const home = DEFAULT_PROFILE;
 // Restaurants go in only when their own menu shows beer prices or a happy hour; food at most 10 per place.
 // Website prices saved before a not-beer rule existed (soft drinks, wine...) are left out of the site too.
-const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && isBeerPrice(p) && isNotBeer(p.item, p.snippet)));
-const allHh = beerRepo.happyHours();
+const venueById = new Map(beerRepo.venues().map((v) => [v.id, v]));
+const elsewhere = (x: { venueId: string; source: string; sourceUrl?: string }) => {
+  const v = venueById.get(x.venueId);
+  return !!v && x.source === 'website' && otherCityPage(x.sourceUrl, regionAt(v).id, v.website);
+};
+const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && isBeerPrice(p) && isNotBeer(p.item, p.snippet))).filter((p) => !elsewhere(p)).map(withStatedSize);
+const allHh = beerRepo.happyHours().filter((h) => !elsewhere(h));
 const beerInfo = new Set([...allPrices.filter((p) => p.category !== 'food').map((p) => p.venueId), ...allHh.map((h) => h.venueId)]);
 const beerVenues = beerRepo.venues().filter((v) => v.kind !== 'restaurant' || beerInfo.has(v.id));
 const kept = new Set(beerVenues.map((v) => v.id));

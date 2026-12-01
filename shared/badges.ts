@@ -77,5 +77,37 @@ export function checkIn(log: VisitLog, place: { id: string; name: string; side: 
   return { log: next, added: true, visits: rec.days.length, newBadges: earnedBadges(next).filter((b) => !had.has(b.key)) };
 }
 
+/** One check-in, for the history tab. `nth` = which visit to that place it was (1 = the first). */
+export interface PastVisit { id: string; name: string; side: BadgeSide; day: string; nth: number }
+
+/** Every check-in, newest day first; on the same day `first` side comes first, then by name. */
+export function visitHistory(log: VisitLog, first: BadgeSide = 'beer'): PastVisit[] {
+  return Object.values(log)
+    .flatMap((r) => [...r.days].sort().map((day, i) => ({ id: r.id, name: r.name, side: r.side, day, nth: i + 1 })))
+    .sort((a, b) => b.day.localeCompare(a.day) || Number(b.side === first) - Number(a.side === first) || a.name.localeCompare(b.name));
+}
+
+const CAPTIONS: Record<BadgeSide, { first: string[]; again: string[]; regular: string[] }> = {
+  beer: {
+    first: ['A bold new stool.', 'First contact. The coasters seemed friendly.', 'You came, you saw, you looked for the restroom.'],
+    again: ['Back again. Purely for research.', 'The compass takes no responsibility for this.', 'Twice is a coincidence. After that it is a lifestyle.'],
+    regular: ['At this point, ask about a frequent-sitter discount.', 'Your mail could probably be forwarded here.', 'Furniture status: pending.'],
+  },
+  weed: {
+    first: ['New shop, who dis?', 'First visit. You pretended to know what a terpene is.', 'Fresh territory, fresh nugs.'],
+    again: ['Back already? Time is a flat circle.', 'You said you were "just looking" last time too.', 'A return visit. Very responsible loyalty.'],
+    regular: ['They start bagging it when they see your shoes.', 'You and the budtender should exchange holiday cards.', 'This is basically your second living room.'],
+  },
+};
+
+/** A joke for one check-in. The same visit always gets the same one. */
+export function visitCaption(v: PastVisit): string {
+  const set = CAPTIONS[v.side];
+  const lines = v.nth === 1 ? set.first : v.nth < FIRST_BADGE_VISITS ? set.again : set.regular;
+  let h = 0;
+  for (const c of v.id + v.day) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return lines[h % lines.length];
+}
+
 /** Local calendar day, "2026-11-13". */
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

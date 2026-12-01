@@ -22,6 +22,35 @@ export interface BeerVenue {
 export type BeerPriceKind = 'regular' | 'happy_hour' | 'special';
 export type BeerPriceSource = 'website' | 'seed' | 'user' | 'team';
 
+/**
+ * Money a price can be in. `max` = a beer report must be below this (typo and spam guard). `perDollar` = a rough
+ * weight used only to put prices on one scale when sorting; nothing converted is ever shown.
+ */
+export const CURRENCIES = {
+  USD: { symbol: '$', max: 100, perDollar: 1 },
+  EUR: { symbol: '€', max: 100, perDollar: 1 },
+  GBP: { symbol: '£', max: 100, perDollar: 1 },
+  CHF: { symbol: 'CHF ', max: 100, perDollar: 1 },
+  CAD: { symbol: 'C$', max: 150, perDollar: 1.4 },
+  AUD: { symbol: 'A$', max: 150, perDollar: 1.5 },
+  CNY: { symbol: 'CN¥', max: 700, perDollar: 7 },
+  MXN: { symbol: 'MX$', max: 2000, perDollar: 18 },
+  THB: { symbol: '฿', max: 3500, perDollar: 35 },
+  JPY: { symbol: '¥', max: 15_000, perDollar: 150 },
+  KRW: { symbol: '₩', max: 150_000, perDollar: 1400 },
+} as const;
+export type Currency = keyof typeof CURRENCIES;
+export const isCurrency = (c: unknown): c is Currency => typeof c === 'string' && Object.hasOwn(CURRENCIES, c);
+
+/** Why a reported name and price can't be saved, in words for the person; null = fine. */
+export function reportProblem(item: string | undefined, price: number, currency: unknown): string | null {
+  const c = currency ?? 'USD';
+  if (!isCurrency(c)) return 'Choose a currency';
+  if (!item?.trim()) return 'Need a beer name';
+  const { symbol, max } = CURRENCIES[c];
+  return price > 0 && price < max ? null : `Enter a price above 0 and under ${symbol}${max.toLocaleString('en-US')}`;
+}
+
 /** One known price for a beer at a venue. */
 /** The drinks a search can be about. Beer is the default and always was. */
 export type DrinkCategory = 'beer' | 'cocktail' | 'wine';
@@ -36,7 +65,7 @@ export interface BeerPrice {
   venueId: string;
   item: string;             // "Draft pints", "Modelo 24oz can", "Pliny the Elder"
   price: number;            // in `currency`
-  currency?: 'USD' | 'EUR'; // missing = USD (San Diego data)
+  currency?: Currency;      // missing = USD (San Diego data)
   size?: string;            // "pint", "16oz", "6-pack"
   kind: BeerPriceKind;
   /** When this price applies. Missing = any time the venue is open. */
@@ -108,7 +137,7 @@ export interface BeerReport {
   venueId: string;
   item: string;
   price: number;
-  currency?: 'USD' | 'EUR';
+  currency?: Currency;
   size?: string;
   kind: BeerPriceKind;
   days?: number[];

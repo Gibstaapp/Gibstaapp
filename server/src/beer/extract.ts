@@ -5,7 +5,7 @@
  * snippet so people can judge it themselves.
  */
 
-import { isNotBeer, trimSoftDrink } from './not-beer.ts';
+import { isNotBeer, trimSoftDrink, isDish } from './not-beer.ts';
 
 export interface FoundWindow { days: number[]; start: string; end: string; text: string }
 export interface FoundPrice { item: string; price: number; size?: string; happyHour: boolean; text: string }
@@ -448,6 +448,8 @@ export function parseMenuSections(text: string): { beer: FoundPrice[]; food: Fou
     const endsInStyle = /\b(?:ale|ipa|lager|pilsner|pils|stout|porter|hefeweizen|saison|sour|kölsch|kolsch|amber|bock)s?$/i.test(name);
     const isBeerName = BEER_RE.test(name) && (!FOOD_RE.test(name) || endsInStyle);
     if (DETAIL_LINE.test(name)) return;
+    // The first dish under a beer heading means the beer list is over, even with no new heading.
+    if (section === 'beer' && isDish(name)) section = 'food';
     // A beer's name ("Pizza Port Cruisin' Pale Ale") is a beer wherever it's listed; food under food headings.
     const kind = section === 'beer' && (!FOOD_RE.test(name) || endsInStyle) ? 'beer' : isBeerName && section !== 'other' ? 'beer' : section === 'food' || FOOD_RE.test(name) ? 'food' : null;
     if (!kind) return;

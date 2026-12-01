@@ -1,6 +1,7 @@
 // ---- Where Gibstaapp works: regions (U.S. / Europe) and the area codes people pick as "home". ----
 import { ATHENS_POSTCODES } from './athens-postcodes.ts';
 import { NYC_ZIPS } from './nyc-zips.ts';
+import { CURRENCIES, type Currency } from './beer.ts';
 
 /** 'us' is San Diego (the original region; the id stays for saved data). */
 export type RegionId = 'us' | 'nyc' | 'europe';
@@ -145,4 +146,46 @@ export function fmtNear(miles: number, units: Region['units']): string {
 export function distanceChoices(units: Region['units'], mi: number[], km: number[]): [number, string][] {
   return units === 'km' ? km.map((k) => [k / KM_PER_MI, `≤ ${k} km`]) : mi.map((m) => [m, `≤ ${m} mi`]);
 }
-export const CURRENCY_SYMBOL = { USD: '$', EUR: '€' } as const;
+export const CURRENCY_SYMBOL = Object.fromEntries(Object.entries(CURRENCIES).map(([k, v]) => [k, v.symbol])) as Record<Currency, string>;
+
+// ---- what applies where you are standing ----
+// Rough outlines, kept here so your position is never sent to a lookup service. [lat, lng] rings.
+const US_RINGS: [number, number][][] = [
+  [[49, -123.3], [49, -95.15], [48.6, -93.3], [48, -89.5], [46.5, -84.5], [45.8, -83.5], [43, -82.4], [42.32, -83.04], [42.0, -83.15], [41.7, -82.5],
+    [42.9, -78.9], [43.3, -79.05], [43.6, -78.7], [43.6, -76.8], [44.2, -76.35], [45, -74.7], [45, -71.5], [45.3, -71], [47.4, -69.2], [47.1, -67.8],
+    [45.2, -67.2], [44.6, -66.9], [41, -69.5], [35, -75], [30, -80.5], [25, -79.9], [24.4, -81.8], [28.5, -84], [29, -89], [28.5, -96], [25.95, -97.1],
+    [26.4, -99.1], [29.8, -101.4], [29, -103.2], [31.75, -106.5], [31.33, -108.2], [31.33, -111.07], [32.49, -114.8], [32.534, -117.13], [32.5, -117.4],
+    [34, -121], [40.4, -124.6], [48.4, -124.8], [48.2, -123.2]],
+  [[51, -179], [51, -130], [55, -130], [60, -141], [70, -141], [72, -157], [65, -169], [52, -179]], // Alaska
+  [[18.5, -161], [18.5, -154], [22.5, -154], [22.5, -161]], // Hawaii
+];
+/** Great Britain and Northern Ireland (which also use miles). */
+const UK_RINGS: [number, number][][] = [
+  [[49.8, -6.5], [50.7, 1.0], [51.1, 1.5], [53, 1.9], [55.8, -1.5], [61, -0.5], [58.7, -8], [55.4, -5.4], [52, -5.6]],
+  [[54.05, -6.1], [54.4, -8.2], [55.1, -7.4], [55.3, -6.1], [54.6, -5.4]],
+];
+export const inUS = (p: { lat: number; lng: number }) => US_RINGS.some((r) => inRing(p, r));
+
+/** Extra miles past a weed city's refresh circle that still count as "there". */
+const WEED_MARGIN_MILES = 15;
+function milesFrom(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 2 * 3958.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * The rules for the screen where you are: miles or km by country, and Weed only within reach of a city whose shops
+ * we track. Anywhere else keeps the base region (for its data) with Weed switched off.
+ */
+export function localRules(p: { lat: number; lng: number }): Region {
+  const base = regionAt(p);
+  if (base.id === 'europe') return base;
+  const units = inUS(p) || UK_RINGS.some((r) => inRing(p, r)) ? 'mi' : 'km';
+  const tracked = inUS(p) && (['us', 'nyc'] as const).some((id) => milesFrom(p, REGIONS[id].center) <= REGIONS[id].center.miles + WEED_MARGIN_MILES);
+  return { ...base, units, weedLegal: tracked };
+}
+
+/** The one currency prices are in at this place (U.S. dollars, euros in Greece), or null: people say which. */
+export const fixedCurrencyAt = (p: { lat: number; lng: number }): Currency | null =>
+  regionAt(p).id === 'europe' ? 'EUR' : inUS(p) ? 'USD' : null;

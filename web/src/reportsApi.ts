@@ -10,6 +10,12 @@ import type { BeerPrice } from '@gib/shared';
 const BASE = ((import.meta.env.VITE_REPORTS_URL as string | undefined) ?? '').trim().replace(/\/+$/, '');
 export const reportsEnabled = BASE !== '';
 
+/**
+ * Currencies the deployed service understands. An older service saves any other one as dollars, so those stay on the
+ * phone. Add the rest here only after the Worker that accepts them has been deployed.
+ */
+export const canShare = (currency: string | undefined) => !currency || currency === 'USD' || currency === 'EUR';
+
 /** Reports made on this phone (same key staticApi has always used). */
 export const LOCAL_REPORTS_KEY = 'gib.beerReports';
 const DEVICE_KEY = 'gib.deviceId';

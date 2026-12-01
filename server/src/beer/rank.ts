@@ -1,9 +1,11 @@
 import { isBeerPrice, type BeerPrice, type BeerQuery, type BeerVenue, type HappyHour, type RankedVenue } from '@gib/shared';
 import { isNotBeer } from './not-beer.ts';
+import { withStatedSize } from './size.ts';
+import { otherCityPage } from './other-city.ts';
 import { haversineMiles } from '../pricing/engine.ts';
 import { bearingDegrees, openState, windowActive } from './hours.ts';
 import { inGreece, wallClockIn } from '../hours.ts';
-import { regionAt } from '@gib/shared';
+import { regionAt, CURRENCIES, fixedCurrencyAt, isCurrency } from '@gib/shared';
 
 /** Fluid ounces for a size label, so a $3 can and a $6 pint can be compared fairly. */
 export function ouncesOf(size?: string): number {
@@ -27,12 +29,15 @@ export function ouncesOf(size?: string): number {
 /** Price scaled to a 16 oz pint. */
 export const perPint = (p: Pick<BeerPrice, 'price' | 'size'>) => (p.price * 16) / ouncesOf(p.size);
 
+/** Per pint on one rough scale, so ¥600 doesn't sort as if it were 600 dollars. For ordering only. */
+const comparable = (p: Pick<BeerPrice, 'price' | 'size' | 'currency'>) => perPint(p) / CURRENCIES[p.currency ?? 'USD'].perDollar;
+
 /** The same price for the same size at one place, found twice (hand-checked and read off their PDF): keep the most trusted. */
 const TRUST: Record<BeerPrice['source'], number> = { team: 0, seed: 1, user: 2, website: 3 };
 export function dedupePrices(ps: BeerPrice[]): BeerPrice[] {
   const best = new Map<string, BeerPrice>();
   for (const p of ps) {
-    const key = `${p.price}|${p.size ?? ''}|${p.kind}|${p.start ?? ''}`;
+    const key = `${p.price}|${p.currency ?? ''}|${p.size ?? ''}|${p.kind}|${p.start ?? ''}`;
     const cur = best.get(key);
     if (!cur || TRUST[p.source] < TRUST[cur.source]) best.set(key, p);
   }
@@ -82,14 +87,18 @@ export function rankVenues(
 
     // Prices must be in the place's own currency (Athens = euros): a '$' read off a Greek website is dropped.
     const currency = regionAt(v).currency;
-    const mine = (byVenue.get(v.id) ?? []).filter((p) => (p.currency ?? 'USD') === currency);
+    // Nothing read off another city's location page counts here.
+    const home = regionAt(v).id;
+    // Where there is no one local currency, people's own reports count in whichever they chose.
+    const open = !fixedCurrencyAt(v);
+    const mine = (byVenue.get(v.id) ?? []).filter((p) => ((p.currency ?? 'USD') === currency || (open && p.source === 'user' && isCurrency(p.currency ?? 'USD'))) && !(p.source === 'website' && otherCityPage(p.sourceUrl, home, v.website)));
     // Food never counts as a beer price.
     // Website prices saved before a not-beer rule existed are dropped here too (people's own reports stay).
-    const drink = q.drink ?? 'beer';
-    const vp = dedupePrices(drink === 'beer'
+    const drink = q.drink ?? 'beer'; // cocktails and wine are ranked on their own; beer never includes them
+    const vp = dedupePrices((drink === 'beer'
       ? mine.filter((p) => isBeerPrice(p) && !(p.source === 'website' && isNotBeer(p.item, p.snippet)))
-      : mine.filter((p) => p.category === drink)).sort((a, b) => perPint(a) - perPint(b));
-    const hh = hhByVenue.get(v.id) ?? [];
+      : mine.filter((p) => p.category === drink)).map(withStatedSize)).sort((a, b) => comparable(a) - comparable(b));
+    const hh = (hhByVenue.get(v.id) ?? []).filter((h) => !(h.source === 'website' && otherCityPage(h.sourceUrl, home, v.website)));
     // Restaurants are only beer places when their own menu shows beer prices or a happy hour.
     if (v.kind === 'restaurant' && !vp.length && !hh.length) continue;
     // "With prices": a place needs an actual beer price (a happy-hour time with no price would still say "No price yet").
@@ -115,11 +124,11 @@ export function rankVenues(
   }
 
   // Score (lower is better). Unknown price = typical price + a penalty, so priced places win ties.
-  const known = out.filter((r) => r.best).map((r) => perPint(r.best!)).sort((a, b) => a - b);
+  const known = out.filter((r) => r.best).map((r) => comparable(r.best!)).sort((a, b) => a - b);
   const typical = known.length ? known[Math.floor(known.length / 2)] : 7;
   const sort = q.sort ?? 'best';
   for (const r of out) {
-    const price = r.best ? perPint(r.best) : typical + 2;
+    const price = r.best ? comparable(r.best) : typical + 2;
     const closedPenalty = r.isOpen === false ? 1000 : 0;
     // "Open now": places we know are open come first; places with no hours listed (most of OpenStreetMap) after them.
     const unknownPenalty = q.openNow && r.isOpen === null ? 100 : 0;

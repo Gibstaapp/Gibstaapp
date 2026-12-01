@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PricedItem } from '@gib/shared';
 import FinePrint from './FinePrint.tsx';
+import { shortDate } from '../freshness.ts';
 import { regionAt } from '@gib/shared';
 import { CardLink, PlaceHeader, cardClass } from './Place.tsx';
 
@@ -24,7 +25,7 @@ function Badge({ children, tone = 'zinc', title }: { children: React.ReactNode; 
   return <span title={title} className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] ${tones[tone]}`}>{children}</span>;
 }
 
-export default function DealCard({ item, rank, onVisited, onPointMe }: { item: PricedItem; rank: number; onVisited: (storeId: string, visited: boolean) => void; onPointMe?: () => void }) {
+export default function DealCard({ item, rank, onVisited, onPointMe, oldSince }: { /** set when this price's source hasn't been read in over a week */ oldSince?: string; item: PricedItem; rank: number; onVisited: (storeId: string, visited: boolean) => void; onPointMe?: () => void }) {
   const { product: p, store: s, tax } = item;
   const [busy, setBusy] = useState(false);
   const link = p.url || s.menuUrl || s.website;
@@ -78,6 +79,7 @@ export default function DealCard({ item, rank, onVisited, onPointMe }: { item: P
 
       {/* Badges */}
       <div className="flex flex-wrap gap-1.5">
+        {oldSince && <Badge tone="amber" title="This source hasn't been read since then: check the menu before you go">⚠ Price from {shortDate(oldSince)}</Badge>}
         <Badge tone={tax.included ? 'green' : 'zinc'} title={taxTitle}>{taxLabel}</Badge>
         {item.deliveryFee > 0 && <Badge title="Delivery fee is included in the out-the-door price">incl. {$(item.deliveryFee)} delivery</Badge>}
         {s.ownSitePickup === true && <Badge tone="green" title="You can order pickup on the dispensary's own website">Pickup on store site</Badge>}
