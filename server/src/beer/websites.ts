@@ -7,6 +7,8 @@ import { extractSiteHours } from './site-hours.ts';
 import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, siteLinks } from './site-links.ts';
 // These live in site-links.ts (browser-safe); re-exported so existing imports of them from here keep working.
 export { CLOSED_FOR_GOOD, builtByScript, menuHostLinks, siteLinks };
+import { otherCityPage } from './other-city.ts';
+import { regionAt } from '@gib/shared';
 
 /**
  * Crawl of bar / brewery / restaurant websites: the homepage plus every page of the site's own menu bar
@@ -161,7 +163,8 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         return html ? [url, html, text] : null;
       };
       const maxPages = deep ? DEEP.pages : MAX_PAGES;
-      const links = (h: string, base: string) => siteLinks(h, base, maxPages - 1, deep ? DEEP.depth : 3);
+      // A chain's pages for its other cities aren't read at all, so they don't use up this place's page limit.
+      const links = (h: string, base: string) => siteLinks(h, base, Infinity, deep ? DEEP.depth : 3).filter((u) => !otherCityPage(u, regionAt(v).id, v.website)).slice(0, maxPages - 1);
       const asked = new Set([v.website!]);
       let queue = links(home, v.website!);
       const stopAt = Date.now() + DEEP.siteMs;

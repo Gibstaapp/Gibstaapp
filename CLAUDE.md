@@ -33,7 +33,12 @@ Two developers each work with their own Claude Code on this repo. Use a branch +
   - Pages: `pages/DealsPage.tsx` (weed), `pages/BeerPage.tsx` (beer compass/list/map, detail sheet, report form).
   - Compass: `web/src/compass/{sensors.ts,Compass.tsx}`, `components/WeedCompass.tsx`.
   - API client: `web/src/api.ts`.
-  - Shared look for both sides (cards, filter bar, open badge, logo, accent colors): `components/Place.tsx`. Weed = green, beer = amber. Build new UI from these so the two sides stay identical.
+  - Shared look for both sides (cards, filter bar, open badge, logo, accent colors): `components/Place.tsx`. Weed = green, beer = amber. Build new UI from these so the two sides stay identical. One deliberate exception: the beer view switch is Compass · List · Map (`BEER_VIEWS`), weed stays List · Map · Compass.
+  - Opening screen: Beer, Compass, Best. `resetOpeningDefaults` (`components/Place.tsx`, run from `main.tsx`) moved returning phones there once (`gib.defaults`).
+  - First visit: `pages/Welcome.tsx` (one button: asks for compass and location, saves the nearest area code). Discounts and ZIP are in Settings.
+  - Following you (website only): `web/src/here.ts` holds the position in memory (never saved); rules in `shared/here.ts` (0.5 mi = moved, 5 mi or another city = new place, which renews downloads). Weed list, city rules and currency use it; the saved ZIP is the fallback. Saved map areas older than a day are rescanned when you're there.
+  - Rules where you stand: `localRules` (`shared/areas.ts`): km outside the U.S. and U.K., Weed only within reach of San Diego or New York (`regionAt` still picks data and taxes). Report currency: fixed in the U.S. (USD) and Greece (EUR), otherwise the person picks (`CURRENCIES` in `shared/beer.ts`). Only USD/EUR are sent to the Worker (`canShare` in `reportsApi.ts`) until the Worker that accepts the rest is deployed; then widen it.
+  - Visit history tab: `pages/HistoryPage.tsx`, rows and captions from `visitHistory` / `visitCaption` in `shared/badges.ts` (check-ins only; nothing else is recorded).
   - Compass closeness indicator (burn mark / sloshing beer): `compass/Heat.tsx`, animations in `index.css`.
   - Badges: rules in `shared/badges.ts`, phone storage in `web/src/badges.ts`, `pages/BadgesPage.tsx`, `components/BadgeParty.tsx`.
 - **Regions / area codes:** `shared/areas.ts` (`us` = San Diego, `nyc` = New York, `europe` = Athens: currency, units, weedLegal, time zone), Athens list in `shared/athens-postcodes.ts` (generated from OpenStreetMap, see `scripts/athens-postcodes/`). Web gets the region from `web/src/region.ts` (`useRegion`). Never hard-code `$` or `mi` in new UI: use `fmtDistance` / `CURRENCY_SYMBOL`.
@@ -81,5 +86,9 @@ Two developers each work with their own Claude Code on this repo. Use a branch +
 - **Beer price parsing** is strict on purpose (`server/test/accuracy.test.ts` holds real snippets that used to produce wrong prices). Add the snippet as a test when you find a new bad one.
 - **Weed sources** (Weedmaps/Eaze) scrape with Playwright and are fragile. A failed source keeps its previous data.
 - **Dutchie menus** (products, specials) only answer persisted queries since Nov 2026. Each run reads the current hash and API path off a dispensary's own menu page (`discoverPersisted` in `sources/dutchie.ts`); never hard-code them except as the logged fallback.
+- **Source freshness:** `shared/freshness.ts` (`sourceHealth`, `keepGood`): a source over 7 days old is named in the header and its weed cards are dated; an old line with no data never hides a failure.
+- **Menu accuracy at read time:** `beer/size.ts` fills in only stated sizes, `beer/other-city.ts` drops other cities' location pages, `not-beer.ts` drops dishes and empty names.
+- **Recheck on return:** the website reloads its data after 15+ minutes in the background (`web/src/recheck.ts`).
+- **Weedmaps menus** page with `limit` + `offset` (`menuQuery` in `sources/weedmaps.ts`); the old `page` + `page_size` answers HTTP 406 since Nov 2026. An empty 406 also means it has stopped answering this computer after many requests: don't retry in a loop or work around it. The adapter stops asking for menus at the first refusal (`isRefusal`).
 - **Jane specials** of unknown types (`bulk_pricing`, brand...) cover only the products their title names (category words, the store's brands); one whose products can't be told is skipped, never applied to the whole menu.
 - Don't commit anything under `server/data/`, `tools/`, APKs or logs.

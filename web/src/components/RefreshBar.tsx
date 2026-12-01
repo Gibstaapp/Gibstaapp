@@ -1,17 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RefreshStatus } from '@gib/shared';
+import { ageDays, sourceHealth, STALE_DAYS, type RefreshStatus } from '@gib/shared';
 import { api } from '../api.ts';
-
-function ago(iso?: string) {
-  if (!iso) return 'never';
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const h = Math.round(mins / 60);
-  return h < 24 ? `${h}h ago` : new Date(iso).toLocaleDateString();
-}
-
-const SOURCE_NAMES: Record<string, string> = { osm: 'Places (OpenStreetMap)', 'bar-websites': 'Bar websites', 'athens-places': 'Athens places (OpenStreetMap)', 'athens-menus': 'Athens bar menus (€)', 'nyc-places': 'New York places (OpenStreetMap)', 'nyc-bar-websites': 'New York bar websites' };
+import { ago, sourceName } from '../freshness.ts';
 
 /** Refresh button + "updated X ago" + per-source status (tap to see which sources failed). */
 export default function RefreshBar({ onRefreshed, statusFn = api.status, refreshFn = api.refresh, accent = 'weed' }: {
@@ -41,14 +31,22 @@ export default function RefreshBar({ onRefreshed, statusFn = api.status, refresh
     return () => { alive = false; clearInterval(id); };
   }, [status?.running, onRefreshed, statusFn]);
 
-  const failed = status?.sources.filter((s) => !s.ok) ?? [];
+  const health = status?.sources.map((s) => ({ s, h: sourceHealth(s) })) ?? [];
+  const failed = health.filter((x) => x.h === 'failed' || x.h === 'empty');
+  const stale = health.filter((x) => x.h === 'stale');
+  // The headline time is the newest source's, so anything older or missing is called out beside it.
+  const oldest = stale.map((x) => ageDays(x.s.finishedAt)).sort((a, b) => b - a)[0];
+  const warnings = [
+    stale.length === 1 ? `${sourceName(stale[0].s.source)} ${Math.floor(oldest)}d old` : stale.length ? `${stale.length} sources over ${STALE_DAYS}d old` : '',
+    failed.length ? `${failed.length} failed` : '',
+  ].filter(Boolean);
 
   return (
     <div className="relative flex items-center gap-2">
       {/* On phones the two parts stack, so they never run into the Weed/Beer switch. */}
       <button onClick={() => setShowDetail(!showDetail)} className="text-xs text-zinc-400 text-right whitespace-nowrap leading-tight flex flex-col items-end sm:flex-row sm:gap-1" title="When prices were last updated">
         <span>{status?.running ? 'Refreshing…' : <><span className="hidden sm:inline">Updated </span>{ago(status?.lastRefreshAt)}</>}</span>
-        {failed.length > 0 && <span className="text-amber-400"><span className="hidden sm:inline">· {failed.length} source{failed.length > 1 ? 's' : ''} failed</span><span className="sm:hidden">⚠ {failed.length} failed</span></span>}
+        {warnings.map((w) => <span key={w} className="text-amber-400"><span className="hidden sm:inline">· </span>⚠ {w}</span>)}
       </button>
       <button
         disabled={status?.running}
@@ -73,10 +71,15 @@ export default function RefreshBar({ onRefreshed, statusFn = api.status, refresh
         <div className="absolute right-0 top-11 z-30 w-72 rounded-xl bg-zinc-900 border border-zinc-700 p-3 text-xs space-y-1 shadow-xl">
           <p className="text-zinc-300 font-medium mb-1">Sources</p>
           {status.sources.length === 0 && <p className="text-zinc-500">No refresh yet.</p>}
-          {status.sources.map((s) => (
-            <div key={s.source} className="flex justify-between gap-2">
-              <span className="capitalize">{s.ok ? "✅" : "⚠️"} {SOURCE_NAMES[s.source] ?? s.source}</span>
-              <span className="text-zinc-400 text-right">{s.ok ? `${s.stores} stores · ${s.products} items` : (s.error ?? 'failed').slice(0, 80)}</span>
+          {health.map(({ s, h }) => (
+            <div key={s.source} className="py-0.5">
+              <div className="flex justify-between gap-2">
+                <span>{h === 'ok' ? '✅' : '⚠️'} {sourceName(s.source)}</span>
+                <span className="text-zinc-400 text-right">{h === 'failed' ? (s.error ?? 'failed').slice(0, 80) : h === 'empty' ? 'no prices read' : `${s.stores} stores · ${s.products} items`}</span>
+              </div>
+              <p className={`pl-6 ${h === 'stale' ? 'text-amber-400' : 'text-zinc-500'}`}>
+                {h === 'failed' ? 'tried' : 'read'} {ago(s.finishedAt)}{s.lastTriedAt ? ` · couldn't read it ${ago(s.lastTriedAt)}` : ''}
+              </p>
             </div>
           ))}
           <p className="text-zinc-500 pt-1">Auto-refreshes every morning.</p>

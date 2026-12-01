@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { regionOf, type Region, type UserProfile } from '@gib/shared';
+import { localRules, regionOf, type Region, type UserProfile } from '@gib/shared';
+import { useHere } from './here.ts';
 import { RegionContext } from './region.ts';
 import { api, needsServerUrl, AuthError, STATIC } from './api.ts';
 import PasscodeScreen from './pages/PasscodeScreen.tsx';
-import Onboarding from './pages/Onboarding.tsx';
+import Welcome from './pages/Welcome.tsx';
 import DealsPage from './pages/DealsPage.tsx';
 import StoresPage from './pages/StoresPage.tsx';
 import SettingsPage from './pages/SettingsPage.tsx';
 import ServerSetup from './pages/ServerSetup.tsx';
 import BeerPage from './pages/BeerPage.tsx';
 import BadgesPage from './pages/BadgesPage.tsx';
+import HistoryPage from './pages/HistoryPage.tsx';
 import { Logo } from './components/Place.tsx';
 
 type AppMode = 'weed' | 'beer';
@@ -26,15 +28,18 @@ function ModeSwitch({ mode, onChange, weedLegal, onWeedBlocked }: { mode: AppMod
   );
 }
 
-/** Tapped the greyed-out Weed switch somewhere weed isn't legal. */
+/** Tapped the greyed-out Weed switch: illegal here (Greece), or a place whose shops we don't track. */
 function NoWeedHere({ region, onClose }: { region: Region; onClose: () => void }) {
+  const greece = region.id === 'europe';
   return (
     <div className="fixed inset-0 z-50 bg-black/75 grid place-items-center p-6" onClick={onClose} role="dialog" aria-label="Weed isn't available here">
       <div onClick={(e) => e.stopPropagation()} className="gib-pop w-full max-w-xs rounded-3xl border-2 border-zinc-700 bg-zinc-950 p-6 text-center space-y-3">
         <div className="text-6xl leading-none">😭</div>
-        <h2 className="text-xl font-bold">No weed in {region.city}</h2>
-        <p className="text-sm text-zinc-300">Recreational cannabis isn't legal in Greece, so our compass has nowhere to point. It's in the corner crying into its ouzo.</p>
-        <p className="text-sm text-zinc-400">The beer, on the other hand, is extremely legal. Opa! 🍺</p>
+        <h2 className="text-xl font-bold">{greece ? `No weed in ${region.city}` : 'No weed listings here'}</h2>
+        <p className="text-sm text-zinc-300">{greece
+          ? "Recreational cannabis isn't legal in Greece, so our compass has nowhere to point. It's in the corner crying into its ouzo."
+          : 'We only track shops around San Diego and New York, so our compass has nothing to point at. Check the local law wherever you are.'}</p>
+        <p className="text-sm text-zinc-400">{greece ? 'The beer, on the other hand, is extremely legal. Opa! 🍺' : 'The beer side still works here. 🍺'}</p>
         <button onClick={onClose} className="w-full rounded-xl py-2.5 font-semibold text-black bg-amber-500">Take me to the beer</button>
       </div>
     </div>
@@ -42,7 +47,9 @@ function NoWeedHere({ region, onClose }: { region: Region; onClose: () => void }
 }
 
 // Both modes: Deals (list / map / compass, switched in the header) + Settings. Weed also has Stores.
-type Tab = 'deals' | 'stores' | 'badges' | 'settings';
+type Tab = 'deals' | 'stores' | 'badges' | 'history' | 'settings';
+// Spelled out so Tailwind sees every class.
+const NAV_COLS: Record<number, string> = { 4: 'grid-cols-4', 5: 'grid-cols-5' };
 
 export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -53,7 +60,9 @@ export default function App() {
   const [needServer, setNeedServer] = useState(needsServerUrl());
   const [needPass, setNeedPass] = useState(false);
   const [noWeed, setNoWeed] = useState(false);
-  const region = regionOf(profile?.homeZip);
+  // The website follows where you are; the PC version keeps to the saved ZIP (its server does the searching).
+  const here = useHere(STATIC && !!profile?.onboarded);
+  const region = STATIC && here ? localRules(here) : regionOf(profile?.homeZip);
 
   const loadProfile = useCallback(() => {
     setError(null);
@@ -79,15 +88,16 @@ export default function App() {
     );
   }
   if (!profile) return <div className="p-6 text-zinc-400">Loading…</div>;
-  if (!profile.onboarded) return <Onboarding profile={profile} onDone={setProfile} />;
+  if (!profile.onboarded) return <Welcome profile={profile} onDone={setProfile} />;
+  const located = STATIC && here ? { ...profile, lat: here.lat, lng: here.lng } : profile;
 
-  // Where weed isn't legal the app runs on the beer side (the saved choice comes back when you're home again).
+  // With Weed off here the app runs on the beer side (the saved choice comes back once you leave).
   const side: AppMode = region.weedLegal ? mode : 'beer';
   const top = <div className="flex items-center gap-2"><Logo /><ModeSwitch mode={side} onChange={setMode} weedLegal={region.weedLegal} onWeedBlocked={() => setNoWeed(true)} /></div>;
   const plainTop = <div className="px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">{top}</div>;
   const navItems: readonly (readonly [Tab, string, string])[] = side === 'weed'
-    ? [['deals', 'Deals', '🌿'], ['stores', 'Stores', '🏪'], ['badges', 'Badges', '🏅'], ['settings', 'Settings', '⚙️']]
-    : [['deals', 'Deals', '🍺'], ['badges', 'Badges', '🏅'], ['settings', 'Settings', '⚙️']];
+    ? [['deals', 'Deals', '🌿'], ['stores', 'Stores', '🏪'], ['badges', 'Badges', '🏅'], ['history', 'History', '📜'], ['settings', 'Settings', '⚙️']]
+    : [['deals', 'Deals', '🍺'], ['badges', 'Badges', '🏅'], ['history', 'History', '📜'], ['settings', 'Settings', '⚙️']];
   const activeColor = side === 'weed' ? 'text-green-400' : 'text-amber-400';
   const shown: Tab = navItems.some(([id]) => id === tab) ? tab : 'deals';
 
@@ -95,14 +105,15 @@ export default function App() {
     <RegionContext.Provider value={region}>
     <div className="min-h-full flex flex-col max-w-3xl mx-auto">
       <main className="flex-1 pb-20">
-        {side === 'weed' && shown === 'deals' && <DealsPage profile={profile} onProfile={setProfile} top={top} />}
-        {side === 'weed' && shown === 'stores' && <>{plainTop}<StoresPage profile={profile} onProfile={setProfile} /></>}
-        {side === 'beer' && shown === 'deals' && <BeerPage profile={profile} top={top} />}
+        {side === 'weed' && shown === 'deals' && <DealsPage key={`${region.id}-${region.units}`} profile={located} onProfile={setProfile} top={top} />}
+        {side === 'weed' && shown === 'stores' && <>{plainTop}<StoresPage key={`${region.id}-${region.units}`} profile={located} onProfile={setProfile} /></>}
+        {side === 'beer' && shown === 'deals' && <BeerPage key={`${region.id}-${region.units}`} profile={located} top={top} />}
         {shown === 'badges' && <>{plainTop}<BadgesPage side={side} /></>}
+        {shown === 'history' && <>{plainTop}<HistoryPage side={side} /></>}
         {shown === 'settings' && <>{plainTop}<SettingsPage accent={side} profile={profile} onProfile={setProfile} onChangeServer={() => setNeedServer(true)} /></>}
       </main>
       <nav className={`fixed bottom-0 inset-x-0 backdrop-blur border-t border-zinc-800 pb-[env(safe-area-inset-bottom)] ${side === 'weed' ? 'bg-[#0e1714]/95' : 'bg-[#17130b]/95'}`}>
-        <div className={`max-w-3xl mx-auto grid ${navItems.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        <div className={`max-w-3xl mx-auto grid ${NAV_COLS[navItems.length]}`}>
           {navItems.map(([id, label, icon]) => (
             <button key={id} onClick={() => setTab(id)} className={`py-3 text-sm flex flex-col items-center gap-0.5 ${shown === id ? activeColor : 'text-zinc-400'}`}>
               <span className="text-lg leading-none">{icon}</span>{label}

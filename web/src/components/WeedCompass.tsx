@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PricedItem, UserProfile } from '@gib/shared';
 import Compass, { type CompassTarget } from '../compass/Compass.tsx';
 import { useLocation } from '../compass/sensors.ts';
@@ -15,8 +15,12 @@ export default function WeedCompass({ items, profile, startStoreId }: { items: P
     const seen = new Set<string>();
     return items.filter((i) => i.store.pickup && i.store.lat && i.store.lng && !seen.has(i.store.id) && (seen.add(i.store.id), true));
   }, [items]);
-  const [idx, setIdx] = useState(() => Math.max(0, stops.findIndex((s) => s.store.id === startStoreId)));
-  const it = stops[Math.min(idx, stops.length - 1)];
+  // Remembered by store, so the arrow stays on it when moving re-sorts the list.
+  const [chosen, setChosen] = useState(startStoreId);
+  const idx = Math.max(0, stops.findIndex((s) => s.store.id === chosen));
+  const it = stops[idx];
+  // Settle on the first store shown, so a re-sort doesn't swap it either.
+  useEffect(() => { if (it && it.store.id !== chosen) setChosen(it.store.id); }, [it, chosen]);
   if (!it) return <p className="p-6 text-zinc-400 text-sm">No stores with a location in this list.</p>;
   const target: CompassTarget = {
     id: it.store.id,
@@ -37,7 +41,7 @@ export default function WeedCompass({ items, profile, startStoreId }: { items: P
   return (
     <Compass fix={fix} target={target} side="weed" locationError={error} onRetryLocation={retry}
       position={`${idx + 1} of ${stops.length}`}
-      onPrev={idx > 0 ? () => setIdx(idx - 1) : undefined}
-      onNext={idx < stops.length - 1 ? () => setIdx(idx + 1) : undefined} />
+      onPrev={idx > 0 ? () => setChosen(stops[idx - 1].store.id) : undefined}
+      onNext={idx < stops.length - 1 ? () => setChosen(stops[idx + 1].store.id) : undefined} />
   );
 }

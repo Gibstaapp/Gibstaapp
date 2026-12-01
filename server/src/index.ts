@@ -15,7 +15,7 @@ import { CITY_TAXES, CA_EXCISE_RATE, DEFAULT_CITY_TAX } from './pricing/taxes.ts
 import { sendMorningDigest } from './notify.ts';
 import { morningJob, startScheduler } from './scheduler.ts';
 import { AREAS } from './zips.ts';
-import { BEER_STATUS_SOURCES, regionAt, regionOf } from '@gib/shared';
+import { BEER_STATUS_SOURCES, fixedCurrencyAt, regionOf, reportProblem } from '@gib/shared';
 import { getPublicUrl, startTunnel } from './tunnel.ts';
 import './sources/register.ts';
 import { randomUUID } from 'node:crypto';
@@ -168,11 +168,14 @@ app.post('/api/beer/report', async (req, reply) => {
   const b = (req.body ?? {}) as BeerReport;
   const price = Number(b.price);
   if (!b.venueId || !beerRepo.venues().some((v) => v.id === b.venueId)) return reply.code(400).send({ error: 'Unknown place' });
-  if (!b.item?.trim() || !(price > 0 && price < 100)) return reply.code(400).send({ error: 'Need a beer name and a price' });
+  // The place's currency, not the phone's; where there is no one local currency, the one they chose.
+  const currency = fixedCurrencyAt(beerRepo.venues().find((v) => v.id === b.venueId)!) ?? b.currency;
+  const problem = reportProblem(b.item, price, currency);
+  if (problem) return reply.code(400).send({ error: problem });
   const hhmm = /^\d{2}:\d{2}$/;
   const p: BeerPrice = {
     id: `user:${randomUUID()}`, venueId: b.venueId, item: b.item.trim().slice(0, 60), price: Math.round(price * 100) / 100,
-    ...(regionAt(beerRepo.venues().find((v) => v.id === b.venueId)!).currency === 'EUR' ? { currency: 'EUR' as const } : {}), // the place's currency, not the phone's
+    ...(currency && currency !== 'USD' ? { currency } : {}),
     size: b.size?.trim().slice(0, 20) || undefined,
     kind: (['regular', 'happy_hour', 'special'] as const).includes(b.kind) ? b.kind : 'regular',
     days: Array.isArray(b.days) ? b.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : undefined,

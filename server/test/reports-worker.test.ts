@@ -98,13 +98,15 @@ describe('shared reports: adding', () => {
 
   it('cleans up what it keeps', async () => {
     const { env } = makeEnv();
-    const res = await handle(post(good({ kind: 'bogus', currency: 'GBP', days: [1, 1, 9, 'x', 3], start: '25:00', end: '18:30', price: 5.504, size: '  pint  ', note: '  tasty  ' })), env, { now: NOW, cache: null });
+    const res = await handle(post(good({ kind: 'bogus', currency: 'USD', days: [1, 1, 9, 'x', 3], start: '25:00', end: '18:30', price: 5.504, size: '  pint  ', note: '  tasty  ' })), env, { now: NOW, cache: null });
     const { report } = await json(res);
     expect(report).toMatchObject({ kind: 'regular', days: [1, 3], end: '18:30', price: 5.5, size: 'pint', snippet: 'tasty' });
     expect(report.currency).toBeUndefined();
     expect(report.start).toBeUndefined();
     const eur = await json(await handle(post(good({ currency: 'EUR' })), env, { now: NOW, cache: null }));
     expect(eur.report.currency).toBe('EUR');
+    // An unknown currency is refused: keeping the number without it would show it as dollars.
+    expect((await handle(post(good({ currency: 'XXX' })), env, { now: NOW, cache: null })).status).toBe(400);
   });
 
   it('needs a device id, JSON, and a small body', async () => {

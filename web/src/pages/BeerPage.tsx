@@ -1,15 +1,16 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BEER_STATUS_SOURCES, CURRENCY_SYMBOL, regionAt, distanceChoices, fmtDistance, type BeerPrice, type BeerSort, type BeerVenueKind, type OpenStatus, type RankedVenue, type UserProfile } from '@gib/shared';
+import { BEER_STATUS_SOURCES, CURRENCIES, CURRENCY_SYMBOL, fixedCurrencyAt, isCurrency, distanceChoices, fmtDistance, type BeerPrice, type BeerSort, type BeerVenueKind, type Currency, type OpenStatus, type RankedVenue, type UserProfile } from '@gib/shared';
 import { snapTo, useRegion } from '../region.ts';
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
 import { api, STATIC } from '../api.ts';
-import { isMyReport, reportsEnabled } from '../reportsApi.ts';
+import { canShare, isMyReport, reportsEnabled } from '../reportsApi.ts';
 import { PLACES_MORE_EVENT } from '../placesApi.ts';
+import { DATA_RECHECK_EVENT } from '../recheck.ts';
 import { haversine } from '../geo.ts';
 import Compass, { type CompassTarget } from '../compass/Compass.tsx';
 import { directionsUrl, useLocation } from '../compass/sensors.ts';
 import RefreshBar from '../components/RefreshBar.tsx';
-import { ACCENT, CardLink, Chips, EmptyState, LoadBar, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
+import { ACCENT, CardLink, Chips, EmptyState, LoadBar, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, BEER_VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
 
 const KINDS: readonly (readonly [BeerVenueKind | 'all', string])[] = [['all', 'All'], ['bar', '🍻 Bars'], ['brewery', '🏭 Breweries'], ['restaurant', '🍔 Restaurants'], ['store', '🏪 Stores']];
 const SORTS: readonly (readonly [BeerSort, string])[] = [['best', 'Best'], ['cheapest', 'Cheapest'], ['closest', 'Closest']];
@@ -91,6 +92,9 @@ function VenueCard({ r, rank, onOpen, onPointMe }: { r: RankedVenue; rank: numbe
   );
 }
 
+// Farther than this from where the shown places were searched = a different area.
+const NEW_AREA_MILES = 5;
+
 export default function BeerPage({ profile, top }: { profile: UserProfile; top: ReactNode }) {
   const [kind, setKind] = useState<BeerVenueKind | 'all'>(() => (pref.get('gib.beer.kind') as BeerVenueKind) || 'all');
   const [sort, setSort] = useState<BeerSort>(() => (pref.get('gib.beer.sort') as BeerSort) || 'best');
@@ -144,10 +148,20 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   // Several searches can be running at once (the home area first, then where the GPS says you are, then a filter change).
   // Only the newest one may show its answer: a slow old one finishing last must not replace it.
   const latestLoad = useRef(0);
+  // The place on screen, so a recheck keeps the compass pointing at it.
+  const shownId = useRef<string | undefined>(undefined);
+  const keepId = useRef<string | undefined>(undefined);
+  // Where the places on screen were searched from.
+  const listAt = useRef<{ lat: number; lng: number } | null>(null);
   const load = useCallback(() => {
     if (!located) return;
     const mine = ++latestLoad.current;
     setError(null);
+    // Moved to another area: the old area's places would be wrong while the new ones load, so say we're looking.
+    if (listAt.current && haversine(listAt.current.lat, listAt.current.lng, queryAt.lat, queryAt.lng) > NEW_AREA_MILES) {
+      listAt.current = null;
+      setList(null); setDetail(null); setLoadingNote(null); setShowingAll(false); setLookup(null);
+    }
     const q = { lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow, maxMiles, limit: 200 };
     api.beer.venues({ ...q, withPrices })
       .then(async (r) => {
@@ -160,9 +174,10 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
           if (every.venues.length) { shown = { ...every, loading: every.loading ?? r.loading }; all = true; }
         }
         if (mine === latestLoad.current) {
+          listAt.current = { lat: q.lat, lng: q.lng };
           setList(shown.venues); setLoadingNote(shown.loading); setShowingAll(all && !looking);
           setLookup(looking && r.pricing ? { checked: r.pricing.checked, total: r.pricing.total } : null);
-          setIdx(0);
+          setIdx(Math.max(0, shown.venues.findIndex((x) => x.venue.id === keepId.current))); keepId.current = undefined;
         }
       })
       .catch((e) => { if (mine === latestLoad.current) setError(String(e.message ?? e)); });
@@ -173,12 +188,19 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
     window.addEventListener(PLACES_MORE_EVENT, load);
     return () => window.removeEventListener(PLACES_MORE_EVENT, load);
   }, [load]);
+  // Back after a while: newer prices may be out.
+  useEffect(() => {
+    const again = () => { keepId.current = shownId.current; load(); };
+    window.addEventListener(DATA_RECHECK_EVENT, again);
+    return () => window.removeEventListener(DATA_RECHECK_EVENT, again);
+  }, [load]);
   // Keep the detail sheet in sync after a report.
   const refreshDetail = useCallback(async (id: string) => {
-    const r = await api.beer.venues({ lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow: false, maxMiles: 60, limit: 400 });
+    // The same distance as the list: asking wider would scan a bigger area before the new price could show.
+    const r = await api.beer.venues({ lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow: false, maxMiles, limit: 400 });
     setList((cur) => cur?.map((x) => r.venues.find((y) => y.venue.id === x.venue.id) ?? x) ?? null);
     setDetail(r.venues.find((x) => x.venue.id === id) ?? null);
-  }, [queryAt, kind, sort]);
+  }, [queryAt, kind, sort, maxMiles]);
 
   const pointAt = (venueId: string) => {
     const i = list?.findIndex((x) => x.venue.id === venueId) ?? -1;
@@ -189,6 +211,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   };
 
   const current = list?.[idx] ?? null;
+  shownId.current = current?.venue.id;
   const target: CompassTarget | null = current && {
     id: current.venue.id, name: `${KIND_ICON[current.venue.kind]} ${current.venue.name}`, placeName: current.venue.name, lat: current.venue.lat, lng: current.venue.lng,
     headline: current.best ? (
@@ -220,7 +243,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
           <OpenNowToggle value={openNow} onChange={setOpenNow} />
           <PricedToggle value={withPrices} onChange={setWithPrices} />
           <div className="flex-1" />
-          <Segmented items={VIEWS} value={view} onChange={setView} />
+          <Segmented items={BEER_VIEWS} value={view} onChange={setView} />
         </div>
       </header>
 
@@ -389,7 +412,10 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
 
 function ReportForm({ venue, onDone, onCancel }: { venue: { id: string; lat: number; lng: number }; onDone: () => void; onCancel: () => void }) {
   const venueId = venue.id;
-  const { currency } = regionAt(venue); // the place's currency (Athens = €)
+  // U.S. places are in dollars and Greek ones in euros; elsewhere you say, and the phone remembers.
+  const fixed = fixedCurrencyAt(venue);
+  const [picked, setPicked] = useState<Currency | ''>(() => { const last = pref.get('gib.currency'); return isCurrency(last) ? last : ''; });
+  const currency = fixed ?? (picked || undefined);
   const [item, setItem] = useState('');
   const [price, setPrice] = useState('');
   const [size, setSize] = useState('pint');
@@ -402,6 +428,7 @@ function ReportForm({ venue, onDone, onCancel }: { venue: { id: string; lat: num
   const timed = kind === 'happy_hour' || kind === 'special';
   const submit = async () => {
     setErr(null);
+    if (!currency) { setErr('Choose a currency'); return; }
     try {
       await api.beer.report({ venueId, item, price: Number(price), currency, size, kind, note, ...(timed ? { days, start, end } : {}) });
       onDone();
@@ -412,8 +439,14 @@ function ReportForm({ venue, onDone, onCancel }: { venue: { id: string; lat: num
     <section className="rounded-2xl border border-zinc-800 p-3 space-y-2">
       <h3 className="font-semibold">Report a price</h3>
       <input className={`${inp} w-full`} placeholder="Beer (e.g. Modelo, house IPA, any draft)" value={item} onChange={(e) => setItem(e.target.value)} />
+      {!fixed && (
+        <select className={`${inp} w-full`} aria-label="Currency" value={picked} onChange={(e) => { const c = e.target.value; if (isCurrency(c)) { setPicked(c); pref.set('gib.currency', c); } }}>
+          <option value="" disabled>Currency of the price…</option>
+          {Object.entries(CURRENCIES).map(([code, c]) => <option key={code} value={code}>{code} ({c.symbol.trim()})</option>)}
+        </select>
+      )}
       <div className="flex gap-2">
-        <input className={`${inp} w-24`} inputMode="decimal" placeholder={CURRENCY_SYMBOL[currency]} value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ''))} />
+        <input className={`${inp} w-24`} inputMode="decimal" placeholder={currency ? CURRENCY_SYMBOL[currency] : 'Price'} value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ''))} />
         <select className={`${inp} flex-1`} value={size} onChange={(e) => setSize(e.target.value)}>
           {['pint', '12oz', '16oz', '20oz', '24oz', '6-pack', '12-pack', 'pitcher'].map((s) => <option key={s}>{s}</option>)}
         </select>
@@ -441,7 +474,7 @@ function ReportForm({ venue, onDone, onCancel }: { venue: { id: string; lat: num
         <button onClick={submit} className="flex-1 rounded-lg bg-amber-500 text-black font-semibold py-2 text-sm">Save</button>
         <button onClick={onCancel} className="rounded-lg bg-zinc-800 px-4 py-2 text-sm">Cancel</button>
       </div>
-      <p className="text-[11px] text-zinc-500">{STATIC ? (reportsEnabled ? 'Shared with everyone using the website, marked "Reported". You can remove your own.' : 'Saved on this phone only for now (shared reports need the PC version).') : 'Everyone using this link sees reports, marked "Reported".'}</p>
+      <p className="text-[11px] text-zinc-500">{STATIC ? (reportsEnabled && !canShare(currency) ? 'Prices in this currency are saved on this phone only for now.' : reportsEnabled ? 'Shared with everyone using the website, marked "Reported". You can remove your own.' : 'Saved on this phone only for now (shared reports need the PC version).') : 'Everyone using this link sees reports, marked "Reported".'}</p>
     </section>
   );
 }

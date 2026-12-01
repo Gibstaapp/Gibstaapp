@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemToProducts, parseDealText, taxIncludedFromText } from '../src/sources/weedmaps.ts';
+import { isRefusal, itemToProducts, menuQuery, parseDealText, taxIncludedFromText } from '../src/sources/weedmaps.ts';
 
 const one = (title: string, body = '', extra = {}) => parseDealText({ title, body, ...extra });
 
@@ -124,5 +124,21 @@ describe('itemToProducts', () => {
     expect(e).toMatchObject({ category: 'edible', thcMg: 100 });
     const [f] = itemToProducts({ id: 3, name: 'Kush Mints 3.5g', category: { name: 'Indica' }, edge_category: { name: 'Buds', ancestors: [{ name: 'Flower' }] }, prices: { ounce: [{ id: 1, label: '1/8 oz', price: 30, weight: { value: 0.125, unit: 'oz' } }] } }, 's', 'u');
     expect(f).toMatchObject({ category: 'flower', grams: 3.5 });
+  });
+});
+
+describe('menuQuery', () => {
+  it('pages by limit and offset (page/page_size now answer 406)', () => {
+    expect(menuQuery(1, 'asc')).toBe('limit=150&offset=0&sort_by=min_price&sort_order=asc');
+    expect(menuQuery(3, 'desc', '&filter[any_category_uuids][]=x')).toBe('limit=150&offset=300&sort_by=min_price&sort_order=desc&filter[any_category_uuids][]=x');
+    expect(menuQuery(2, 'asc')).not.toMatch(/page/);
+  });
+});
+
+describe('isRefusal', () => {
+  it('stops menu requests on a refusal, not on a server hiccup', () => {
+    for (const s of [0, 403, 406, 429]) expect(isRefusal(new Error(`HTTP ${s} for /x: `)), String(s)).toBe(true);
+    for (const s of [404, 500, 503]) expect(isRefusal(new Error(`HTTP ${s} for /x: `)), String(s)).toBe(false);
+    expect(isRefusal(new Error('timeout'))).toBe(false);
   });
 });

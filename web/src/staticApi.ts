@@ -10,12 +10,14 @@ import type { BeerPrice, BeerQuery, BeerReport, BeerVenue, Category, HappyHour, 
 import { rankItems, effectiveStore, haversineMiles } from '../../server/src/pricing/engine.ts';
 import { rankVenues } from '../../server/src/beer/rank.ts';
 import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
-import { AREAS, WEED_FILES, regionOf } from '@gib/shared';
-import { loadCachedAreas, saveCachedArea, STALE_MS } from './areaCache.ts';
+import { AREAS, WEED_FILES, localRules, regionOf, reportProblem } from '@gib/shared';
+import { getHere, NEW_PLACE_EVENT } from './here.ts';
+import { loadCachedAreas, saveCachedArea } from './areaCache.ts';
 import { edgeEnabled, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
 import { pricingEnabled, pricingSnapshot, startPricing } from './pricesApi.ts';
+import { DATA_RECHECK_EVENT, returnWatcher } from './recheck.ts';
 import { TILE_INDEX, tileBounds, tileFile, tilesForCircle, type TileIndex } from '../../shared/tiles.ts';
-import { LOCAL_REPORTS_KEY, fetchNearbyReports, removeSharedReport, reportsEnabled, shareReport } from './reportsApi.ts';
+import { LOCAL_REPORTS_KEY, canShare, fetchNearbyReports, removeSharedReport, reportsEnabled, shareReport } from './reportsApi.ts';
 
 interface WeedSnapshot { stores: Store[]; products: import('@gib/shared').Product[]; deals: import('@gib/shared').Deal[]; status: RefreshStatus }
 /** One square of the map (data/beer/<square>.json): the places in it and their prices. */
@@ -40,7 +42,7 @@ const getJson = async <T>(name: string): Promise<T> => {
 };
 /** Weed data for your city only (weed.json = San Diego, weed-nyc.json = New York). */
 const weed = () => {
-  const file = WEED_FILES[regionOf(profile().homeZip).id] ?? 'weed.json';
+  const file = WEED_FILES[cityRules().id] ?? 'weed.json';
   if (!weedP.has(file)) weedP.set(file, getJson<WeedSnapshot>(file).catch((e) => { weedP.delete(file); throw e; }));
   return weedP.get(file)!;
 };
@@ -48,6 +50,19 @@ const weed = () => {
 const beerIndex = () => (indexP ??= getJson<TileIndex<RefreshStatus>>(TILE_INDEX).catch((e) => { indexP = null; throw e; }));
 /** One square, downloaded once per visit. A square that fails to load is skipped (and tried again next time). */
 const loadTile = (id: string) => tileP.get(id) ?? tileP.set(id, getJson<BeerTile>(tileFile(id)).catch(() => { tileP.delete(id); return null; })).get(id)!;
+// Back after a while: forget today's downloads and tell the pages to load again (an unchanged file costs a tiny check).
+// Places saved from the map stay. Offline, what is on screen stays as it is.
+if (typeof document !== 'undefined') {
+  const renew = () => {
+    if (navigator.onLine === false) return;
+    weedP.clear(); indexP = null; tileP.clear();
+    // A moment later, so a page the new city's rules close (weed in Greece) is gone and doesn't download anything.
+    setTimeout(() => window.dispatchEvent(new Event(DATA_RECHECK_EVENT)), 50);
+  };
+  const seen = returnWatcher(renew);
+  document.addEventListener('visibilitychange', () => seen(document.visibilityState === 'hidden'));
+  window.addEventListener(NEW_PLACE_EVENT, renew); // arrived somewhere new
+}
 /** Most squares read for one search, nearest first: about 14 miles around you. */
 const MAX_TILES = 20;
 
@@ -57,6 +72,16 @@ function profile(): UserProfile {
   const z = AREAS[p.homeZip];
   if (z) { p.lat = z.lat; p.lng = z.lng; }
   return p;
+}
+/** The saved profile, moved to where you are when that is known. Never saved: your ZIP stays as you chose it. */
+function located(): UserProfile {
+  const here = getHere();
+  return here ? { ...profile(), lat: here.lat, lng: here.lng } : profile();
+}
+/** The city rules that apply: where you are, else your ZIP's. */
+function cityRules() {
+  const here = getHere();
+  return here ? localRules(here) : regionOf(profile().homeZip);
 }
 const overrides = () => new Map(load<StoreOverride[]>('gib.overrides', []).map((o) => [o.storeId, o]));
 
@@ -69,6 +94,9 @@ let restored: Promise<void> | null = null;
 const restore = () => (restored ??= loadCachedAreas().then((cached) => { for (const a of cached) areas.push(a); }));
 /** A phone waits for these: map servers asked one after another a couple of seconds apart (the first answer wins), two quick tries, and no restaurants (they never show without prices anyway). */
 const BROWSER_OSM = { restaurants: false, timeoutMs: 30_000, rounds: 2, pauseMs: 4_000, parallel: true, staggerMs: 2_000 };
+/** A saved area older than this is scanned again when you are back there. */
+const RESCAN_MS = 86400_000;
+const rescanned = new Set<string>();
 function loadArea(lat: number, lng: number, miles: number): Promise<void> {
   const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
   if (!inflight.has(key)) {
@@ -120,8 +148,13 @@ async function ensureArea(daily: { lat: number; lng: number; miles: number }[], 
   await restore();
   const have = areas.find(covers);
   if (have) {
-    // On the phone from an earlier visit: show it now, and reload it quietly once it is a week old.
-    if (have.fetchedAt && Date.now() - have.fetchedAt > STALE_MS) loadArea(have.lat, have.lng, have.miles).catch(() => {});
+    // On the phone from an earlier visit: show it now.
+    // On arriving, a copy more than a day old is reloaded (once per visit), and the list searches again when it lands.
+    const key = `${have.lat.toFixed(2)},${have.lng.toFixed(2)}`;
+    if (have.fetchedAt && Date.now() - have.fetchedAt > RESCAN_MS && !rescanned.has(key)) {
+      rescanned.add(key);
+      loadArea(have.lat, have.lng, have.miles).then(() => window.dispatchEvent(new Event(PLACES_MORE_EVENT))).catch(() => {});
+    }
     return null;
   }
   // The edge cache first (one OpenStreetMap query per map square for everybody); if it doesn't answer, ask OpenStreetMap ourselves.
@@ -146,8 +179,8 @@ const knownVenues = new Map<string, BeerVenue>();
 export const staticApi = {
   auth: async (_pass: string) => ({ ok: true }),
   items: async (p: { category?: Category; mode: Mode; maxMiles?: number; search?: string; openNow?: boolean }): Promise<PricedItem[]> => {
-    const prof = profile();
-    if (!regionOf(prof.homeZip).weedLegal) return []; // no legal shops to show there
+    const prof = located();
+    if (!cityRules().weedLegal) return []; // no legal shops to show there
     const s = await weed();
     return rankItems(s.products, new Map(s.stores.map((x) => [x.id, x])), s.deals, overrides(), prof,
       { category: p.category, mode: p.mode, maxMiles: p.maxMiles ?? prof.radiusMiles, search: p.search, openNow: p.openNow, limit: 200 }).slice(0, 200);
@@ -189,7 +222,7 @@ export const staticApi = {
   beer: {
     venues: async (q: BeerQuery): Promise<{ venues: RankedVenue[]; loading: string | null; pricing?: { total: number; checked: number; running: boolean } }> => {
       const idx = await beerIndex();
-      const lat = Number.isFinite(q.lat) ? q.lat : profile().lat, lng = Number.isFinite(q.lng) ? q.lng : profile().lng;
+      const lat = Number.isFinite(q.lat) ? q.lat : located().lat, lng = Number.isFinite(q.lng) ? q.lng : located().lng;
       // The squares around you that exist in the daily data (nearest first), read in parallel.
       const dist = (id: string) => { const b = tileBounds(id); return haversineMiles(lat, lng, (b.south + b.north) / 2, (b.west + b.east) / 2); };
       const exists = new Set(idx.tiles);
@@ -227,16 +260,17 @@ export const staticApi = {
     /** Kept on this phone; with shared reports switched on (VITE_REPORTS_URL) it is also sent to everyone's list. */
     report: async (r: BeerReport): Promise<BeerPrice> => {
       const price = Number(r.price);
-      if (!r.item?.trim() || !(price > 0 && price < 100)) throw new Error('Need a beer name and a price');
+      const problem = reportProblem(r.item, price, r.currency);
+      if (problem) throw new Error(problem);
       const p: BeerPrice = {
         id: `user:${crypto.randomUUID()}`, venueId: r.venueId, item: r.item.trim().slice(0, 60), price: Math.round(price * 100) / 100,
-        ...(r.currency === 'EUR' ? { currency: 'EUR' as const } : {}), // set from the place's location by the report form
+        ...(r.currency && r.currency !== 'USD' ? { currency: r.currency } : {}), // fixed by the place, or chosen in the report form
         size: r.size, kind: r.kind, days: r.days, start: r.start, end: r.end, source: 'user', snippet: r.note?.trim() || undefined,
         reportedAt: new Date().toISOString(),
       };
       // Shared reports on: the service takes it first. A firm "no" (links in the note...) is shown to the person instead of
       // being kept; busy or offline keeps it on this phone and sends it on a later visit.
-      const venue = reportsEnabled ? knownVenues.get(r.venueId) : undefined;
+      const venue = reportsEnabled && canShare(p.currency) ? knownVenues.get(r.venueId) : undefined;
       if (venue) {
         const sent = await shareReport(p, venue.lat, venue.lng);
         if (sent.status === 'rejected') throw new Error(sent.message);
