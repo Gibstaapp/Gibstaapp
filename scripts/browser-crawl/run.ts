@@ -34,7 +34,11 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 // Two lists: places the Worker read but could not finish (JavaScript sites, PDF menus), and places in squares people searched that
 // nobody has read yet (the free route to new areas: the Worker only records the search, this job does the reading).
 const needing = (await call<{ venues: BeerVenue[] }>(`/admin/needs-browser?limit=${limit}`)).venues;
-const fresh = await call<{ venues: BeerVenue[]; tiles: Record<string, string>; neverRead?: string[] }>(`/admin/unread?limit=${limit}`);
+// Only as many from the queue as there is room for: places the queue hands out are claimed, and one that is cut after being claimed would not be read.
+const room = limit - needing.length;
+const fresh = room > 0
+  ? await call<{ venues: BeerVenue[]; tiles: Record<string, string>; neverRead?: string[] }>(`/admin/unread?limit=${room}`)
+  : { venues: [] as BeerVenue[], tiles: {} as Record<string, string>, neverRead: [] as string[] };
 const seen = new Set(needing.map((v) => v.id));
 const venues = [...needing, ...fresh.venues.filter((v) => !seen.has(v.id))].slice(0, limit);
 const tiles: Record<string, string> = Object.fromEntries(venues.filter((v) => fresh.tiles[v.id]).map((v) => [v.id, fresh.tiles[v.id]]));
