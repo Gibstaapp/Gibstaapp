@@ -1,4 +1,5 @@
-import OpeningHours from 'opening_hours';
+import type OpeningHours from 'opening_hours';
+import { parseWeek, stateAndNext, steadyClock } from './fast-hours.ts';
 import type { OpenStatus } from '@gib/shared';
 
 /**
@@ -11,6 +12,17 @@ const NOMINATIM_GR = { lat: 37.98, lon: 23.73, address: { country_code: 'gr', st
 export const inGreece = (w?: { lat: number; lng: number }) => !!w && w.lat > 34.5 && w.lat < 42 && w.lng > 19 && w.lng < 30;
 const cache = new Map<string, OpeningHours | null>();
 
+// The opening_hours library is about 1.2 MB, so the website loads it as a separate file (see ensureHoursLibrary) and the
+// small reader in fast-hours.ts answers plain hours without it. Until it has loaded, an unusual string is "unknown", never open or closed.
+let OH: (new (value: string, nominatim: unknown) => OpeningHours) | null = null;
+let loading: Promise<void> | null = null;
+export function ensureHoursLibrary(): Promise<void> {
+  return (loading ??= import('opening_hours').then((m) => { OH = ((m as { default?: unknown }).default ?? m) as typeof OH; }).catch((e) => { loading = null; throw e; }));
+}
+// On the server (scripts, tests) there is no page to keep light: load it before anything else runs.
+if (typeof document === 'undefined') await ensureHoursLibrary();
+let missed = false; // an answer was skipped because the library was not loaded yet: do not remember it
+
 /** "Closing soon" = open, and closes within this many minutes. */
 export const CLOSING_SOON_MINUTES = 60;
 
@@ -18,8 +30,9 @@ function parse(value: string, where?: { lat: number; lng: number }): OpeningHour
   const gr = inGreece(where);
   const key = `${gr ? 'gr' : 'us'}|${value}`;
   if (cache.has(key)) return cache.get(key)!;
+  if (!OH) { missed = true; return null; }
   let oh: OpeningHours | null = null;
-  try { oh = new OpeningHours(value, (gr ? NOMINATIM_GR : NOMINATIM) as any); } catch { oh = null; }
+  try { oh = new OH(value, (gr ? NOMINATIM_GR : NOMINATIM) as any); } catch { oh = null; }
   cache.set(key, oh);
   return oh;
 }
@@ -60,8 +73,9 @@ export function openStateDetail(value: string | undefined, now = new Date(), whe
   const key = `${inGreece(where) ? 'gr' : 'us'}|${value}`;
   const hit = stateCache.get(key);
   if (hit) return hit;
+  missed = false;
   const fresh = computeOpenState(value, now, where);
-  stateCache.set(key, fresh);
+  if (!missed) stateCache.set(key, fresh);
   return fresh;
 }
 let stateMinute = 0;
@@ -69,13 +83,21 @@ const stateCache = new Map<string, OpenStatus & { minsLeft?: number | null }>();
 
 function computeOpenState(value: string, now: Date, where?: { lat: number; lng: number }): OpenStatus & { minsLeft?: number | null } {
   if (/^24\/7$/.test(value.trim())) return { isOpen: true, label: 'Open 24/7', minsLeft: null };
-  const oh = parse(value, where);
-  if (!oh) return { isOpen: null };
   try {
-    const isOpen = oh.getState(now);
-    // Always give the search an end: without one, some hours (e.g. "Th-Fr 17:30+; Sa 17:00+ || \"by appointment\"")
-    // make the library loop forever, which froze the whole beer page on phones.
-    const next = oh.getNextChange(now, new Date(now.getTime() + 8 * 24 * 3600_000)) as Date | undefined;
+    let isOpen: boolean, next: Date | undefined;
+    // Plain hours (most places) are read by the small fast reader; anything unusual by the library.
+    const week = steadyClock(now) ? parseWeek(value) : null;
+    if (week) {
+      const r = stateAndNext(week, now);
+      isOpen = r.isOpen; next = r.next ?? undefined;
+    } else {
+      const oh = parse(value, where);
+      if (!oh) return { isOpen: null };
+      isOpen = oh.getState(now);
+      // Always give the search an end: without one, some hours (e.g. "Th-Fr 17:30+; Sa 17:00+ || \"by appointment\"")
+      // make the library loop forever, which froze the whole beer page on phones.
+      next = oh.getNextChange(now, new Date(now.getTime() + 8 * 24 * 3600_000)) as Date | undefined;
+    }
     if (!next) return { isOpen, label: isOpen ? 'Open 24/7' : 'Closed', minsLeft: null };
     const minsLeft = (next.getTime() - now.getTime()) / 60_000;
     const sameDay = next.toDateString() === now.toDateString() || minsLeft < 12 * 60;

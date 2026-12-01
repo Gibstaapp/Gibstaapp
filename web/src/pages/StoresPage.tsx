@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { openState, wallClockIn, STORE_TIME_ZONE } from '../../../server/src/hours.ts';
+import { openState, wallClockIn, STORE_TIME_ZONE, ensureHoursLibrary } from '../../../server/src/hours.ts';
 import { OpenBadge } from '../components/Place.tsx';
 import type { StoreOverride, UserProfile } from '@gib/shared';
 import { api, type StoreRow } from '../api.ts';
@@ -30,7 +30,7 @@ function TriSelect({ label, detected, value, onChange }: { label: string; detect
 export default function StoresPage({ profile, onProfile }: { profile: UserProfile; onProfile: (p: UserProfile) => void }) {
   const [rows, setRows] = useState<StoreRow[] | null>(null);
   const [filter, setFilter] = useState('');
-  const load = () => api.stores().then(setRows);
+  const load = () => Promise.all([api.stores(), ensureHoursLibrary().catch(() => {})]).then(([r]) => setRows(r));
   useEffect(() => { load(); }, []);
 
   const update = async (row: StoreRow, patch: Partial<StoreOverride>) => {

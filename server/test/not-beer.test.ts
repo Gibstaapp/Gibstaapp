@@ -33,3 +33,8 @@ describe('soft drinks, wine and cocktails are not beer', () => {
     expect(parseEuroPrices('ΑΛΦΑ FREE 330ml 2,30 €', false)).toEqual([]);
   });
 });
+
+describe('cocktails and offer lines seen in the first overnight run', () => {
+  it.each(['Mink Julep', 'Bottomless Bloody Marys*', 'BEACHCOMBER —', 'VOLCANO —', 'Make it a Pitcher for'])('%s is not a beer', (n) => { expect(isNotBeer(n)).toBe(true); });
+  it.each(['Hazy IPA', 'Mint Julep Sour Ale', 'Pilsner - 16oz', 'Bloody Mary Gose'])('%s stays a beer', (n) => { expect(isNotBeer(n)).toBe(false); });
+});

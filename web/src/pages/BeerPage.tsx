@@ -1,7 +1,8 @@
-import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BEER_STATUS_SOURCES, CURRENCIES, CURRENCY_SYMBOL, DRINKS, fixedCurrencyAt, isCurrency, distanceChoices, fmtDistance, type BeerPrice, type BeerSort, type BeerVenueKind, type Currency, type DrinkCategory, type OpenStatus, type RankedVenue, type UserProfile } from '@gib/shared';
 import { snapTo, useRegion } from '../region.ts';
 import { money, venueOpen } from '../beerFormat.ts';
+import { LoadGuard, lazyPage } from '../components/LazyGuard.tsx';
 import { api, STATIC } from '../api.ts';
 import { canShare, isMyReport, reportsEnabled } from '../reportsApi.ts';
 import { PLACES_MORE_EVENT } from '../placesApi.ts';
@@ -94,7 +95,7 @@ function VenueCard({ r, rank, onOpen, onPointMe }: { r: RankedVenue; rank: numbe
 const NEW_AREA_MILES = 5;
 
 // The map library is large: it is only downloaded when someone opens the Map view.
-const BeerMap = lazy(() => import('../components/BeerMap.tsx'));
+const BeerMap = lazyPage(() => import('../components/BeerMap.tsx'));
 
 export default function BeerPage({ profile, top }: { profile: UserProfile; top: ReactNode }) {
   const [kind, setKind] = useState<BeerVenueKind | 'all'>(() => (pref.get('gib.beer.kind') as BeerVenueKind) || 'all');
@@ -309,7 +310,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       )}
 
       {/* The map only opens once there is something to show (or the search is over): never an empty map while places load. */}
-      {list && view === 'map' && (list.length > 0 || !loadingNote) && <Suspense fallback={<div className="p-6 text-center text-sm text-zinc-400">Loading the map…</div>}><BeerMap list={list} fix={fix} searchedAt={at} picked={!!area} busy={searchingArea} onPick={setDetail} onSearchHere={(c) => { setSearchingArea(true); setArea(c); }} onBack={() => { setArea(null); setSearchingArea(false); }} /></Suspense>}
+      {list && view === 'map' && (list.length > 0 || !loadingNote) && <LoadGuard><Suspense fallback={<div className="p-6 text-center text-sm text-zinc-400">Loading the map…</div>}><BeerMap list={list} fix={fix} searchedAt={at} picked={!!area} busy={searchingArea} onPick={setDetail} onSearchHere={(c) => { setSearchingArea(true); setArea(c); }} onBack={() => { setArea(null); setSearchingArea(false); }} /></Suspense></LoadGuard>}
 
       {detail && <VenueSheet r={detail} onClose={() => setDetail(null)} onChanged={() => refreshDetail(detail.venue.id)}
         onCompass={() => pointAt(detail.venue.id)} />}

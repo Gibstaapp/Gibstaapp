@@ -71,7 +71,7 @@ const neverRead = new Set(fresh.neverRead ?? []);
 // they are simply picked up again by a later round.
 const tried = venues.filter((v) => money(v) && !closed.has(v.id)).length;
 const offline = tried >= 10 && read.size < tried * 0.25;
-if (offline) console.log(`  only ${read.size} of ${tried} places answered: the connection was probably down, so none are marked as unreachable`);
+if (offline) console.log(`  only ${read.size} of ${tried} places answered: the connection was probably down (offline), so none are marked as unreachable`);
 const results: Record<string, { prices: BeerPrice[]; happyHours: HappyHour[]; status: string }> = {};
 let withBeer = 0, withAny = 0, beerPrices = 0, happyHours = 0;
 for (const v of venues) {
@@ -99,3 +99,7 @@ for (let i = 0; i < ids.length; i += BATCH) {
 console.log(`\nbrowser crawl: ${venues.length} places asked for, ${ids.length} read (${venues.length - ids.length} did not answer and were left as they were), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 console.log(`  ${withAny} now have a beer price or happy hour (${withBeer} with a beer price): ${beerPrices} beer prices, ${happyHours} happy hours`);
 console.log(`  the Worker accepted ${accepted} places and dropped ${dropped} items`);
+// Nothing new from the queue (only a place that keeps needing a browser): tell loop.ts to wait instead of starting the next round at once.
+if (!fresh.venues.length) process.exit(3);
+// Leave explicitly: a leftover browser or OCR worker kept one round alive for 75 minutes (loop.ts had to kill it).
+process.exit(0);
