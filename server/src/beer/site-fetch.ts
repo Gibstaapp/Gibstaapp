@@ -1,7 +1,7 @@
 import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
 import { htmlToText } from './extract.ts';
 import { looksLikeVenue } from './hints.ts';
-import { extractSiteHours } from './site-hours.ts';
+import { pageHours } from './text-hours.ts';
 import { looksLikeMenu, readDocs, type SiteDoc } from './site-docs.ts';
 import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, siteLinks } from './site-links.ts';
 
@@ -19,7 +19,7 @@ import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, si
  * read from an older version counts as stale: it is still served at once, and re-read in the background, so a parser fix reaches
  * places that were already read instead of waiting a week for their results to expire.
  */
-export const READER_VERSION = 3; // 3: happy-hour sections, cocktail and wine prices
+export const READER_VERSION = 4; // 4: plain-text opening hours; 3: happy-hour sections, cocktail and wine prices
 
 export type SiteStatus =
   | 'ok'           // read; `found` says whether it held anything
@@ -158,6 +158,6 @@ export async function readSite(venue: BeerVenue, fetchFn: FetchLike, opts: SiteO
 
   const docs: SiteDoc[] = pages.map(([url, html]) => { const text = htmlToText(html); return { url, text, menu: looksLikeMenu(url, text) }; });
   const read = readDocs(venue, docs, { eur: !!opts.eur, deep: false, now: opts.now ?? new Date().toISOString() });
-  const openingHours = pages.map(([, h]) => extractSiteHours(h)).find((h) => !!h) ?? undefined; // the homepage first
+  const openingHours = pages.map(([, h]) => pageHours(h)).find((h) => !!h) ?? undefined; // the homepage first
   return { status: 'ok', prices: read.prices, happyHours: read.happyHours, found: read.found, pagesRead: pages.length, needsBrowser, openingHours };
 }
