@@ -14,8 +14,9 @@ import { gatePlace, type Gated, type OverturePlaceRow } from '../../server/src/b
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(here, '../../server/overture-places.json');
-// The cities of LAUNCH_AREAS (server/src/beer/refresh.ts) and the home area. Pass --area to cover another city.
-const DEFAULT_AREAS = ['32.8566,-117.2091,25', '47.6062,-122.3321,15', '40.7306,-73.9352,20', '37.9838,23.7275,25'];
+// San Diego and Seattle. New York would add about 5,700 places (its daily crawl would nearly double) and Athens passes the gate
+// with none: add them with --area (40.7306,-73.9352,20 and 37.9838,23.7275,25) once the daily run's time allows.
+const DEFAULT_AREAS = ['32.8566,-117.2091,25', '47.6062,-122.3321,15'];
 const PERMISSIVE = ['CDLA-Permissive-2.0', 'CDLA-Permissive-1.0', 'Apache-2.0', 'CC0-1.0', 'MIT', 'CC-BY-4.0'].map((l) => `'${l}'`).join(',');
 
 const args = process.argv.slice(2);
