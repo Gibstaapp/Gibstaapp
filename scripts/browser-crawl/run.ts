@@ -1,0 +1,69 @@
+import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
+import { crawlVenueSites } from '../../server/src/beer/websites.ts';
+
+/**
+ * Read, with a real browser, the places the Worker could not read with plain fetch (sites built by JavaScript, PDF menus),
+ * and send what was found back to the Worker so the next phone gets it. See worker/src/admin.ts and README.md next to this.
+ *
+ *   ADMIN_KEY=... npx tsx scripts/browser-crawl/run.ts --worker https://<the worker> [--limit 100]
+ *
+ * The key is read from the ADMIN_KEY environment variable (preferred) or --key. It is only ever sent in the X-Admin-Key
+ * header of the two requests below; it is never printed.
+ */
+const args = process.argv.slice(2);
+const flag = (name: string): string | undefined => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
+
+const worker = (flag('worker') ?? process.env.REPORTS_URL ?? '').trim().replace(/\/+$/, '');
+const key = process.env.ADMIN_KEY ?? flag('key') ?? '';
+const limit = Math.min(300, Math.max(1, Math.floor(Number(flag('limit') ?? 100)) || 100));
+const BATCH = 50;
+
+if (!/^https?:\/\//.test(worker) || !key) {
+  console.error('usage: ADMIN_KEY=... npx tsx scripts/browser-crawl/run.ts --worker https://<the worker> [--limit 100]');
+  console.error('       (the Worker address can also come from REPORTS_URL, the key from --key; prefer the environment variable)');
+  process.exit(2);
+}
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  // Errors say what happened but never repeat the request headers.
+  const res = await fetch(`${worker}${path}`, { ...init, headers: { 'X-Admin-Key': key, ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
+  if (!res.ok) throw new Error(`${init.method ?? 'GET'} ${path} -> ${res.status}${res.status === 404 ? ' (is ADMIN_KEY set on the Worker, and the schema up to date?)' : res.status === 403 ? ' (wrong admin key?)' : ''}`);
+  return res.json() as Promise<T>;
+}
+
+const { venues } = await call<{ venues: BeerVenue[] }>(`/admin/needs-browser?limit=${limit}`);
+console.log(`${venues.length} places need a browser`);
+if (!venues.length) process.exit(0);
+
+const t0 = Date.now();
+// PDFs on (menus), a real browser for JavaScript sites, OCR for menus that are only pictures.
+const r = await crawlVenueSites(venues, (m) => console.log(`  ${m}`), 4, 'USD', { renderPages: 200, ocrPages: 60 });
+
+// Only places the crawler really read are sent: a site that did not answer today must not wipe what is stored.
+const read = new Set(r.readIds);
+const closed = new Set(r.closedIds);
+const results: Record<string, { prices: BeerPrice[]; happyHours: HappyHour[]; status: string }> = {};
+let withBeer = 0, withAny = 0, beerPrices = 0, happyHours = 0;
+for (const v of venues) {
+  if (closed.has(v.id)) { results[v.id] = { prices: [], happyHours: [], status: 'closed' }; continue; }
+  if (!read.has(v.id)) continue;
+  const prices = r.prices.filter((p) => p.venueId === v.id);
+  const hh = r.happyHours.filter((h) => h.venueId === v.id);
+  const beer = prices.filter((p) => p.category !== 'food').length;
+  results[v.id] = { prices, happyHours: hh, status: 'ok' };
+  if (beer) withBeer++;
+  if (beer || hh.length) withAny++;
+  beerPrices += beer; happyHours += hh.length;
+}
+
+let accepted = 0, dropped = 0;
+const ids = Object.keys(results);
+for (let i = 0; i < ids.length; i += BATCH) {
+  const part = Object.fromEntries(ids.slice(i, i + BATCH).map((id) => [id, results[id]]));
+  const out = await call<{ accepted: number; dropped: number }>('/admin/ingest', { method: 'POST', body: JSON.stringify({ results: part }) });
+  accepted += out.accepted; dropped += out.dropped;
+}
+
+console.log(`\nbrowser crawl: ${venues.length} places asked for, ${ids.length} read (${venues.length - ids.length} did not answer and were left as they were), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+console.log(`  ${withAny} now have a beer price or happy hour (${withBeer} with a beer price): ${beerPrices} beer prices, ${happyHours} happy hours`);
+console.log(`  the Worker accepted ${accepted} places and dropped ${dropped} items`);
