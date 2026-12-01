@@ -32,7 +32,7 @@ on:
       city:
         description: 'Which city to refresh (each has its own refresh)'
         type: choice
-        options: [all, san-diego, new-york, athens]
+        options: [all, san-diego, new-york, athens, los-angeles, san-francisco, seattle, mammoth]
         default: all
 
 permissions:
@@ -92,6 +92,14 @@ jobs:
             echo "refresh=newyork" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "0 13 * * *" ] || { [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "san-diego" ]; }; then
             echo "refresh=sandiego" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "los-angeles" ]; then
+            echo "refresh=losangeles" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "san-francisco" ]; then
+            echo "refresh=sanfrancisco" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "seattle" ]; then
+            echo "refresh=seattle" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "mammoth" ]; then
+            echo "refresh=mammoth" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.inputs.refresh }}" = "true" ]; then
             echo "refresh=true" >> "$GITHUB_OUTPUT"
           elif curl -sf "$SITE_URL/data/weed.json" -o /dev/null || curl -sf "$PC_DATA_URL/weed.json" -o /dev/null; then
@@ -121,11 +129,11 @@ jobs:
           PC_DATA_URL: ${{ env.PC_DATA_URL }}
 
       - name: Install browser for scraping
-        if: steps.mode.outputs.refresh == 'true' || steps.mode.outputs.refresh == 'sandiego' || steps.mode.outputs.refresh == 'newyork'
+        if: steps.mode.outputs.refresh == 'true' || steps.mode.outputs.refresh == 'sandiego' || steps.mode.outputs.refresh == 'newyork' || steps.mode.outputs.refresh == 'losangeles' || steps.mode.outputs.refresh == 'sanfrancisco' || steps.mode.outputs.refresh == 'seattle' || steps.mode.outputs.refresh == 'mammoth'
         run: npx playwright install --with-deps chromium
 
       - name: Refresh prices and export data
-        if: steps.mode.outputs.refresh == 'true' || steps.mode.outputs.refresh == 'sandiego' || steps.mode.outputs.refresh == 'newyork'
+        if: steps.mode.outputs.refresh == 'true' || steps.mode.outputs.refresh == 'sandiego' || steps.mode.outputs.refresh == 'newyork' || steps.mode.outputs.refresh == 'losangeles' || steps.mode.outputs.refresh == 'sanfrancisco' || steps.mode.outputs.refresh == 'seattle' || steps.mode.outputs.refresh == 'mammoth'
         working-directory: server
         run: |
           mkdir -p data
