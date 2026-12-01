@@ -18,6 +18,39 @@ the phone exactly as they do now.**
   Addresses are stored only as a salted hash.
 - **Reports expire after 90 days.** A nightly job deletes old and removed rows.
 
+## The second job: an edge cache for OpenStreetMap places (`GET /places`)
+
+Places for areas the daily data doesn't cover come from OpenStreetMap's free, volunteer-run servers. Without this, every
+phone opening the app in such a place asks them itself: a thousand phones in one city are a thousand identical
+queries, which is how an app gets blocked. With this, each map square (`shared/tiles.ts`, 0.1 degree, about 7 miles)
+is fetched **once** and served to everybody.
+
+- **Three layers, nearest first:** Cloudflare's edge cache, then the D1 table `places`, then OpenStreetMap.
+- **Fresh for 14 days.** From 14 to 60 days a square is answered at once while **one** background refresh runs (a phone
+  never waits for a refresh). Older than 60 days counts as missing; after 90 days the nightly job deletes it.
+- **A thousand phones, one query.** A lease row in D1 is taken with one atomic statement; phones that find a square
+  already being fetched wait for that answer (up to about 20 s) instead of asking again.
+- **Failures are never cached.** If OpenStreetMap is slow or busy the square comes back in `pending` and the phone
+  tries again later (or uses the map servers directly).
+- **Costs are capped:** at most 3 cold squares per request, 40 cold fetches per network address per hour, 3000 per UTC
+  day in all. Squares that are already cached are always served, whatever the caps have refused. The limits are in
+  one place: `PLACE_LIMITS` in `src/places.ts`.
+- **Only places whose own position is inside the square** are kept for it (no restaurants), so squares never overlap.
+
+Nothing new to set up: it is the same Worker, the same database and the same secrets.
+
+### If you already deployed the reports Worker
+
+Two steps, once (the schema file is written so that running it again changes nothing that exists):
+
+```
+cd worker
+npx wrangler d1 execute gibstaapp-reports --remote --file=schema.sql
+npx wrangler deploy
+```
+
+Without the first step `/places` answers with an error, because its tables do not exist yet. `/reports` keeps working.
+
 ## Going live (once, about 10 minutes)
 
 You need a free Cloudflare account. Run these from the `worker` folder.
@@ -66,12 +99,31 @@ To find a report's id, ask for the map square it is in (`https://YOUR-WORKER-ADD
 like `328_-1173`); every report in the answer has its `id`, which starts with `user:`.
 Reporters can remove their own reports from the app.
 
-## Trying it on your PC first
+## Trying it on your PC first (no account needed)
 
-`npx wrangler dev --port 8790` runs the Worker locally with a local database (run
-`npx wrangler d1 execute gibstaapp-reports --local --file=schema.sql` once first). Build the website with
-`VITE_REPORTS_URL=http://localhost:8790` to point it there. Local pages (`localhost`) are always allowed to call it.
-(Port 8790 so it doesn't clash with the PC server on 8787.)
+```
+npx tsx worker/dev.ts
+```
+
+runs the **same Worker code** (reports and places, including real OpenStreetMap queries) on `http://127.0.0.1:8790`.
+The database is a SQLite file in your temp folder standing in for D1 (the file keeps the data between runs), the
+cache is in memory, and background work just runs. Build the website with `VITE_REPORTS_URL=http://localhost:8790` to
+point it there. Local pages (`localhost`) are always allowed to call it.
+
+| Environment variable | Default | |
+|---|---|---|
+| `PORT` | `8790` | (so it doesn't clash with the PC server on 8787) |
+| `HOST` | `127.0.0.1` | `0.0.0.0` lets a phone on the same Wi-Fi reach it |
+| `DB_FILE` | `<temp folder>/gibstaapp-worker-dev.db` | delete the file to start empty |
+| `IP_SALT`, `ADMIN_KEY` | a dev-only salt, no admin | as in the real Worker |
+| `ALLOWED_ORIGINS` | none | a website allowed to call it, e.g. a test link: `ALLOWED_ORIGINS=https://xxxx.trycloudflare.com` |
+
+To test from a phone, put a tunnel in front of it (`tools/cloudflared.exe tunnel --url http://localhost:8790`), build the
+website with `VITE_REPORTS_URL=<the tunnel address>`, and start the dev server with `ALLOWED_ORIGINS=<the website's
+own address>`.
+
+`npx wrangler dev --port 8790` also works, with a local database (run
+`npx wrangler d1 execute gibstaapp-reports --local --file=schema.sql` once first).
 
 ## The API
 
@@ -80,6 +132,7 @@ Reporters can remove their own reports from the app.
 | `POST /reports` | Body: `{ id, venueId, lat, lng, item, price, currency?, size?, kind?, days?, start?, end?, note? }`, header `X-Device-Id`. Returns `{ report, token }`. The same `id` again returns the same answer and adds nothing. |
 | `GET /reports?tiles=a,b,c` | Live reports in up to 25 map squares: `{ reports: BeerPrice[] }`. |
 | `DELETE /reports/:id` | `Authorization: Bearer <token>` (the reporter) or `X-Admin-Key` (you). |
+| `GET /places?tiles=a,b,c` | OpenStreetMap places in up to 12 map squares (listed nearest first): `{ tiles: { "<square>": { venues: BeerVenue[], fetchedAt } }, pending: ["<square>", ...] }`. `pending` squares could not be delivered yet; ask again. |
 | `GET /health` | `{ ok: true }` |
 
 A report is a normal `BeerPrice` with `source: 'user'`, so the ranking in the app is unchanged.

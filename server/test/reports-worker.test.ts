@@ -1,41 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { handle, purge, LIMITS, type CacheLike, type D1Database, type Env } from '../../worker/src/index.ts';
+import { handle, purge, LIMITS, type Env } from '../../worker/src/index.ts';
+import { applySchema, d1FromSqlite, memoryCache } from '../../worker/src/d1-node.ts';
 import { tileId } from '../../shared/tiles.ts';
 
-// The Worker runs against Cloudflare's D1, which is SQLite. Here a tiny adapter puts node:sqlite behind the same calls.
-const schema = readFileSync(new URL('../../worker/schema.sql', import.meta.url), 'utf8');
-
+// The Worker runs against Cloudflare's D1, which is SQLite: worker/src/d1-node.ts puts node:sqlite behind the same calls.
 function makeEnv(extra: Partial<Env> = {}) {
   const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(schema);
+  applySchema(sqlite);
   const queries: string[] = [];
-  const DB: D1Database = {
-    prepare(sql) {
-      queries.push(sql);
-      const st = sqlite.prepare(sql);
-      let args: unknown[] = [];
-      const self = {
-        bind(...v: unknown[]) { args = v; return self; },
-        async first<T>() { return ((st.get(...(args as never[])) as T | undefined) ?? null); },
-        async all<T>() { return { results: st.all(...(args as never[])) as T[], success: true, meta: {} }; },
-        async run() { const r = st.run(...(args as never[])); return { success: true, meta: { changes: Number(r.changes) } }; },
-      };
-      return self;
-    },
-  };
-  const env: Env = { DB, IP_SALT: 'test-salt', ADMIN_KEY: 'admin-secret-key', ...extra };
+  const env: Env = { DB: d1FromSqlite(sqlite, (sql) => queries.push(sql)), IP_SALT: 'test-salt', ADMIN_KEY: 'admin-secret-key', ...extra };
   return { env, sqlite, queries, tileReads: () => queries.filter((q) => q.startsWith('SELECT tile, json')).length };
-}
-
-function memoryCache(): CacheLike {
-  const m = new Map<string, string>();
-  return {
-    async match(k) { const v = m.get(k); return v === undefined ? undefined : new Response(v); },
-    async put(k, r) { m.set(k, await r.text()); },
-    async delete(k) { return m.delete(k); },
-  };
 }
 
 const NOW = Date.UTC(2026, 10, 30, 20, 0);
