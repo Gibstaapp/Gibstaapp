@@ -8,7 +8,7 @@ import { haversineMiles } from '../pricing/engine.ts';
 import { fetchOsmVenues } from './osm.ts';
 import { crawlVenueSites, deepCrawl } from './websites.ts';
 import { applyWebsiteHints, type HintsFile, type WebsiteHint } from './hints.ts';
-import { mergeOverture, type Gated } from './overture.ts';
+import { keepKnown, mergeOverture, type Gated } from './overture.ts';
 import { inGreece } from '../hours.ts';
 
 /**
@@ -115,7 +115,7 @@ export function applySeed() {
   if (hinted.length) beerRepo.upsertVenues(hinted);
   // Overture-only places: added unless OpenStreetMap lists the same place; dropped as soon as it does.
   const over = mergeOverture(beerRepo.venues(), loadOverturePlaces());
-  if (over.add.length) beerRepo.upsertVenues(over.add);
+  if (over.add.length) beerRepo.upsertVenues(keepKnown(over.add, beerRepo.venues())); // keeps the hours read from their own websites
   if (over.remove.length) beerRepo.removeVenues(over.remove);
 }
 
