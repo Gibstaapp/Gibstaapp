@@ -5,6 +5,8 @@
  * snippet so people can judge it themselves.
  */
 
+import { isNotBeer, trimSoftDrink } from './not-beer.ts';
+
 export interface FoundWindow { days: number[]; start: string; end: string; text: string }
 export interface FoundPrice { item: string; price: number; size?: string; happyHour: boolean; text: string }
 /** A food price or deal. withBeer = comes with a beer ("Da Beef + craft beer $14"); addOn = "+$2" on top of something. */
@@ -172,6 +174,9 @@ export function parsePrices(text: string, happyHour: boolean): FoundPrice[] {
     clean = clean.replace(/^(?:bottles|cans|beers)\s+(?=\S)/i, '');
     // On a regular menu a lone "Beer(s)" / "Draft" / "IPA" names nothing you could order.
     if (!happyHour && /^(beers?|drafts?|draughts?|ipas?|lagers?|ales?|pilsners?|stouts?)$/i.test(clean)) return;
+    // Soft drinks, water, wine, cocktails: "Water Bottle $2" reads like a beer's name and price, but isn't one.
+    clean = trimSoftDrink(clean);
+    if (isNotBeer(clean, text.slice(Math.max(0, at - 80), at + item.length + 10))) return;
     // A bare "Can" or "Bottles" says nothing, and "Beer Mondays" is the name of the special, not the beer.
     if (/^(cans?|bottles?)$/i.test(clean) || /\b(mon|tues|wednes|thurs|fri|satur|sun)days?$/i.test(clean)) return;
     if (out.some((o) => o.price === price && o.item.toLowerCase() === clean.toLowerCase())) return;
@@ -288,7 +293,7 @@ export function parseEuroPrices(text: string, happyHour: boolean): FoundPrice[] 
     const price = euNum(raw);
     if (!(price >= 1.5 && price <= 15)) return;
     const ctx = text.slice(Math.max(0, at - 20), at + len + 20);
-    if (EU_NOT_BEER.test(item) || EU_NOT_BEER.test(text.slice(at, at + len))) return;
+    if (EU_NOT_BEER.test(item) || EU_NOT_BEER.test(text.slice(at, at + len)) || isNotBeer(item.trim())) return;
     if (/\d\s?(?:€|eur)\s?\/\s?\d|\d\s?\/\s?\d+\s?(?:€|eur)/i.test(ctx)) return;    // "4€ / 5€": which size is which? skip
     if (/\b(off|έκπτωση|discount|\+)\s*$/i.test(text.slice(Math.max(0, at - 12), at))) return;
     // An item name never spans sentences ("…aromas and flavors. Ale 330ml €7.50" -> "Ale").
@@ -348,6 +353,10 @@ const goodFoodName = (name: string) => !/,|•|\.{2,}|~~|§/.test(name) && !/^(?
 const BEER_HEAD = /\b(?:beers?|brews|drafts?|draughts?|on tap|taps|bottles? (?:&|and) cans|cans (?:&|and) bottles|ipas|lagers|ales)\b/i;
 const FOOD_HEAD = new RegExp(String.raw`\b(?:${FOOD_WORD}|food|kitchen|eats|mains|sides|starters|small plates|shareables|snacks|lunch|dinner|brunch|breakfast|combos?|specials|beef (?:&|and) sausage|soup (?:&|and) salad)\b`, 'i');
 const OTHER_HEAD = /\b(?:soft drinks|non[- ]?alcoholic|beverages|drinks|sodas?|coffee|tea|wines?|cocktails?|spirits|whiske?ys?|liquor|desserts?|sweets|contact|hours|about|location|events|catering|gift cards?)\b/i;
+/** A name ending in a beer style: "Left Hand Milk Stout" is beer, whatever other words it has. */
+const BEER_STYLE_END = /\b(?:ale|ipa|lager|pilsner|pils|stout|porter)\s*$/i;
+/** Sold to take home or not a drink at all: never a beer price, whatever style it names. */
+const PACK_ITEM = /\b(?:to go|six[- ]?pack|6[- ]?pack|growler|crowler|keg|merch|t-?shirt|glass(?:ware)?|refills?)\b/i;
 const NA_RE = /\b(?:athletic|non[- ]?alc\w*|alcohol[- ]free|n\/a|na beer|0\.0)\b/i;
 const PRICE_LINE = /^(add\s+|\+\s*)?\$\s?(\d{1,3}(?:\.\d{2})?)\b\s*(.*)$/i;
 const INLINE = /^(.{2,70}?)\s*[.\-–:…·]*\s*(\+)?\$\s?(\d{1,3}(?:\.\d{2})?)\b\s*(.*)$/;
@@ -373,7 +382,7 @@ export function parseMenuSections(text: string): { beer: FoundPrice[]; food: Fou
   let hhSection = false;
   let nameOnOwnLine = false;
   const add = (rawName: string, price: number, rest: string, addOn: boolean, desc: string, snippet: string) => {
-    const name = cleanName(rawName);
+    let name = cleanName(rawName);
     if (!name || name.split(' ').length > 9 || /[.!?]$/.test(rawName.trim()) && name.split(' ').length > 5) return;
     // "Pizza Port Cruisin' Pale Ale" (a brewery called Pizza Port): a name ending in a beer style is a beer.
     const endsInStyle = /\b(?:ale|ipa|lager|pilsner|pils|stout|porter|hefeweizen|saison|sour|kölsch|kolsch|amber|bock)s?$/i.test(name);
@@ -384,7 +393,8 @@ export function parseMenuSections(text: string): { beer: FoundPrice[]; food: Fou
     if (!kind) return;
     if (kind === 'beer') {
       // Under a beer heading, things that aren't beer still turn up (sodas, water, sake, tea, to-go six-packs).
-      if (NOT_BEER_ITEM.test(name) || (!BEER_RE.test(name) && name.split(' ').length > 6)) return;
+      name = trimSoftDrink(name);
+      if (isNotBeer(name, snippet) || NOT_BEER_ITEM.test(name) && (PACK_ITEM.test(name) || !BEER_STYLE_END.test(name)) || (!BEER_RE.test(name) && name.split(' ').length > 6)) return;
       if (/^(pints?|bottles?|cans?|drafts?)$/i.test(name) && !hhSection) return;
       if (NA_RE.test(`${name} ${rest}`) || NOT_BEER_CONTEXT.test(name) || NOT_FOOD.test(name) || price < 1.5 || price > 15 || addOn) return;
       if (/^(beers?|drafts?|draughts?|ipas?|lagers?|ales?|pilsners?|stouts?|cans?|bottles?)$/i.test(name) && !hhSection) return;
@@ -433,6 +443,43 @@ export function parseMenuSections(text: string): { beer: FoundPrice[]; food: Fou
     }
   }
   return { beer, food };
+}
+
+/**
+ * Drink books that print prices without "$" (Raised by Wolves):
+ *   THE BEERS
+ *   Fall Brewing "Plenty for All"
+ *   Pilsner – 4.8% ABV
+ *   Finest pilsner malt, Noble hops ... herbal hop finish. 8
+ * Only under a beer heading, only entries that give an ABV, and only when at least two are found.
+ */
+export function parseBareBeerPrices(text: string): FoundPrice[] {
+  const out: FoundPrice[] = [];
+  let inBeer = false;
+  let entry: string[] = [];
+  for (const line of text.split(/\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+    if (line.length <= 40 && !/\d|%/.test(line) && line === line.toUpperCase()) {
+      if (/\b(?:BEERS?|DRAFTS?|ON TAP)\b/.test(line)) { inBeer = true; entry = []; continue; }
+      if (/\b(?:WINES?|COCKTAILS?|SPIRITS?|LIQUORS?|FOOD|NON[- ]?ALC\w*|SOFT DRINKS?)\b/.test(line)) { inBeer = false; continue; }
+    }
+    if (!inBeer) continue;
+    if (/^===|^page \d/i.test(line)) continue;
+    entry.push(line);
+    const end = /(?:^|[.!)%]|ABV)\s+(\d{1,2})$|^(\d{1,2})$/i.exec(line);
+    if (!end) { if (entry.length > 8) entry.shift(); continue; }
+    const price = +(end[1] ?? end[2]);
+    const abv = entry.findIndex((l) => /\d(?:\.\d)?\s?%\s?(?:ABV)?/i.test(l));
+    if (abv > 0 && price >= 3 && price <= 15) {
+      const name = cleanName(entry[0]);
+      const style = cleanName(entry[abv].replace(/[-–|•]?\s*\d{1,2}(?:\.\d)?\s?%.*$/, ''));
+      const item = style && abv > 0 && entry[abv] !== entry[0] ? `${name} (${style})` : name;
+      if (name && !isNotBeer(item) && !/\b(?:cider|perry|mead|seltzer|wine)\b/i.test(`${name} ${style}`)) {
+        out.push({ item, price, happyHour: false, text: squish(entry.join(' ')).slice(0, 200) });
+      }
+    }
+    entry = [];
+  }
+  return out.length >= 2 ? out : [];
 }
 
 /**

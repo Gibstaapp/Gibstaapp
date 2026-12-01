@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { isNotBeer, trimSoftDrink } from '../src/beer/not-beer.ts';
+import { parseEuroPrices, parseMenuSections, parsePrices } from '../src/beer/extract.ts';
+
+// Names that were on the live beer page as beer deals (Nov 30).
+describe('soft drinks, wine and cocktails are not beer', () => {
+  it.each([
+    'Water Bottle', 'W WATER BOTTLE', 'BOTTLE SPARKLING WATER', 'Pepsi Can', 'Sunkist Can', 'Pellegrino Can', 'RED BULL', 'Mandarin Jarritos',
+    'Mocktail', 'Free AF Paloma Mocktail', 'Zero Proof Michelada', 'Strawberry Nojito', 'Ginger Arnold Palmer', 'Poland Spring Bottle', 'Evian',
+    'Mango Lassi', 'Limca', 'Malbec', 'Rosé', 'WHITE', 'Chianti', 'Mezcalitas', 'Virgin Piña Colada', 'Caesar Dressing', 'Kale, spinach, ginger, lemon',
+    'ΑΛΦΑ FREE', 'ΑΛΦΑ Χωρίς', 'Βεργίνα Χωρίς Αλκοόλ', 'Beer Fix Ανευ', 'Heineken Free', 'Heineken 0.0', 'Zero-Proof Beer', 'Root Beer',
+  ])('%s', (name) => expect(isNotBeer(name)).toBe(true));
+
+  it.each([
+    'Left Hand Milk Stout', 'Kentucky Cocoa Porter (Imperial Porter, KY, 8%)', 'Japanese Matcha Beer', 'Sloop Juice IPA', 'Coopers Sparkling Ale',
+    'Bourbon Barrel Stout', 'House Lager', 'Drafts', 'Bottles', 'Stone Pale Ale 2.0', 'Chimay Rouge', 'Guinness', 'Red Stripe', 'Belgian White',
+    'Coney Island Mermaid', 'Blue Point Toasted', 'Gluten Free Lager', 'Νήσος Χωρίς Γλουτένη', 'ΜΑΜΟΣ', 'Citra, Mosaic, Simcoe IPA',
+  ])('keeps %s', (name) => expect(isNotBeer(name)).toBe(false));
+
+  it('judges a bare container by what was listed before it', () => {
+    expect(isNotBeer('To Go', 'Coke, Diet Coke, Sprite Dine-in Fountain Drinks $2.95 Cans To Go $1.50')).toBe(true);
+    expect(isNotBeer('Oz Can', 'Water Bottle $ 1.99 Add to cart Coca Cola - 12 Oz Can $ 2.99')).toBe(true);
+    expect(isNotBeer('Bottles', 'Happy Hour $5 Drafts $4 Bottles $4')).toBe(false);
+  });
+  it('keeps the beer half of "Mocktail and Drafts"', () => {
+    expect(trimSoftDrink('Mocktail and Drafts')).toBe('Drafts');
+  });
+  it('the menu readers skip them', () => {
+    expect(parsePrices('Beverages Water Bottle $1.99 Add to cart', false)).toEqual([]);
+    expect(parsePrices('ICED TEA $3 BOTTLE SPARKLING WATER $6 BOTTLE SPRING WATER $6', false)).toEqual([]);
+    const s = parseMenuSections('Draft Beer\nRed Bull $6\nMocktail $12\nLeft Hand Milk Stout $8\nStone IPA $7');
+    expect(s.beer.map((p) => p.item)).toEqual(['Left Hand Milk Stout', 'Stone IPA']);
+    expect(parseEuroPrices('ΑΛΦΑ FREE 330ml 2,30 €', false)).toEqual([]);
+  });
+});
