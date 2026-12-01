@@ -9,6 +9,7 @@
 import type { BeerPrice, BeerQuery, BeerReport, BeerVenue, Category, HappyHour, Mode, PricedItem, RankedVenue, RefreshStatus, Store, StoreOverride, UserProfile } from '@gib/shared';
 import { rankItems, effectiveStore, haversineMiles } from '../../server/src/pricing/engine.ts';
 import { rankVenues } from '../../server/src/beer/rank.ts';
+import { ensureHoursLibrary } from '../../server/src/hours.ts';
 import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
 import { AREAS, WEED_FILES, localRules, regionOf, reportCategory, reportProblem } from '@gib/shared';
 import { getHere, NEW_PLACE_EVENT } from './here.ts';
@@ -44,7 +45,7 @@ const getJson = async <T>(name: string): Promise<T> => {
 /** Weed data for your city only (weed.json = San Diego, weed-nyc.json = New York). */
 const weed = () => {
   const file = WEED_FILES[cityRules().id] ?? 'weed.json';
-  if (!weedP.has(file)) weedP.set(file, getJson<WeedSnapshot>(file).catch((e) => { weedP.delete(file); throw e; }));
+  if (!weedP.has(file)) weedP.set(file, Promise.all([getJson<WeedSnapshot>(file), ensureHoursLibrary().catch(() => {})]).then(([w]) => w).catch((e) => { weedP.delete(file); throw e; }));
   return weedP.get(file)!;
 };
 /** Which map squares have data, and the freshness line. A few KB: the phone reads this first. */
@@ -222,6 +223,7 @@ export const staticApi = {
 
   beer: {
     venues: async (q: BeerQuery): Promise<{ venues: RankedVenue[]; loading: string | null; pricing?: { total: number; checked: number; running: boolean } }> => {
+      const hoursReady = ensureHoursLibrary(); // its own file, downloads beside the places; must be here before ranking
       const idx = await beerIndex();
       const lat = Number.isFinite(q.lat) ? q.lat : located().lat, lng = Number.isFinite(q.lng) ? q.lng : located().lng;
       // The squares around you that exist in the daily data (nearest first), read in parallel.
@@ -236,6 +238,7 @@ export const staticApi = {
         ensureArea(idx.venues > 0 ? idx.areas : [], lat, lng, q.maxMiles ?? 10), // an empty daily file = load places in the browser
         reportsEnabled ? fetchNearbyReports(around) : Promise.resolve([] as BeerPrice[]),
       ]);
+      await hoursReady.catch(() => {}); // if it cannot load, unusual hours show as unknown rather than open or closed
       const have = tiles.filter((t): t is BeerTile => !!t);
       const byId = new Map(have.flatMap((t) => t.venues).map((v) => [v.id, v]));
       for (const a of areas) for (const v of a.venues) if (!byId.has(v.id)) byId.set(v.id, v);
