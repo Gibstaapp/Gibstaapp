@@ -89,8 +89,8 @@ export function rankVenues(
     const hh = hhByVenue.get(v.id) ?? [];
     // Restaurants are only beer places when their own menu shows beer prices or a happy hour.
     if (v.kind === 'restaurant' && !vp.length && !hh.length) continue;
-    // "With prices": nothing to show for a place we know no price or happy hour of.
-    if (q.withPrices && !vp.length && !hh.length) continue;
+    // "With prices": a place needs an actual beer price (a happy-hour time with no price would still say "No price yet").
+    if (q.withPrices && !vp.length) continue;
     const food = foodList(mine.filter((p) => p.category === 'food'), localNow);
     const applicable = vp.filter((p) => priceAppliesNow(p, localNow));
     const best = applicable[0] ? { ...applicable[0], label: LABEL[applicable[0].kind] } : null;

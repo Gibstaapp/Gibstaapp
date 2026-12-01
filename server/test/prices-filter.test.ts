@@ -18,11 +18,12 @@ describe('"with prices"', () => {
   it('shows every place by default', () => {
     expect(ids({})).toEqual(['happy', 'nothing', 'priced']);
   });
-  it('with prices on, hides places we know nothing about', () => {
-    expect(ids({ withPrices: true })).toEqual(['happy', 'priced']);
+  it('with prices on, hides places we know no price for', () => {
+    expect(ids({ withPrices: true })).toEqual(['priced']);
   });
-  it('a happy hour with no listed price still counts as known (it is something to show)', () => {
-    expect(ids({ withPrices: true })).toContain('happy');
+  it('a happy-hour time with no price does not count: that card would still say "No price yet"', () => {
+    expect(ids({ withPrices: true })).not.toContain('happy');
+    expect(ids({})).toContain('happy'); // still there when the box is off
   });
   it('is not the same as "price right now": a regular price counts even when no happy hour is on', () => {
     expect(ids({ withPrices: true })).toContain('priced');
