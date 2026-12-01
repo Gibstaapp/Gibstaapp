@@ -10,7 +10,7 @@ import type { BeerPrice, BeerQuery, BeerReport, BeerVenue, Category, HappyHour, 
 import { rankItems, effectiveStore, haversineMiles } from '../../server/src/pricing/engine.ts';
 import { rankVenues } from '../../server/src/beer/rank.ts';
 import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
-import { AREAS, WEED_FILES, localRules, regionOf, reportProblem } from '@gib/shared';
+import { AREAS, WEED_FILES, localRules, regionOf, reportCategory, reportProblem } from '@gib/shared';
 import { getHere, NEW_PLACE_EVENT } from './here.ts';
 import { loadCachedAreas, saveCachedArea } from './areaCache.ts';
 import { edgeEnabled, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
@@ -111,7 +111,7 @@ function loadArea(lat: number, lng: number, miles: number): Promise<void> {
   }
   return inflight.get(key)!;
 }
-const NEW_AREA_NOTE = 'New area: places come from OpenStreetMap. Prices and happy hours are read from each place\'s own website when it has one, and fill in over the next day, so many places here show "No price yet".';
+const NEW_AREA_NOTE = 'Loading this area. Prices are read from each place\'s own website and fill in over the next day, so many show "No price yet".';
 /** Places from the edge cache (the Worker), by id. They add to what the daily data and the direct loads have. */
 const edgeById = new Map<string, BeerVenue>();
 /** Most map squares asked for per search (about 15 miles around you), and how many of the nearest are waited for. */
@@ -273,6 +273,7 @@ export const staticApi = {
         id: `user:${crypto.randomUUID()}`, venueId: r.venueId, item: r.item.trim().slice(0, 60), price: Math.round(price * 100) / 100,
         ...(r.currency && r.currency !== 'USD' ? { currency: r.currency } : {}), // fixed by the place, or chosen in the report form
         size: r.size, kind: r.kind, days: r.days, start: r.start, end: r.end, source: 'user', snippet: r.note?.trim() || undefined,
+        ...(reportCategory(r.category) ? { category: reportCategory(r.category) } : {}),
         reportedAt: new Date().toISOString(),
       };
       // Shared reports on: the service takes it first. A firm "no" (links in the note...) is shown to the person instead of

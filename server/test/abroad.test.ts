@@ -39,7 +39,7 @@ describe('prices in other money', () => {
   it('limits depend on the currency, with a clear reason', () => {
     expect(reportProblem('Lager', 600, 'JPY')).toBeNull();
     expect(reportProblem('Lager', 150, 'USD')).toContain('under $100');
-    expect(reportProblem('', 5, 'USD')).toBe('Need a beer name');
+    expect(reportProblem('', 5, 'USD')).toBe('Need a name for the drink');
     expect(reportProblem('Lager', 5, 'XXX')).toBe('Choose a currency');
   });
   it('the shared service accepts them and refuses unknown ones', () => {

@@ -15,7 +15,7 @@
  *
  * Reports are plain BeerPrice objects with source 'user', so the ranking code on the phones does not change.
  */
-import { reportProblem, type BeerPrice, type BeerPriceKind, type Currency } from '../../shared/beer.ts';
+import { reportCategory, reportProblem, type BeerPrice, type BeerPriceKind, type Currency } from '../../shared/beer.ts';
 import { tileId } from '../../shared/tiles.ts';
 import { getPlaces, parseTiles, purgePlaces, type PlacesOptions } from './places.ts';
 import { getPrices, parseNear, purgePrices, type PricesOptions } from './prices.ts';
@@ -141,6 +141,7 @@ export function checkReport(input: unknown, now: number): { ok: true; value: Che
     ...(currency !== 'USD' ? { currency } : {}),
     ...(size ? { size } : {}),
     kind: KINDS.includes(b.kind as BeerPriceKind) ? (b.kind as BeerPriceKind) : 'regular',
+    ...(reportCategory(b.category) ? { category: reportCategory(b.category) } : {}),
     ...(days?.length ? { days } : {}), ...(start ? { start } : {}), ...(end ? { end } : {}),
     source: 'user', ...(note ? { snippet: note } : {}),
     reportedAt: '', // filled in by the caller with the server's clock

@@ -104,6 +104,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   const [drink, setDrink] = useState<DrinkCategory>(() => { const d = pref.get('gib.beer.drink'); return d === 'cocktail' || d === 'wine' ? d : 'beer'; });
   // Nothing in this area has a price yet: every place is shown instead of an empty list, and the page says so.
   const [showingAll, setShowingAll] = useState(false);
+  const [hideNote, setHideNote] = useState(false); // the "no prices known" note, closed by the person (until the page is reopened)
   // Prices of a new area are being looked up on the places' websites: how far along.
   const [lookup, setLookup] = useState<{ checked: number; total: number } | null>(null);
   const region = useRegion();
@@ -270,7 +271,12 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       )}
       {loadingNote && <LoadBar accent="beer" label={loadingNote} />}
       {lookup && <LoadBar accent="beer" label={`Looking up prices on the bars' websites… ${lookup.checked} of ${lookup.total} places checked. Places with prices come first.`} progress={lookup.total ? lookup.checked / lookup.total : undefined} />}
-      {showingAll && <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">No prices known around here yet, so every place is shown. Saw a price? Tap a place, then "Report a price".</div>}
+      {showingAll && !hideNote && (
+        <div className="mx-4 mt-3 flex items-start justify-between gap-3 rounded-xl bg-zinc-800 px-3 py-2 text-xs text-zinc-300">
+          <span>No prices known around here yet, so every place is shown. Saw a price? Tap a place, then "Report a price".</span>
+          <button className="shrink-0 text-base leading-none text-zinc-400" aria-label="Dismiss" onClick={() => setHideNote(true)}>×</button>
+        </div>
+      )}
       {error && <p className="m-4 p-3 rounded-lg bg-red-950 text-red-200 text-sm">{error}</p>}
       {list && list.length === 0 && !loadingNote && (
         <EmptyState accent="beer" openNow={openNow} onShowClosed={() => setOpenNow(false)}>
@@ -444,6 +450,15 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
 
         {reporting ? <ReportForm venue={v} onDone={() => { setReporting(false); onChanged(); }} onCancel={() => setReporting(false)} />
           : <button onClick={() => setReporting(true)} className="w-full rounded-lg border border-amber-500/60 text-amber-300 py-2 text-sm font-semibold">+ Report a price</button>}
+
+        {/* Where the place itself came from, so a place no map has confirmed is not mistaken for a verified one. */}
+        <p className="text-[11px] text-zinc-500">
+          {v.source === 'overture'
+            ? <>Place listed by <a className="underline" href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> (open data); not yet on OpenStreetMap. Check it is open before you go.</>
+            : v.source === 'seed' ? 'Place added by hand and checked by us.'
+            : <>Place from <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors.</>}
+          {v.websiteSource === 'overture' && v.source !== 'overture' ? ' Website found through Overture Maps.' : ''}
+        </p>
       </div>
     </div>
   );
@@ -463,13 +478,15 @@ function ReportForm({ venue, onDone, onCancel }: { venue: { id: string; lat: num
   const [start, setStart] = useState('15:00');
   const [end, setEnd] = useState('18:00');
   const [note, setNote] = useState('');
+  // What the price is for: starts as the drink the list is showing. A cocktail or wine price is never counted as a beer price.
+  const [drink, setDrink] = useState<DrinkCategory>(() => { const d = pref.get('gib.beer.drink'); return d === 'cocktail' || d === 'wine' ? d : 'beer'; });
   const [err, setErr] = useState<string | null>(null);
   const timed = kind === 'happy_hour' || kind === 'special';
   const submit = async () => {
     setErr(null);
     if (!currency) { setErr('Choose a currency'); return; }
     try {
-      await api.beer.report({ venueId, item, price: Number(price), currency, size, kind, note, ...(timed ? { days, start, end } : {}) });
+      await api.beer.report({ venueId, item, price: Number(price), currency, kind, note, ...(drink === 'beer' ? { size } : { category: drink }), ...(timed ? { days, start, end } : {}) });
       onDone();
     } catch (e: any) { setErr(e.message); }
   };
@@ -477,7 +494,8 @@ function ReportForm({ venue, onDone, onCancel }: { venue: { id: string; lat: num
   return (
     <section className="rounded-2xl border border-zinc-800 p-3 space-y-2">
       <h3 className="font-semibold">Report a price</h3>
-      <input className={`${inp} w-full`} placeholder="Beer (e.g. Modelo, house IPA, any draft)" value={item} onChange={(e) => setItem(e.target.value)} />
+      <Segmented items={DRINKS} value={drink} onChange={setDrink} />
+      <input className={`${inp} w-full`} placeholder={drink === 'cocktail' ? 'Cocktail (e.g. house margarita, any well drink)' : drink === 'wine' ? 'Wine (e.g. house red, glass of Pinot)' : 'Beer (e.g. Modelo, house IPA, any draft)'} value={item} onChange={(e) => setItem(e.target.value)} />
       {!fixed && (
         <select className={`${inp} w-full`} aria-label="Currency" value={picked} onChange={(e) => { const c = e.target.value; if (isCurrency(c)) { setPicked(c); pref.set('gib.currency', c); } }}>
           <option value="" disabled>Currency of the price…</option>
@@ -486,9 +504,11 @@ function ReportForm({ venue, onDone, onCancel }: { venue: { id: string; lat: num
       )}
       <div className="flex gap-2">
         <input className={`${inp} w-24`} inputMode="decimal" placeholder={currency ? CURRENCY_SYMBOL[currency] : 'Price'} value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ''))} />
-        <select className={`${inp} flex-1`} value={size} onChange={(e) => setSize(e.target.value)}>
-          {['pint', '12oz', '16oz', '20oz', '24oz', '6-pack', '12-pack', 'pitcher'].map((s) => <option key={s}>{s}</option>)}
-        </select>
+        {drink === 'beer' && (
+          <select className={`${inp} flex-1`} value={size} onChange={(e) => setSize(e.target.value)}>
+            {['pint', '12oz', '16oz', '20oz', '24oz', '6-pack', '12-pack', 'pitcher'].map((s) => <option key={s}>{s}</option>)}
+          </select>
+        )}
         <select className={`${inp} flex-1`} value={kind} onChange={(e) => setKind(e.target.value as BeerPrice['kind'])}>
           <option value="regular">Regular</option><option value="happy_hour">Happy hour</option><option value="special">Day special</option>
         </select>

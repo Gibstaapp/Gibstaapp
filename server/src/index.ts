@@ -15,7 +15,7 @@ import { CITY_TAXES, CA_EXCISE_RATE, DEFAULT_CITY_TAX } from './pricing/taxes.ts
 import { sendMorningDigest } from './notify.ts';
 import { morningJob, startScheduler } from './scheduler.ts';
 import { AREAS } from './zips.ts';
-import { BEER_STATUS_SOURCES, fixedCurrencyAt, regionOf, reportProblem } from '@gib/shared';
+import { BEER_STATUS_SOURCES, fixedCurrencyAt, regionOf, reportCategory, reportProblem } from '@gib/shared';
 import { getPublicUrl, startTunnel } from './tunnel.ts';
 import './sources/register.ts';
 import { randomUUID } from 'node:crypto';
@@ -178,6 +178,7 @@ app.post('/api/beer/report', async (req, reply) => {
     ...(currency && currency !== 'USD' ? { currency } : {}),
     size: b.size?.trim().slice(0, 20) || undefined,
     kind: (['regular', 'happy_hour', 'special'] as const).includes(b.kind) ? b.kind : 'regular',
+    ...(reportCategory(b.category) ? { category: reportCategory(b.category) } : {}),
     days: Array.isArray(b.days) ? b.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : undefined,
     start: b.start && hhmm.test(b.start) ? b.start : undefined,
     end: b.end && hhmm.test(b.end) ? b.end : undefined,

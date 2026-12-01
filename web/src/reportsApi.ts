@@ -46,9 +46,10 @@ export function isMyReport(id: string): boolean {
   return read<BeerPrice[]>(LOCAL_REPORTS_KEY, []).some((p) => p.id === id) || id in read<Record<string, string>>(TOKENS_KEY, {});
 }
 
-interface Body { id: string; venueId: string; lat: number; lng: number; item: string; price: number; currency?: string; size?: string; kind: string; days?: number[]; start?: string; end?: string; note?: string }
+interface Body { id: string; venueId: string; lat: number; lng: number; item: string; price: number; currency?: string; size?: string; kind: string; days?: number[]; start?: string; end?: string; category?: string; note?: string }
 const bodyOf = (p: BeerPrice, lat: number, lng: number): Body => ({
   id: p.id, venueId: p.venueId, lat, lng, item: p.item, price: p.price, currency: p.currency, size: p.size, kind: p.kind, days: p.days, start: p.start, end: p.end, note: p.snippet,
+  ...(p.category === 'cocktail' || p.category === 'wine' ? { category: p.category } : {}),
 });
 
 export type ShareResult = { status: 'sent' } | { status: 'rejected'; message: string } | { status: 'later' };

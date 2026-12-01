@@ -47,7 +47,7 @@ export const isCurrency = (c: unknown): c is Currency => typeof c === 'string' &
 export function reportProblem(item: string | undefined, price: number, currency: unknown): string | null {
   const c = currency ?? 'USD';
   if (!isCurrency(c)) return 'Choose a currency';
-  if (!item?.trim()) return 'Need a beer name';
+  if (!item?.trim()) return 'Need a name for the drink';
   const { symbol, max } = CURRENCIES[c];
   return price > 0 && price < max ? null : `Enter a price above 0 and under ${symbol}${max.toLocaleString('en-US')}`;
 }
@@ -147,4 +147,8 @@ export interface BeerReport {
   start?: string;
   end?: string;
   note?: string;
+  /** Missing = a beer. A cocktail or a glass of wine is ranked on its own (never mixed into beer prices). */
+  category?: 'cocktail' | 'wine';
 }
+/** The only categories a report may carry; anything else is read as a beer. */
+export const reportCategory = (c: unknown): 'cocktail' | 'wine' | undefined => (c === 'cocktail' || c === 'wine' ? c : undefined);

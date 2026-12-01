@@ -49,6 +49,14 @@ describe('shared reports: adding', () => {
     expect(LIMITS.ttlMs).toBe(90 * DAY);
   });
 
+  it('keeps a cocktail or wine report as one (so it is never counted as a beer price); anything else is a beer', async () => {
+    const { env } = makeEnv();
+    for (const [category, expected] of [['cocktail', 'cocktail'], ['wine', 'wine'], ['food', undefined], ['<script>', undefined], [undefined, undefined]] as const) {
+      const out = await json(await handle(post(good({ item: 'House pour', category })), env, { now: NOW, cache: null }));
+      expect(out.report.category, String(category)).toBe(expected);
+    }
+  });
+
   it('never stores the address or the device id, only salted hashes', async () => {
     const { env, sqlite } = makeEnv();
     await handle(post(good(), { ip: '203.0.113.9', device: dev(7) }), env, { now: NOW, cache: null });
