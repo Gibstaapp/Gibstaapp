@@ -197,9 +197,8 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
     if (region === 'us') {
       const p = repo.profile();
       keep(mine(p) ? { lat: p.lat, lng: p.lng, miles: HOME_MILES } : { lat: DEFAULT_PROFILE.lat, lng: DEFAULT_PROFILE.lng, miles: HOME_MILES });
-    } else {
-      for (const c of LAUNCH_AREAS) if (mine(c)) keep(c);
     }
+    for (const c of LAUNCH_AREAS) if (mine(c)) keep(c); // also in the San Diego region: Seattle is a launch city there
 
     // 1. Places (OpenStreetMap), weekly per area.
     let osmFail: string | undefined;
