@@ -34,7 +34,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 // Two lists: places the Worker read but could not finish (JavaScript sites, PDF menus), and places in squares people searched that
 // nobody has read yet (the free route to new areas: the Worker only records the search, this job does the reading).
 const needing = (await call<{ venues: BeerVenue[] }>(`/admin/needs-browser?limit=${limit}`)).venues;
-const fresh = await call<{ venues: BeerVenue[]; tiles: Record<string, string> }>(`/admin/unread?limit=${limit}`);
+const fresh = await call<{ venues: BeerVenue[]; tiles: Record<string, string>; neverRead?: string[] }>(`/admin/unread?limit=${limit}`);
 const seen = new Set(needing.map((v) => v.id));
 const venues = [...needing, ...fresh.venues.filter((v) => !seen.has(v.id))].slice(0, limit);
 const tiles: Record<string, string> = Object.fromEntries(venues.filter((v) => fresh.tiles[v.id]).map((v) => [v.id, fresh.tiles[v.id]]));
@@ -48,11 +48,13 @@ const r = await crawlVenueSites(venues, (m) => console.log(`  ${m}`), 4, 'USD', 
 // Only places the crawler really read are sent: a site that did not answer today must not wipe what is stored.
 const read = new Set(r.readIds);
 const closed = new Set(r.closedIds);
+const neverRead = new Set(fresh.neverRead ?? []);
 const results: Record<string, { prices: BeerPrice[]; happyHours: HappyHour[]; status: string }> = {};
 let withBeer = 0, withAny = 0, beerPrices = 0, happyHours = 0;
 for (const v of venues) {
   if (closed.has(v.id)) { results[v.id] = { prices: [], happyHours: [], status: 'closed' }; continue; }
-  if (!read.has(v.id)) continue;
+  // A place nobody has ever read whose site did not answer is noted as unreachable (nothing stored to lose), so it is not tried again for 3 days.
+  if (!read.has(v.id)) { if (neverRead.has(v.id)) results[v.id] = { prices: [], happyHours: [], status: 'unreachable' }; continue; }
   const prices = r.prices.filter((p) => p.venueId === v.id);
   const hh = r.happyHours.filter((h) => h.venueId === v.id);
   const beer = prices.filter((p) => p.category !== 'food').length;

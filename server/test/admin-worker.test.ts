@@ -175,6 +175,45 @@ describe('admin: GET /admin/unread (the queue for places nobody has read yet)', 
     s.sqlite.prepare('UPDATE site_leases SET until = ?').run(NOW - 1); // the claim ran out (the job crashed)
     expect((await j(await s.call('/admin/unread'))).venues).toHaveLength(1);
   });
+  it('hands out reads that are due again: weekly with prices, monthly with nothing, every 3 days when unreachable; never refused, closed or wrong-site', async () => {
+    const s = setup();
+    const vs = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => venue(n));
+    for (const v of vs) s.place(v);
+    s.demand(tileOf(vs[0]), NOW);
+    const rd = (v: BeerVenue, o: Parameters<typeof s.read>[1]) => s.read(v, { needsBrowser: false, ...o });
+    rd(vs[0], { prices: [price(vs[0])], fetchedAt: NOW - 8 * DAY });  // had a price, 8 days old: due
+    rd(vs[1], { prices: [price(vs[1])], fetchedAt: NOW - 6 * DAY });  // had a price, 6 days old: not yet
+    rd(vs[2], { fetchedAt: NOW - 20 * DAY });                          // found nothing, 20 days: not yet
+    rd(vs[3], { fetchedAt: NOW - 31 * DAY });                          // found nothing, 31 days: due
+    rd(vs[4], { status: 'unreachable', fetchedAt: NOW - 4 * DAY });   // unreachable 4 days: due
+    rd(vs[5], { status: 'refused', fetchedAt: NOW - 90 * DAY });      // turned the visit away: never
+    rd(vs[6], { status: 'closed', fetchedAt: NOW - 90 * DAY });       // closed: never
+    rd(vs[7], { status: 'wrong-site', fetchedAt: NOW - 90 * DAY });   // wrong site: never
+    const ids = (await j(await s.call('/admin/unread'))).venues.map((v: BeerVenue) => v.id).sort();
+    expect(ids).toEqual([vs[0].id, vs[3].id, vs[4].id].sort());
+  });
+  it('never-read places come before re-reads, and a place waiting for the browser is not listed here', async () => {
+    const s = setup();
+    const due = venue(1), fresh = venue(2), browser = venue(3);
+    for (const v of [due, fresh, browser]) s.place(v);
+    s.demand(tileOf(due), NOW);
+    s.read(due, { needsBrowser: false, prices: [price(due)], fetchedAt: NOW - 20 * DAY });
+    s.read(browser, { needsBrowser: true, fetchedAt: NOW - 90 * DAY });
+    expect((await j(await s.call('/admin/unread?limit=1'))).venues.map((v: BeerVenue) => v.id)).toEqual([fresh.id]);
+    expect((await j(await s.call('/admin/unread'))).venues.map((v: BeerVenue) => v.id)).toEqual([due.id]);
+  });
+  it('says which places were never read, and keeps a failed re-read from coming straight back (claimed a day, not 45 minutes)', async () => {
+    const s = setup();
+    const first = venue(1), again = venue(2);
+    s.place(first); s.place(again); s.demand(tileOf(first), NOW);
+    s.read(again, { needsBrowser: false, prices: [price(again)], fetchedAt: NOW - 10 * DAY });
+    const out = await j(await s.call('/admin/unread'));
+    expect(out.venues.map((v: BeerVenue) => v.id).sort()).toEqual([first.id, again.id].sort());
+    expect(out.neverRead).toEqual([first.id]);
+    const until = Object.fromEntries(s.table('site_leases').map((r) => [r.venue_id, r.until]));
+    expect(until[first.id]).toBe(NOW + ADMIN_LIMITS.claimMs);
+    expect(until[again.id]).toBe(NOW + ADMIN_LIMITS.rereadClaimMs);
+  });
   it('honours limit and needs the key', async () => {
     const s = setup();
     for (const n of [1, 2, 3]) s.place(venue(n));
