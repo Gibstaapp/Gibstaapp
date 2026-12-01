@@ -31,8 +31,14 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-const { venues } = await call<{ venues: BeerVenue[] }>(`/admin/needs-browser?limit=${limit}`);
-console.log(`${venues.length} places need a browser`);
+// Two lists: places the Worker read but could not finish (JavaScript sites, PDF menus), and places in squares people searched that
+// nobody has read yet (the free route to new areas: the Worker only records the search, this job does the reading).
+const needing = (await call<{ venues: BeerVenue[] }>(`/admin/needs-browser?limit=${limit}`)).venues;
+const fresh = await call<{ venues: BeerVenue[]; tiles: Record<string, string> }>(`/admin/unread?limit=${limit}`);
+const seen = new Set(needing.map((v) => v.id));
+const venues = [...needing, ...fresh.venues.filter((v) => !seen.has(v.id))].slice(0, limit);
+const tiles: Record<string, string> = Object.fromEntries(venues.filter((v) => fresh.tiles[v.id]).map((v) => [v.id, fresh.tiles[v.id]]));
+console.log(`${needing.length} places need a browser, ${fresh.venues.length} have never been read`);
 if (!venues.length) process.exit(0);
 
 const t0 = Date.now();
@@ -60,7 +66,7 @@ let accepted = 0, dropped = 0;
 const ids = Object.keys(results);
 for (let i = 0; i < ids.length; i += BATCH) {
   const part = Object.fromEntries(ids.slice(i, i + BATCH).map((id) => [id, results[id]]));
-  const out = await call<{ accepted: number; dropped: number }>('/admin/ingest', { method: 'POST', body: JSON.stringify({ results: part }) });
+  const out = await call<{ accepted: number; dropped: number }>('/admin/ingest', { method: 'POST', body: JSON.stringify({ results: part, tiles: Object.fromEntries(Object.keys(part).filter((id) => tiles[id]).map((id) => [id, tiles[id]])) }) });
   accepted += out.accepted; dropped += out.dropped;
 }
 

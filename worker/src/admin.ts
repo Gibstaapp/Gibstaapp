@@ -7,6 +7,7 @@
  * back here, so the next phone that asks gets it:
  *
  *   GET  /admin/needs-browser?limit=100   the places to read (from the Worker's own stored places, website included)
+ *   GET  /admin/unread?limit=100          places in recently searched squares with a website and no read yet (claimed for 45 min), with their squares
  *   POST /admin/ingest                    { results: { "<venue id>": { prices, happyHours, status } } } -> { accepted, dropped }
  *
  * Both need the header X-Admin-Key equal to the ADMIN_KEY secret. With ADMIN_KEY unset the endpoints do not exist (404),
@@ -18,6 +19,7 @@
 import type { BeerPrice, BeerPriceKind, BeerVenue, HappyHour } from '../../shared/beer.ts';
 import type { Env } from './index.ts';
 import { READER_VERSION } from '../../server/src/beer/site-fetch.ts';
+import { takeLease } from './prices.ts';
 
 export const ADMIN_LIMITS = {
   /** Places listed per call (default / most). */
@@ -28,6 +30,8 @@ export const ADMIN_LIMITS = {
   pricesPerVenue: 300, happyHoursPerVenue: 50,
   /** Rows of `site_browser` older than this are deleted by the nightly job. */
   keepMs: 60 * 86_400_000,
+  /** /admin/unread: squares looked at per call, and how long a place handed out stays claimed (the PC and GitHub never read the same place together). */
+  unreadTiles: 12, claimMs: 45 * 60_000,
 };
 
 const STATUSES = new Set(['ok', 'unreachable', 'refused', 'closed', 'wrong-site', 'skipped']);
@@ -75,6 +79,34 @@ export async function listNeedsBrowser(env: Env, limit: number): Promise<BeerVen
   for (const p of places) for (const v of JSON.parse(p.json) as BeerVenue[]) byId.set(v.id, v);
   // The website always comes from the stored place. A place that has left the stored squares is skipped.
   return rows.map((r) => byId.get(r.venue_id)).filter((v): v is BeerVenue => !!v && !!v.website);
+}
+
+/**
+ * Places in the squares people searched most recently that have a website and no stored read at all: the work queue of the
+ * free route (a phone searches somewhere new, the Worker notes the square, a job on the PC or on GitHub reads the places).
+ * Each place handed out is claimed for ADMIN_LIMITS.claimMs so two jobs never take the same one. The squares come back in
+ * the answer so the job can send them with its results.
+ */
+export async function listUnread(env: Env, limit: number, now: number): Promise<{ venues: BeerVenue[]; tiles: Record<string, string> }> {
+  const demanded = (await env.DB.prepare('SELECT tile FROM site_demand ORDER BY requested_at DESC LIMIT ?1').bind(ADMIN_LIMITS.unreadTiles).all<{ tile: string }>()).results ?? [];
+  const venues: BeerVenue[] = [];
+  const tiles: Record<string, string> = {};
+  for (const { tile } of demanded) {
+    if (venues.length >= limit) break;
+    const row = await env.DB.prepare('SELECT json FROM places WHERE tile = ?1').bind(tile).first<{ json: string }>();
+    if (!row) continue;
+    const withSite = (JSON.parse(row.json) as BeerVenue[]).filter((v) => !!v.website);
+    if (!withSite.length) continue;
+    const have = new Set(((await env.DB.prepare('SELECT venue_id FROM site_reads WHERE tile = ?1').bind(tile).all<{ venue_id: string }>()).results ?? []).map((r) => r.venue_id));
+    for (const v of withSite) {
+      if (venues.length >= limit) break;
+      if (have.has(v.id)) continue;
+      if ((await takeLease(env, v.id, now, ADMIN_LIMITS.claimMs)) === null) continue;
+      venues.push(v);
+      tiles[v.id] = tile;
+    }
+  }
+  return { venues, tiles };
 }
 
 // ---- what the job sends back ----
@@ -127,7 +159,7 @@ export interface IngestResult { accepted: number; dropped: number }
  * stops needing a browser, and `site_browser` remembers when. `dropped` counts everything refused: places that are not
  * stored, prices and happy hours that failed the checks or were over the cap, and results with an unknown status.
  */
-export async function ingest(env: Env, results: Record<string, unknown>, now: number): Promise<IngestResult> {
+export async function ingest(env: Env, results: Record<string, unknown>, now: number, tiles: Record<string, unknown> = {}): Promise<IngestResult> {
   const ids = Object.keys(results);
   let accepted = 0, dropped = 0;
   const known = new Set<string>();
@@ -136,9 +168,23 @@ export async function ingest(env: Env, results: Record<string, unknown>, now: nu
     const rows = (await env.DB.prepare(`SELECT venue_id FROM site_reads WHERE venue_id IN (${part.map((_, j) => `?${j + 1}`).join(',')})`).bind(...part).all<{ venue_id: string }>()).results ?? [];
     for (const r of rows) known.add(r.venue_id);
   }
+  // A place with no stored read yet is accepted when the Worker itself has it, with a website, in the square the job names.
+  // The id and square are only checked against the Worker's own stored places, never taken on trust.
+  const storedSquares = new Map<string, Set<string>>();
+  const isStored = async (id: string): Promise<string | null> => {
+    const tile = tiles[id];
+    if (typeof tile !== 'string' || !/^-?\d+_-?\d+$/.test(tile)) return null;
+    if (!storedSquares.has(tile)) {
+      const row = await env.DB.prepare('SELECT json FROM places WHERE tile = ?1').bind(tile).first<{ json: string }>();
+      storedSquares.set(tile, new Set(row ? (JSON.parse(row.json) as BeerVenue[]).filter((v) => !!v.website).map((v) => v.id) : []));
+    }
+    return storedSquares.get(tile)!.has(id) ? tile : null;
+  };
   for (const id of ids) {
     const r = results[id];
-    if (!known.has(id) || !r || typeof r !== 'object') { dropped++; continue; }
+    let created: string | null = null;
+    if (!known.has(id) && r && typeof r === 'object') created = await isStored(id);
+    if ((!known.has(id) && !created) || !r || typeof r !== 'object') { dropped++; continue; }
     const body = r as { prices?: unknown; happyHours?: unknown; status?: unknown };
     const status = body.status === undefined ? 'ok' : typeof body.status === 'string' && STATUSES.has(body.status) ? body.status : null;
     if (!status) { dropped++; continue; }
@@ -150,7 +196,9 @@ export async function ingest(env: Env, results: Record<string, unknown>, now: nu
     const happyHours: HappyHour[] = [];
     for (const h of rawHh.slice(0, ADMIN_LIMITS.happyHoursPerVenue)) { const c = cleanHappyHour(id, h); if (c) happyHours.push(c); else dropped++; }
     dropped += Math.max(0, rawHh.length - ADMIN_LIMITS.happyHoursPerVenue);
-    await env.DB.prepare('UPDATE site_reads SET json = ?2, status = ?3, needs_browser = 0, fetched_at = ?4 WHERE venue_id = ?1').bind(id, JSON.stringify({ v: READER_VERSION, prices, happyHours }), status, now).run();
+    const stored = JSON.stringify({ v: READER_VERSION, prices, happyHours });
+    if (created) await env.DB.prepare('INSERT OR IGNORE INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?1, ?2, ?3, ?4, 0, ?5)').bind(id, created, stored, status, now).run();
+    else await env.DB.prepare('UPDATE site_reads SET json = ?2, status = ?3, needs_browser = 0, fetched_at = ?4 WHERE venue_id = ?1').bind(id, stored, status, now).run();
     await env.DB.prepare('INSERT INTO site_browser (venue_id, read_at) VALUES (?1, ?2) ON CONFLICT(venue_id) DO UPDATE SET read_at = excluded.read_at').bind(id, now).run();
     accepted++;
   }
@@ -168,6 +216,11 @@ export async function handleAdmin(req: Request, env: Env, url: URL, path: string
       const limit = Math.min(ADMIN_LIMITS.listMax, Math.max(1, Number.isFinite(asked) ? Math.floor(asked) : ADMIN_LIMITS.listDefault));
       return json({ venues: await listNeedsBrowser(env, limit) });
     }
+    if (path === '/admin/unread' && req.method === 'GET') {
+      const asked = Number(url.searchParams.get('limit') ?? ADMIN_LIMITS.listDefault);
+      const limit = Math.min(ADMIN_LIMITS.listMax, Math.max(1, Number.isFinite(asked) ? Math.floor(asked) : ADMIN_LIMITS.listDefault));
+      return json(await listUnread(env, limit, now));
+    }
     if (path === '/admin/ingest' && req.method === 'POST') {
       if (Number(req.headers.get('Content-Length') ?? 0) > ADMIN_LIMITS.ingestBytes) return json({ error: 'Too big' }, 413);
       const raw = await req.text();
@@ -177,7 +230,8 @@ export async function handleAdmin(req: Request, env: Env, url: URL, path: string
       const results = (body as { results?: unknown } | null)?.results;
       if (!results || typeof results !== 'object' || Array.isArray(results)) return json({ error: 'Send { "results": { "<venue id>": { prices, happyHours, status } } }' }, 400);
       if (Object.keys(results).length > ADMIN_LIMITS.ingestVenues) return json({ error: `At most ${ADMIN_LIMITS.ingestVenues} places per call` }, 400);
-      return json(await ingest(env, results as Record<string, unknown>, now));
+      const tiles = (body as { tiles?: unknown } | null)?.tiles;
+      return json(await ingest(env, results as Record<string, unknown>, now, tiles && typeof tiles === 'object' && !Array.isArray(tiles) ? (tiles as Record<string, unknown>) : {}));
     }
   } catch (e) {
     // Most likely the new table is missing (the code was deployed but schema.sql was not run again).

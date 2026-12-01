@@ -92,7 +92,7 @@ function miles(a: { lat: number; lng: number }, b: { lat: number; lng: number })
 }
 
 // ---- leases and counters (D1) ----
-async function takeLease(env: Env, venueId: string, now: number, leaseMs: number): Promise<number | null> {
+export async function takeLease(env: Env, venueId: string, now: number, leaseMs: number): Promise<number | null> {
   const until = now + leaseMs;
   const r = await env.DB.prepare('INSERT INTO site_leases (venue_id, until) VALUES (?1, ?2) ON CONFLICT(venue_id) DO UPDATE SET until = excluded.until WHERE site_leases.until < ?3').bind(venueId, until, now).run();
   return (r.meta.changes ?? 0) > 0 ? until : null;

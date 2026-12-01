@@ -149,7 +149,65 @@ describe('admin: GET /admin/needs-browser', () => {
   });
 });
 
+describe('admin: GET /admin/unread (the queue for places nobody has read yet)', () => {
+  it('lists places with a website and no read in squares people searched, newest search first, with their square', async () => {
+    const s = setup();
+    const a = venue(1), b = venue(2), c = venue(3, { lat: 48.9 }); // c is in another square
+    for (const v of [a, b, c]) s.place(v);
+    s.demand(tileOf(a), NOW - 1000); s.demand(tileOf(c), NOW - 5000);
+    const out = await j(await s.call('/admin/unread'));
+    expect(out.venues.map((v: BeerVenue) => v.id)).toEqual([a.id, b.id, c.id]);
+    expect(out.tiles).toEqual({ [a.id]: tileOf(a), [b.id]: tileOf(b), [c.id]: tileOf(c) });
+  });
+  it('leaves out places already read, places without a website, and squares nobody searched', async () => {
+    const s = setup();
+    const read = venue(1), nosite = venue(2, { website: undefined }), todo = venue(3), unsearched = venue(4, { lat: 48.9 });
+    for (const v of [read, nosite, todo, unsearched]) s.place(v);
+    s.read(read, { needsBrowser: false });
+    s.demand(tileOf(todo), NOW);
+    expect((await j(await s.call('/admin/unread'))).venues.map((v: BeerVenue) => v.id)).toEqual([todo.id]);
+  });
+  it('claims what it hands out: a second job gets nothing until the claim runs out', async () => {
+    const s = setup();
+    const v = venue(1); s.place(v); s.demand(tileOf(v), NOW);
+    expect((await j(await s.call('/admin/unread'))).venues).toHaveLength(1);
+    expect((await j(await s.call('/admin/unread'))).venues).toHaveLength(0);
+    s.sqlite.prepare('UPDATE site_leases SET until = ?').run(NOW - 1); // the claim ran out (the job crashed)
+    expect((await j(await s.call('/admin/unread'))).venues).toHaveLength(1);
+  });
+  it('honours limit and needs the key', async () => {
+    const s = setup();
+    for (const n of [1, 2, 3]) s.place(venue(n));
+    s.demand(tileOf(venue(1)), NOW);
+    expect((await j(await s.call('/admin/unread?limit=2'))).venues).toHaveLength(2);
+    expect((await s.call('/admin/unread', { key: 'nope' })).status).toBe(403);
+  });
+});
+
 describe('admin: POST /admin/ingest', () => {
+  it('stores the first read of a place the Worker has in a stored square, when the job names that square', async () => {
+    const s = setup();
+    const v = venue(1), other = venue(2), nosite = venue(3, { website: undefined });
+    for (const x of [v, other, nosite]) s.place(x);
+    const body = {
+      results: { [v.id]: { prices: [price(v)], happyHours: [hh(v)] }, [other.id]: { prices: [price(other)], happyHours: [] }, [nosite.id]: { prices: [], happyHours: [] } },
+      tiles: { [v.id]: tileOf(v), [other.id]: '1_1', [nosite.id]: tileOf(nosite) }, // other: the wrong square; nosite: no website
+    };
+    expect(await j(await s.call('/admin/ingest', { body }))).toEqual({ accepted: 1, dropped: 2 });
+    const [row] = s.table('site_reads');
+    expect(row).toMatchObject({ venue_id: v.id, tile: tileOf(v), status: 'ok', needs_browser: 0 });
+    expect(JSON.parse(row.json).prices).toHaveLength(1);
+  });
+  it('a square name that is not a square, or a place the Worker never stored, creates nothing', async () => {
+    const s = setup();
+    const v = venue(1); s.place(v);
+    const ghost = venue(2);
+    const body = { results: { [v.id]: { prices: [], happyHours: [] }, [ghost.id]: { prices: [], happyHours: [] } }, tiles: { [v.id]: "1; DROP TABLE site_reads", [ghost.id]: tileOf(v) } };
+    expect(await j(await s.call('/admin/ingest', { body }))).toEqual({ accepted: 0, dropped: 2 });
+    expect(s.table('site_reads')).toEqual([]);
+  });
+
+
   it('replaces the stored read, clears needs_browser, notes the browser read', async () => {
     const s = setup();
     const v = venue(1);
