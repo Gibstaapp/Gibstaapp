@@ -245,6 +245,9 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
       } catch (e) { osmFail = (e as Error).message; }
     }
     beerRepo.setAreas([...beerRepo.areas().filter((a) => !mine(a)), ...areas]);
+    // Hand-entered places/prices, the hinted websites and the Overture-only places go in BEFORE the list of places to read is taken:
+    // taken earlier, the list had none of the hinted websites (most bars have no website in OpenStreetMap), so those sites were never read.
+    applySeed();
     let inUse = beerRepo.venues().filter((v) => mine(v) && areas.some((a) => inArea(a, v)));
     // Restaurants: the nearest MAX_RESTAURANTS to the city's center get their websites read (a big city has thousands).
     const center = areas[0] ?? { lat: 0, lng: 0 };
@@ -257,8 +260,7 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
     inUse = inUse.filter((v) => !skipRest.has(v.id));
     statuses.push({ source: placesSrc, ok: !osmFail, stores: inUse.length, products: 0, error: osmFail, finishedAt: at() });
 
-    // 2. Hand-entered places/prices (both cities live in one file; applying it is cheap and idempotent).
-    applySeed();
+    // 2. (Hand-entered places/prices were applied above, before the list of places to read.)
 
     // 3. The bars' own websites (and their PDF menus): dollars in San Diego and New York, euros in Athens.
     statuses.push(region === 'europe'
