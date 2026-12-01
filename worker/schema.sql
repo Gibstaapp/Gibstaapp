@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS site_reads (
   fetched_at    INTEGER NOT NULL       -- epoch milliseconds
 );
 CREATE INDEX IF NOT EXISTS site_reads_tile ON site_reads (tile);
+-- The browser job's list (needs_browser = 1, oldest first) and the queue's newest-wanted squares: without these each call scans the whole table, and D1 Free counts every row scanned.
+CREATE INDEX IF NOT EXISTS site_reads_browser ON site_reads (fetched_at) WHERE needs_browser = 1;
 
 -- "Somebody is already reading this place's website": one atomic statement, so two requests never read one place together.
 CREATE TABLE IF NOT EXISTS site_leases (
@@ -65,6 +67,7 @@ CREATE TABLE IF NOT EXISTS site_demand (
   requested_at INTEGER NOT NULL,       -- epoch milliseconds of the latest request
   requests     INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS site_demand_recent ON site_demand (requested_at);
 
 -- Squares the browser job's queue (/admin/unread) found nothing to read in, so its next call goes on to the squares after them.
 CREATE TABLE IF NOT EXISTS site_scans (

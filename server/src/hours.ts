@@ -26,7 +26,10 @@ function parse(value: string, where?: { lat: number; lng: number }): OpeningHour
 
 // Times are read off `now`'s own clock, so callers pass a Date whose local time is the place's wall clock
 // (see wallClockIn). That keeps "open?" and the label in the same time zone.
-const fmtTime = (d: Date) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
+// One formatter reused for every place: building a new one per call (what toLocaleTimeString does) was most of the cost of ranking a big city.
+const TIME_FMT = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
+const DAY_FMT = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+const fmtTime = (d: Date) => TIME_FMT.format(d).replace(':00', '');
 
 /** A Date whose local clock reads what the clock on the wall reads in `timeZone` right now. */
 export function wallClockIn(timeZone: string, now = new Date()): Date {
@@ -51,6 +54,20 @@ export function openState(value: string | undefined, now = new Date(), where?: {
 /** openState plus how many minutes until the next change (null = no change in sight, e.g. 24/7). */
 export function openStateDetail(value: string | undefined, now = new Date(), where?: { lat: number; lng: number }): OpenStatus & { minsLeft?: number | null } {
   if (!value) return { isOpen: null };
+  // Flipping a filter or tab ranks the same places again within the same minute: the answer for (hours, time zone, minute) is kept.
+  const minute = Math.floor(now.getTime() / 60_000);
+  if (minute !== stateMinute) { stateCache.clear(); stateMinute = minute; }
+  const key = `${inGreece(where) ? 'gr' : 'us'}|${value}`;
+  const hit = stateCache.get(key);
+  if (hit) return hit;
+  const fresh = computeOpenState(value, now, where);
+  stateCache.set(key, fresh);
+  return fresh;
+}
+let stateMinute = 0;
+const stateCache = new Map<string, OpenStatus & { minsLeft?: number | null }>();
+
+function computeOpenState(value: string, now: Date, where?: { lat: number; lng: number }): OpenStatus & { minsLeft?: number | null } {
   if (/^24\/7$/.test(value.trim())) return { isOpen: true, label: 'Open 24/7', minsLeft: null };
   const oh = parse(value, where);
   if (!oh) return { isOpen: null };
@@ -62,7 +79,7 @@ export function openStateDetail(value: string | undefined, now = new Date(), whe
     if (!next) return { isOpen, label: isOpen ? 'Open 24/7' : 'Closed', minsLeft: null };
     const minsLeft = (next.getTime() - now.getTime()) / 60_000;
     const sameDay = next.toDateString() === now.toDateString() || minsLeft < 12 * 60;
-    const when = sameDay ? fmtTime(next) : `${next.toLocaleDateString('en-US', { weekday: 'short' })} ${fmtTime(next)}`;
+    const when = sameDay ? fmtTime(next) : `${DAY_FMT.format(next)} ${fmtTime(next)}`;
     if (!isOpen) return { isOpen, label: `Opens ${when}`, minsLeft };
     const closingSoon = minsLeft <= CLOSING_SOON_MINUTES;
     return { isOpen, label: closingSoon ? `Closes ${when}` : `Open until ${when}`, ...(closingSoon ? { closingSoon } : {}), minsLeft };

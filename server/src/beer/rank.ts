@@ -27,6 +27,14 @@ export function ouncesOf(size?: string): number {
   return 16;
 }
 
+/** What ranking works out about one price (its stated size, and whether it is not a beer) does not change between calls: kept per price object. */
+const derived = new WeakMap<BeerPrice, { sized: BeerPrice; notBeer: boolean }>();
+function derive(p: BeerPrice) {
+  let d = derived.get(p);
+  if (!d) { d = { sized: withStatedSize(p), notBeer: p.source === 'website' && isNotBeer(p.item, p.snippet) }; derived.set(p, d); }
+  return d;
+}
+
 /** Price scaled to a 16 oz pint. */
 export const perPint = (p: Pick<BeerPrice, 'price' | 'size'>) => (p.price * 16) / ouncesOf(p.size);
 
@@ -99,8 +107,8 @@ export function rankVenues(
     // Website prices saved before a not-beer rule existed are dropped here too (people's own reports stay).
     const drink = q.drink ?? 'beer'; // cocktails and wine are ranked on their own; beer never includes them
     const vp = dedupePrices((drink === 'beer'
-      ? mine.filter((p) => isBeerPrice(p) && !(p.source === 'website' && isNotBeer(p.item, p.snippet)))
-      : mine.filter((p) => p.category === drink)).map(withStatedSize)).sort((a, b) => comparable(a) - comparable(b));
+      ? mine.filter((p) => isBeerPrice(p) && !derive(p).notBeer)
+      : mine.filter((p) => p.category === drink)).map((p) => derive(p).sized)).sort((a, b) => comparable(a) - comparable(b));
     const hh = (hhByVenue.get(v.id) ?? []).filter((h) => !(h.source === 'website' && otherCityPage(h.sourceUrl, home, v.website)));
     // Restaurants are only beer places when their own menu shows beer prices or a happy hour.
     if (v.kind === 'restaurant' && !vp.length && !hh.length) continue;

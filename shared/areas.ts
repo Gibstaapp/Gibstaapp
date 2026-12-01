@@ -164,7 +164,18 @@ const UK_RINGS: [number, number][][] = [
   [[49.8, -6.5], [50.7, 1.0], [51.1, 1.5], [53, 1.9], [55.8, -1.5], [61, -0.5], [58.7, -8], [55.4, -5.4], [52, -5.6]],
   [[54.05, -6.1], [54.4, -8.2], [55.1, -7.4], [55.3, -6.1], [54.6, -5.4]],
 ];
-export const inUS = (p: { lat: number; lng: number }) => US_RINGS.some((r) => inRing(p, r));
+// A place's position never moves, and the border test is a polygon walk: the answer is kept per position (ranking asks it several times per place).
+const inUSCache = new Map<string, boolean>();
+export const inUS = (p: { lat: number; lng: number }) => {
+  const key = `${p.lat},${p.lng}`;
+  let r = inUSCache.get(key);
+  if (r === undefined) {
+    r = US_RINGS.some((ring) => inRing(p, ring));
+    if (inUSCache.size > 50_000) inUSCache.clear();
+    inUSCache.set(key, r);
+  }
+  return r;
+};
 
 /** Extra miles past a weed city's refresh circle that still count as "there". */
 const WEED_MARGIN_MILES = 15;

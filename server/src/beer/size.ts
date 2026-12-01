@@ -31,6 +31,9 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function statedSize(item: string, price: number, snippet = ''): string | undefined {
   const named = sizeInName(item);
   if (named) return named;
+  // The pattern below needs a slash between the price and the size: without one in the text there is nothing to find, so the
+  // (costly) pattern is not even built. Most prices have no size, and this ran for every one of them on every ranking.
+  if (!snippet.includes('/')) return undefined;
   // "House Blonde $4.00/16oz": this item, then this price, then a slash and the size.
   const amount = Number.isInteger(price) ? `${price}(?:\\.00)?` : `${price.toFixed(2).replace(/0$/, '0?').replace('.', '[.,]')}`;
   const m = new RegExp(`${escape(item)}[\\s\\-–—:|.]{0,5}\\$\\s?${amount}(?![\\d.,])\\s?/\\s?(\\d{1,3}(?:[.,]\\d+)?)\\s?(fl\\.?\\s?oz|oz|ml|cl)(?![a-z])`, 'i').exec(snippet);
