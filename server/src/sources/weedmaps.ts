@@ -15,7 +15,7 @@ import { weeklyHoursToOsm } from '../hours.ts';
  *       &filter[any_retailer_services][]=storefront&filter[any_retailer_services][]=delivery&page_size=100&page=N
  *     -> storefronts + delivery services, sorted by distance (includes online_ordering fee/min/eta, promo_code)
  *   - GET .../discovery/v1/listings/{dispensaries|deliveries}/<slug>          -> website, first-time announcement
- *   - GET .../discovery/v1/listings/{dispensaries|deliveries}/<slug>/menu_items?page=N&page_size=150
+ *   - GET .../discovery/v1/listings/{dispensaries|deliveries}/<slug>/menu_items?limit=150&offset=N
  *     -> menu items with price variants; meta.has_taxes_included
  *   - GET .../discovery/v1/deals?latlng=..&filter[bounding_radius]=..&page_size=100&page=N  -> every deal in the area
  */
@@ -330,6 +330,17 @@ export function taxIncludedFromText(s: string | undefined | null): boolean | und
 // Adapter
 // ======================================================================================
 
+/**
+ * One page (1, 2, ...) of a menu. Weedmaps pages by `limit` + `offset`: since Nov 2026 it answers the old
+ * `page` + `page_size` with HTTP 406. An empty 406 is also what it sends once it stops answering a computer after
+ * many requests: don't retry that in a loop, and don't work around it.
+ */
+export const menuQuery = (page: number, order: 'asc' | 'desc', filter = '') =>
+  `limit=${PAGE_SIZE}&offset=${(page - 1) * PAGE_SIZE}&sort_by=min_price&sort_order=${order}${filter}`;
+
+/** Weedmaps turning a request away (not a one-off server error): 403, 406, 429, or no answer at all. */
+export const isRefusal = (e: unknown) => /^HTTP (?:0|403|406|429) /.test(e instanceof Error ? e.message : String(e));
+
 const money = (m: any): number => (m && typeof m.cents === 'number' ? m.cents / 100 : typeof m?.amount === 'number' ? m.amount : 0);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const listingPath = (l: any) => (l.type === 'delivery' ? 'deliveries' : l.type === 'doctor' ? 'doctors' : 'dispensaries');
@@ -346,7 +357,8 @@ async function getJson(page: Page, url: string): Promise<any> {
       }
     }, url);
     if (r.status === 200) return JSON.parse(r.text);
-    if (attempt < 2 && (r.status === 0 || r.status === 429 || r.status >= 500)) {
+    // A server error is worth two more tries, a dropped connection one. A refusal (429 included) is not retried.
+    if ((attempt < 2 && r.status >= 500) || (attempt < 1 && r.status === 0)) {
       await pause(3000 + attempt * 4000);
       continue;
     }
@@ -588,11 +600,14 @@ export const weedmapsAdapter: SourceAdapter = {
       const itemIdsToProductIds = new Map<string, string[]>(); // `${slug}:${itemId}` -> product ids
       const dealItems = new Map<string, Set<string>>(); // `${slug}:${dealId}` -> item keys
       let failures = 0;
+      // Once a menu request is refused, no more menus are asked for in this run.
+      let refused = false, notAsked = 0;
 
       await runPool(toFetch, CONCURRENCY, async (l) => {
         const slug = l.slug;
         const storeId = `weedmaps:${slug}`;
         const base = `${API}/discovery/v1/listings/${listingPath(l)}/${slug}`;
+        if (refused) { notAsked++; return; }
         try {
           const det = await getJson(page, base).catch((e) => { log(`${slug}: detail failed (${e.message})`); return null; });
           if (det?.data?.listing) details.set(slug, det.data.listing);
@@ -620,7 +635,8 @@ export const weedmapsAdapter: SourceAdapter = {
             return fresh;
           };
           const menuPage = async (filter: string, p: number, order: 'asc' | 'desc') => {
-            const j = await getJson(page, `${base}/menu_items?page=${p}&page_size=${PAGE_SIZE}&sort_by=min_price&sort_order=${order}${filter}`);
+            if (refused) throw new Error('stopped: Weedmaps refused an earlier menu request');
+            const j = await getJson(page, `${base}/menu_items?${menuQuery(p, order, filter)}`);
             if (typeof j?.meta?.has_taxes_included === 'boolean') taxFlags.set(slug, j.meta.has_taxes_included);
             await pause(MENU_PAGE_PAUSE_MS + Math.random() * MENU_PAGE_PAUSE_MS);
             return { items: (j?.data?.menu_items ?? []) as any[], total: (j?.meta?.total_menu_items ?? 0) as number };
@@ -656,6 +672,7 @@ export const weedmapsAdapter: SourceAdapter = {
         } catch (e: any) {
           failures++;
           log(`${slug}: menu failed (${e?.message ?? e})`);
+          if (isRefusal(e) && !refused) { refused = true; log('Weedmaps refused a menu request: not asking for any more menus in this run'); }
         }
       });
 
@@ -668,6 +685,7 @@ export const weedmapsAdapter: SourceAdapter = {
         } catch { /* hours stay unknown for this one */ }
         await pause();
       });
+      if (notAsked) log(`${notAsked} menus not asked for after the refusal`);
       log(`opening hours for ${storefronts.filter((l) => weeklyHoursToOsm(details.get(l.slug)?.business_hours)).length} of ${storefronts.length} storefronts`);
 
       // ---- stores ----

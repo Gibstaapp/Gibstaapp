@@ -125,6 +125,8 @@ export function PricedToggle({ value, onChange }: { value: boolean; onChange: (v
 
 export type PlaceView = 'list' | 'map' | 'compass';
 export const VIEWS: readonly (readonly [PlaceView, string])[] = [['list', 'List'], ['map', 'Map'], ['compass', 'Compass']];
+/** The beer page leads with its compass, so it comes first there (on purpose; weed keeps the order above). */
+export const BEER_VIEWS: typeof VIEWS = [['compass', 'Compass'], ['list', 'List'], ['map', 'Map']];
 
 /** Small text link at the bottom of a card ("🧭 Point me", "Open menu ↗"). */
 export function CardLink({ accent, children, onClick, href }: { accent: Accent; children: ReactNode; onClick?: () => void; href?: string }) {
@@ -139,6 +141,16 @@ export const pref = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
+
+/**
+ * One time per phone: move returning phones to the current opening screen (Beer, Compass, Best).
+ * Whatever they choose afterwards is remembered as usual. Bump the number to do it again.
+ */
+export function resetOpeningDefaults() {
+  if (pref.get('gib.defaults') === '2') return;
+  pref.set('gib.app', 'beer'); pref.set('gib.beer.view', 'compass'); pref.set('gib.beer.sort', 'best');
+  pref.set('gib.defaults', '2');
+}
 
 /** The Gibstaapp logo: a compass. Half the needle is weed green, half is beer amber. */
 export function Logo({ size = 32 }: { size?: number }) {

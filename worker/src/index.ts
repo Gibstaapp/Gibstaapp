@@ -15,7 +15,7 @@
  *
  * Reports are plain BeerPrice objects with source 'user', so the ranking code on the phones does not change.
  */
-import type { BeerPrice, BeerPriceKind } from '../../shared/beer.ts';
+import { reportProblem, type BeerPrice, type BeerPriceKind, type Currency } from '../../shared/beer.ts';
 import { tileId } from '../../shared/tiles.ts';
 import { getPlaces, parseTiles, purgePlaces, type PlacesOptions } from './places.ts';
 import { getPrices, parseNear, purgePrices, type PricesOptions } from './prices.ts';
@@ -127,7 +127,10 @@ export function checkReport(input: unknown, now: number): { ok: true; value: Che
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { ok: false, error: 'Bad location' };
   const item = text(b.item, 60);
   const price = Number(b.price);
-  if (!item || !(price > 0 && price < 100)) return { ok: false, error: 'Need a beer name and a price' };
+  // An unknown currency is refused: saving it without one would show it as dollars.
+  const problem = reportProblem(item, price, b.currency);
+  if (problem) return { ok: false, error: problem };
+  const currency = (b.currency ?? 'USD') as Currency;
   const note = text(b.note, 200), size = text(b.size, 20);
   for (const s of [item, note, size]) if (CONTROL.test(s) || SPAMMY.test(s)) return { ok: false, error: 'Please leave links and addresses out' };
   const days = Array.isArray(b.days) ? [...new Set((b.days as unknown[]).filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6))].sort() : undefined;
@@ -135,7 +138,7 @@ export function checkReport(input: unknown, now: number): { ok: true; value: Che
   const end = typeof b.end === 'string' && HHMM.test(b.end) ? b.end : undefined;
   const report: BeerPrice = {
     id, venueId, item, price: Math.round(price * 100) / 100,
-    ...(b.currency === 'EUR' ? { currency: 'EUR' as const } : {}),
+    ...(currency !== 'USD' ? { currency } : {}),
     ...(size ? { size } : {}),
     kind: KINDS.includes(b.kind as BeerPriceKind) ? (b.kind as BeerPriceKind) : 'regular',
     ...(days?.length ? { days } : {}), ...(start ? { start } : {}), ...(end ? { end } : {}),

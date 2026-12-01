@@ -28,12 +28,25 @@ const GREEK_OTHER = /χωρις(?!\s+γλουτ)|ανευ|αναψυκτικ|ν�
 const CONTAINER_ONLY = /^(?:(?:\d+(?:\.\d+)?\s*(?:oz|ml|l)\.?|oz|bottled?|bottles?|cans?|canned|large|small|regular|glass|cold|ice|to go|ginger|bot|six[- ]?packs?|\d+[- ]?(?:packs?|pks?))\s*)+$/i;
 const SOFT_CONTEXT = /\b(?:soda|soft drinks?|coke|cola|pepsi|sprite|dr\.? ?pepper|lemonade|iced tea|juice|water|fountain|snapple|jarritos|fanta|limca|beverages?|drink)\b/i;
 
+// Dishes that land under a beer heading (a sushi bar's list runs straight on from its Sapporo). A beer style wins.
+export const DISH = /\b(?:sashimi|nigiri|sushi|edamame|tempura|hand rolls?|cut rolls?|spring rolls?|steamed buns?|dumplings?|ground beef|salmon eggs)\b/i;
+// A whole name that is only a protein.
+const PROTEIN_ONLY = /^(?:ground )?(?:beef|pork|chicken|tuna|salmon|shrimp|albacore|unagi|yellowtail)$/i;
+// A name that says nothing: under two letters ("/", "G"), or only a size and a strength ("12oz 5% ABV").
+const SIZE_AND_ABV = /^(?:\d+(?:\.\d+)?\s*(?:oz|ml|cl|l)\.?\s*)?\d+(?:\.\d+)?\s*%\s*(?:abv)?$/i;
+/** A food name, whatever heading it sits under. */
+export const isDish = (name: string) => (DISH.test(name) || PROTEIN_ONLY.test(name.trim())) && !BEER_STYLE.test(name);
+
+// Beers whose whole name is a number (Firestone Walker 805, Kronenbourg 1664).
+const NUMBER_BEER = /^(?:805|1664)$/;
+
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 /** True when an item listed as beer is really something else. `snippet` = the text it was read from. */
 export function isNotBeer(item: string, snippet = ''): boolean {
   const name = item.trim();
-  if (!name || WINE_COLOUR.test(name) || NEVER.test(name) || FREE_AT_END.test(name) || GREEK_OTHER.test(plain(name))) return true;
+  if (((name.match(/\p{L}/gu)?.length ?? 0) < 2 && !NUMBER_BEER.test(name)) || SIZE_AND_ABV.test(name) || isDish(name)) return true;
+  if (WINE_COLOUR.test(name) || NEVER.test(name) || FREE_AT_END.test(name) || GREEK_OTHER.test(plain(name))) return true;
   if ((OTHER_DRINK.test(name) || INGREDIENTS.test(name)) && !BEER_STYLE.test(name)) return true;
   if (NA_MARK.test(name) || ABV_NAME.test(name)) return true;
   // The words right after this item's own price, up to the next price: a description made of spirits, cream, espresso...

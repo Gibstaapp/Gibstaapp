@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { getHere } from '../here.ts';
 import WeedCompass from '../components/WeedCompass.tsx';
-import { CATEGORIES, distanceChoices, fmtDistance, type Category, type Mode, type PricedItem, type UserProfile } from '@gib/shared';
+import { CATEGORIES, distanceChoices, fmtDistance, sourceHealth, type Category, type Mode, type PricedItem, type UserProfile } from '@gib/shared';
 import { api } from '../api.ts';
+import { DATA_RECHECK_EVENT } from '../recheck.ts';
 import DealCard from '../components/DealCard.tsx';
 import RefreshBar from '../components/RefreshBar.tsx';
 import MapView from '../components/MapView.tsx';
@@ -37,17 +39,31 @@ export default function DealsPage({ profile, onProfile, top }: { profile: UserPr
     pref.set('gib.cat', category); pref.set('gib.mode', mode); pref.set('gib.view', view); pref.set('gib.open', openNow ? '1' : '0');
   }, [category, mode, view, openNow]);
 
+  // Sources not read in over a week: their prices are still shown, each marked with its date.
+  const [oldSources, setOldSources] = useState<Map<string, string>>(new Map());
+  // Only the newest search may show its answer (moving can start another before the last one is back).
+  const latestLoad = useRef(0);
   const load = useCallback(() => {
+    const mine = ++latestLoad.current;
     setError(null);
+    statusFn()
+      .then((s) => setOldSources(new Map(s.sources.filter((x) => sourceHealth(x) === 'stale').map((x) => [x.source, x.finishedAt]))))
+      .catch(() => { /* the deals still show */ });
     api.items({ category, mode, maxMiles, search: search || undefined, openNow })
-      .then(setItems)
-      .catch((e) => setError(String(e.message ?? e)));
-  }, [category, mode, maxMiles, search, openNow]);
+      .then((r) => { if (mine === latestLoad.current) setItems(r); })
+      .catch((e) => { if (mine === latestLoad.current) setError(String(e.message ?? e)); });
+  }, [category, mode, maxMiles, search, openNow, statusFn, profile.lat, profile.lng]);
 
   useEffect(() => {
     const t = setTimeout(load, search ? 250 : 0);
     return () => clearTimeout(t);
   }, [load, search]);
+
+  // Back after a while: newer prices may be out.
+  useEffect(() => {
+    window.addEventListener(DATA_RECHECK_EVENT, load);
+    return () => window.removeEventListener(DATA_RECHECK_EVENT, load);
+  }, [load]);
 
   const shown = useMemo(() => {
     if (!items) return null;
@@ -97,10 +113,10 @@ export default function DealsPage({ profile, onProfile, top }: { profile: UserPr
       {shown && shown.length > 0 && view === 'compass' && <WeedCompass items={shown} profile={profile} startStoreId={compassStore} />}
       {shown && shown.length > 0 && view === 'list' && (
         <div className="p-3 space-y-3">
-          <p className="text-xs text-zinc-500 px-1">{shown.length} deals · {storeCount} {storeCount === 1 ? 'store' : 'stores'}{openNow ? ' open now' : ''} · from {region.codeName} {profile.homeZip}</p>
+          <p className="text-xs text-zinc-500 px-1">{shown.length} deals · {storeCount} {storeCount === 1 ? 'store' : 'stores'}{openNow ? ' open now' : ''} · from {getHere() ? 'where you are' : `${region.codeName} ${profile.homeZip}`}</p>
           <ul className="space-y-3">
             {shown.map((item, i) => (
-              <li key={`${item.product.id}`}><DealCard item={item} rank={i + 1} onVisited={markVisited} onPointMe={() => pointAt(item.store.id)} /></li>
+              <li key={`${item.product.id}`}><DealCard item={item} oldSince={oldSources.get(item.product.source)} rank={i + 1} onVisited={markVisited} onPointMe={() => pointAt(item.store.id)} /></li>
             ))}
           </ul>
         </div>

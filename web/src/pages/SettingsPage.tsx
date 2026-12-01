@@ -32,7 +32,9 @@ export default function SettingsPage({ profile, onProfile, onChangeServer, accen
     <div className="p-4 space-y-8">
       <section>
         <h2 className="text-lg font-semibold mb-1">You</h2>
+        {STATIC && <p className="text-xs text-zinc-400">With location on, the app follows where you are. The area code below is used when it's off.</p>}
         <ProfileForm value={draft} onChange={setDraft} />
+        <p className="text-xs text-zinc-400 mt-2">Many shops give 20–50% off a first order, and those prices show by default. Tap "I've been here" on a store you've visited.</p>
         <div className="flex items-center gap-3 mt-3">
           <button disabled={!dirty} onClick={() => save()} className={`rounded-lg ${btn} text-black font-semibold px-4 py-2 disabled:opacity-40`}>Save</button>
           {msg && <span className="text-sm text-zinc-400">{msg}</span>}
