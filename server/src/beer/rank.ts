@@ -3,7 +3,8 @@ import { isNotBeer } from './not-beer.ts';
 import { withStatedSize } from './size.ts';
 import { otherCityPage } from './other-city.ts';
 import { haversineMiles } from '../pricing/engine.ts';
-import { bearingDegrees, openState, windowActive } from './hours.ts';
+import { bearingDegrees, windowActive } from './hours.ts';
+import { alcoholOpenState } from './alcohol-hours.ts';
 import { inGreece, wallClockIn } from '../hours.ts';
 import { regionAt, CURRENCIES, fixedCurrencyAt, isCurrency } from '@gib/shared';
 
@@ -79,10 +80,12 @@ export function rankVenues(
   const out: RankedVenue[] = [];
   for (const v of venues) {
     if (q.kind && q.kind !== 'all' && v.kind !== q.kind) continue;
-    const distanceMiles = haversineMiles(q.lat, q.lng, v.lat, v.lng);
-    if (q.maxMiles && distanceMiles > q.maxMiles) continue;
+    // "Near" is measured from the search centre; the distance shown and the compass bearing are from where the person is.
+    if (q.maxMiles && haversineMiles(q.lat, q.lng, v.lat, v.lng) > q.maxMiles) continue;
+    const origin = q.from ?? q;
+    const distanceMiles = haversineMiles(origin.lat, origin.lng, v.lat, v.lng);
     const localNow = inGreece(v) ? athensNow : now;
-    const { isOpen, label: hoursLabel, closingSoon } = openState(v.openingHours, localNow, v);
+    const { isOpen, label: hoursLabel, closingSoon } = alcoholOpenState(v.openingHours, localNow, v);
     if (q.openNow && isOpen === false) continue;
 
     // Prices must be in the place's own currency (Athens = euros): a '$' read off a Greek website is dropped.
@@ -110,7 +113,7 @@ export function rankVenues(
     out.push({
       venue: v,
       distanceMiles: Math.round(distanceMiles * 100) / 100,
-      bearing: Math.round(bearingDegrees(q.lat, q.lng, v.lat, v.lng) * 10) / 10,
+      bearing: Math.round(bearingDegrees(origin.lat, origin.lng, v.lat, v.lng) * 10) / 10,
       isOpen,
       hoursLabel,
       ...(closingSoon ? { closingSoon } : {}),

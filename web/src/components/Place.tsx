@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { fmtDistance, type OpenStatus } from '@gib/shared';
 import { useRegion } from '../region.ts';
 
@@ -187,15 +187,34 @@ export function EmptyState({ accent, openNow, onShowClosed, children }: { accent
  * Where a search is up to: a label and a bar. `progress` is 0..1 when the end is known ("12 of 40 places checked"); without it
  * the bar slides along (finding where you are, loading places).
  */
+/**
+ * How far along a wait with no real measure probably is: fast at first, slower and slower, never quite done (it creeps toward
+ * 94% and stays there if the wait is long). The bar is removed the moment the work finishes, so a quick answer jumps straight
+ * past it and a slow one just sits near the end instead of lying about being finished.
+ */
+export function guessedProgress(seconds: number, typicalSeconds = 8): number {
+  return 0.94 * (1 - Math.exp(-seconds / typicalSeconds));
+}
+function useElapsedSeconds(): number {
+  const [s, setS] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const id = setInterval(() => setS((Date.now() - t0) / 1000), 250);
+    return () => clearInterval(id);
+  }, []);
+  return s;
+}
+
+/** progress 0..1 when it is really known, otherwise a guess from how long this has been going. */
 export function LoadBar({ accent, label, progress }: { accent: Accent; label: string; progress?: number }) {
   const fill = accent === 'beer' ? 'bg-amber-400' : 'bg-green-500';
+  const seconds = useElapsedSeconds();
+  if (progress == null) progress = guessedProgress(seconds);
   return (
     <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300" role="status" aria-live="polite">
       <div>{label}</div>
       <div className="mt-2 h-1.5 rounded-full bg-zinc-700 overflow-hidden">
-        {progress == null
-          ? <div className={`h-full w-1/3 rounded-full ${fill}`} style={{ animation: 'gib-slide 1.4s ease-in-out infinite' }} />
-          : <div className={`h-full rounded-full ${fill} transition-[width] duration-500`} style={{ width: `${Math.max(4, Math.min(100, progress * 100))}%` }} />}
+        <div className={`h-full rounded-full ${fill} transition-[width] duration-300 ease-out`} style={{ width: `${Math.max(4, Math.min(100, progress * 100))}%` }} />
       </div>
     </div>
   );

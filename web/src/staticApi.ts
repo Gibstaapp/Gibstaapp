@@ -111,7 +111,7 @@ function loadArea(lat: number, lng: number, miles: number): Promise<void> {
   }
   return inflight.get(key)!;
 }
-const NEW_AREA_NOTE = 'New area: places come from OpenStreetMap. Happy hours/prices are only checked daily for San Diego, New York and Athens, so most places here show "No price yet".';
+const NEW_AREA_NOTE = 'New area: places come from OpenStreetMap. Prices and happy hours are read from each place\'s own website when it has one, and fill in over the next day, so many places here show "No price yet".';
 /** Places from the edge cache (the Worker), by id. They add to what the daily data and the direct loads have. */
 const edgeById = new Map<string, BeerVenue>();
 /** Most map squares asked for per search (about 15 miles around you), and how many of the nearest are waited for. */

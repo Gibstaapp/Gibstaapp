@@ -44,8 +44,14 @@ export const STORE_TIME_ZONE = 'America/Los_Angeles';
 
 /** Open right now? Plus a short label: "Open until 10 PM", "Closes 9:55 PM" (closing soon), "Opens Sat 8 AM". */
 export function openState(value: string | undefined, now = new Date(), where?: { lat: number; lng: number }): OpenStatus {
+  const { minsLeft: _unused, ...status } = openStateDetail(value, now, where);
+  return status;
+}
+
+/** openState plus how many minutes until the next change (null = no change in sight, e.g. 24/7). */
+export function openStateDetail(value: string | undefined, now = new Date(), where?: { lat: number; lng: number }): OpenStatus & { minsLeft?: number | null } {
   if (!value) return { isOpen: null };
-  if (/^24\/7$/.test(value.trim())) return { isOpen: true, label: 'Open 24/7' };
+  if (/^24\/7$/.test(value.trim())) return { isOpen: true, label: 'Open 24/7', minsLeft: null };
   const oh = parse(value, where);
   if (!oh) return { isOpen: null };
   try {
@@ -53,13 +59,13 @@ export function openState(value: string | undefined, now = new Date(), where?: {
     // Always give the search an end: without one, some hours (e.g. "Th-Fr 17:30+; Sa 17:00+ || \"by appointment\"")
     // make the library loop forever, which froze the whole beer page on phones.
     const next = oh.getNextChange(now, new Date(now.getTime() + 8 * 24 * 3600_000)) as Date | undefined;
-    if (!next) return { isOpen, label: isOpen ? 'Open 24/7' : 'Closed' };
+    if (!next) return { isOpen, label: isOpen ? 'Open 24/7' : 'Closed', minsLeft: null };
     const minsLeft = (next.getTime() - now.getTime()) / 60_000;
     const sameDay = next.toDateString() === now.toDateString() || minsLeft < 12 * 60;
     const when = sameDay ? fmtTime(next) : `${next.toLocaleDateString('en-US', { weekday: 'short' })} ${fmtTime(next)}`;
-    if (!isOpen) return { isOpen, label: `Opens ${when}` };
+    if (!isOpen) return { isOpen, label: `Opens ${when}`, minsLeft };
     const closingSoon = minsLeft <= CLOSING_SOON_MINUTES;
-    return { isOpen, label: closingSoon ? `Closes ${when}` : `Open until ${when}`, ...(closingSoon ? { closingSoon } : {}) };
+    return { isOpen, label: closingSoon ? `Closes ${when}` : `Open until ${when}`, ...(closingSoon ? { closingSoon } : {}), minsLeft };
   } catch {
     return { isOpen: null };
   }

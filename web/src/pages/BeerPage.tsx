@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BEER_STATUS_SOURCES, CURRENCIES, CURRENCY_SYMBOL, DRINKS, fixedCurrencyAt, isCurrency, distanceChoices, fmtDistance, type BeerPrice, type BeerSort, type BeerVenueKind, type Currency, type DrinkCategory, type OpenStatus, type RankedVenue, type UserProfile } from '@gib/shared';
 import { snapTo, useRegion } from '../region.ts';
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, CircleMarker, Popup, useMapEvents } from 'react-leaflet';
 import { api, STATIC } from '../api.ts';
 import { canShare, isMyReport, reportsEnabled } from '../reportsApi.ts';
 import { PLACES_MORE_EVENT } from '../placesApi.ts';
@@ -130,15 +130,23 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   const [waited, setWaited] = useState(false);
   useEffect(() => { const t = setTimeout(() => setWaited(true), 8000); return () => clearTimeout(t); }, []);
   const [queryAt, setQueryAt] = useState(home);
+  // A place picked on the map ("Search this area"): the search is centred there instead of on where you are, while distances and
+  // the compass still point from you. null = around you.
+  const [area, setArea] = useState<{ lat: number; lng: number } | null>(null);
+  const [searchingArea, setSearchingArea] = useState(false);
+  const at = area ?? queryAt;
+  const fixRef = useRef(fix);
+  fixRef.current = fix;
   // (with a GPS fix, only once the search point has caught up with it, so the home area is never searched in between)
   const located = (fix.source === 'gps' && haversine(queryAt.lat, queryAt.lng, fix.lat, fix.lng) <= 0.15) || !!locError || waited;
   // Re-query only when we've moved a bit, not on every GPS jitter.
   // Beer is found around wherever you are, however far that is from your home area code (no 100-mile limit:
   // travelling to New York or Athens shows bars there). Without GPS it searches around your home area code.
   useEffect(() => {
+    if (area) return;
     const want = { lat: fix.lat, lng: fix.lng };
     if (haversine(queryAt.lat, queryAt.lng, want.lat, want.lng) > 0.15) setQueryAt(want);
-  }, [fix, queryAt]);
+  }, [fix, queryAt, area]);
 
   useEffect(() => {
     pref.set('gib.beer.kind', kind); pref.set('gib.beer.sort', sort); pref.set('gib.beer.view', view);
@@ -159,11 +167,12 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
     const mine = ++latestLoad.current;
     setError(null);
     // Moved to another area: the old area's places would be wrong while the new ones load, so say we're looking.
-    if (listAt.current && haversine(listAt.current.lat, listAt.current.lng, queryAt.lat, queryAt.lng) > NEW_AREA_MILES) {
+    // A new area picked on the map keeps the map and its markers on screen while it loads; only moving yourself clears them.
+    if (!area && listAt.current && haversine(listAt.current.lat, listAt.current.lng, at.lat, at.lng) > NEW_AREA_MILES) {
       listAt.current = null;
       setList(null); setDetail(null); setLoadingNote(null); setShowingAll(false); setLookup(null);
     }
-    const q = { lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow, maxMiles, limit: 200, drink };
+    const q = { lat: at.lat, lng: at.lng, kind, sort, openNow, maxMiles, limit: 200, drink, ...(area ? { from: { lat: fixRef.current.lat, lng: fixRef.current.lng } } : {}) };
     api.beer.venues({ ...q, withPrices })
       .then(async (r) => {
         // Nothing priced here (a new area), or prices are still being looked up: show every place (priced ones come first)
@@ -176,13 +185,14 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
         }
         if (mine === latestLoad.current) {
           listAt.current = { lat: q.lat, lng: q.lng };
+          setSearchingArea(false);
           setList(shown.venues); setLoadingNote(shown.loading); setShowingAll(all && !looking);
           setLookup(looking && r.pricing ? { checked: r.pricing.checked, total: r.pricing.total } : null);
           setIdx(Math.max(0, shown.venues.findIndex((x) => x.venue.id === keepId.current))); keepId.current = undefined;
         }
       })
-      .catch((e) => { if (mine === latestLoad.current) setError(String(e.message ?? e)); });
-  }, [queryAt, kind, sort, openNow, maxMiles, withPrices, located, drink]);
+      .catch((e) => { if (mine === latestLoad.current) { setError(String(e.message ?? e)); setSearchingArea(false); } });
+  }, [at, area, kind, sort, openNow, maxMiles, withPrices, located, drink]);
   useEffect(load, [load]);
   // More places arrived in the background (a new area's farther squares): search again, quietly.
   useEffect(() => {
@@ -198,10 +208,10 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   // Keep the detail sheet in sync after a report.
   const refreshDetail = useCallback(async (id: string) => {
     // The same distance as the list: asking wider would scan a bigger area before the new price could show.
-    const r = await api.beer.venues({ lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow: false, maxMiles, limit: 400, drink });
+    const r = await api.beer.venues({ lat: at.lat, lng: at.lng, kind, sort, openNow: false, maxMiles, limit: 400, drink, ...(area ? { from: { lat: fixRef.current.lat, lng: fixRef.current.lng } } : {}) });
     setList((cur) => cur?.map((x) => r.venues.find((y) => y.venue.id === x.venue.id) ?? x) ?? null);
     setDetail(r.venues.find((x) => x.venue.id === id) ?? null);
-  }, [queryAt, kind, sort, maxMiles, drink]);
+  }, [at, area, kind, sort, maxMiles, drink]);
 
   const pointAt = (venueId: string) => {
     const i = list?.findIndex((x) => x.venue.id === venueId) ?? -1;
@@ -250,7 +260,14 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       </header>
 
       {!located && !error && <LoadBar accent="beer" label="Finding where you are…" />}
-      {located && !list && !error && <LoadBar accent="beer" label="Finding beer near you…" />}
+      {located && !list && !error && <LoadBar accent="beer" label={area ? 'Finding beer in this area…' : 'Finding beer near you…'} />}
+      {searchingArea && list && <LoadBar accent="beer" label="Searching this area…" />}
+      {area && (
+        <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">
+          <span>Showing places around the spot you picked on the map. Distances and the compass still point from you.</span>
+          <button className="shrink-0 underline" onClick={() => { setArea(null); setSearchingArea(false); }}>Back to me</button>
+        </div>
+      )}
       {loadingNote && <LoadBar accent="beer" label={loadingNote} />}
       {lookup && <LoadBar accent="beer" label={`Looking up prices on the bars' websites… ${lookup.checked} of ${lookup.total} places checked. Places with prices come first.`} progress={lookup.total ? lookup.checked / lookup.total : undefined} />}
       {showingAll && <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">No prices known around here yet, so every place is shown. Saw a price? Tap a place, then "Report a price".</div>}
@@ -285,7 +302,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       )}
 
       {/* The map only opens once there is something to show (or the search is over): never an empty map while places load. */}
-      {list && view === 'map' && (list.length > 0 || !loadingNote) && <BeerMap list={list} fix={fix} onPick={setDetail} />}
+      {list && view === 'map' && (list.length > 0 || !loadingNote) && <BeerMap list={list} fix={fix} searchedAt={at} picked={!!area} busy={searchingArea} onPick={setDetail} onSearchHere={(c) => { setSearchingArea(true); setArea(c); }} onBack={() => { setArea(null); setSearchingArea(false); }} />}
 
       {detail && <VenueSheet r={detail} onClose={() => setDetail(null)} onChanged={() => refreshDetail(detail.venue.id)}
         onCompass={() => pointAt(detail.venue.id)} />}
@@ -293,7 +310,19 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   );
 }
 
-function BeerMap({ list, fix, onPick }: { list: RankedVenue[]; fix: { lat: number; lng: number }; onPick: (r: RankedVenue) => void }) {
+/** Tells the page where the map's centre is after every pan or zoom. */
+function MapWatcher({ onMove }: { onMove: (c: { lat: number; lng: number }) => void }) {
+  const map = useMapEvents({ moveend: () => { const c = map.getCenter(); onMove({ lat: c.lat, lng: c.lng }); } });
+  return null;
+}
+
+function BeerMap({ list, fix, searchedAt, picked, busy, onPick, onSearchHere, onBack }: {
+  list: RankedVenue[]; fix: { lat: number; lng: number }; searchedAt: { lat: number; lng: number }; picked: boolean; busy: boolean;
+  onPick: (r: RankedVenue) => void; onSearchHere: (c: { lat: number; lng: number }) => void; onBack: () => void;
+}) {
+  // Where the map is looking now; the button shows once it has moved away from the spot the places were searched around.
+  const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
+  const moved = !!center && haversine(center.lat, center.lng, searchedAt.lat, searchedAt.lng) > 0.5;
   const prices = list.filter((r) => r.best).map((r) => r.best!.price);
   const min = Math.min(...prices), max = Math.max(...prices);
   const color = (r: RankedVenue) => {
@@ -302,8 +331,16 @@ function BeerMap({ list, fix, onPick }: { list: RankedVenue[]; fix: { lat: numbe
     return `hsl(${45 - t * 40} 95% ${55 - t * 10}%)`;
   };
   return (
-    <div className="h-[calc(100vh-14rem)] m-3 rounded-2xl overflow-hidden border border-zinc-800">
-      <MapContainer center={[fix.lat, fix.lng]} zoom={13} className="h-full w-full">
+    <div className="relative h-[calc(100vh-14rem)] m-3 rounded-2xl overflow-hidden border border-zinc-800">
+      {moved && !busy && center && (
+        <button className="absolute top-3 left-1/2 z-[1000] -translate-x-1/2 rounded-full bg-amber-400 px-4 py-2 text-sm font-semibold text-black shadow-lg" onClick={() => onSearchHere(center)}>
+          🔍 Search this area
+        </button>
+      )}
+      {busy && <div className="absolute top-3 left-1/2 z-[1000] -translate-x-1/2 rounded-full bg-zinc-900/90 px-4 py-2 text-sm text-zinc-200 shadow-lg">Searching…</div>}
+      {picked && <button className="absolute bottom-3 left-3 z-[1000] rounded-full border border-zinc-700 bg-zinc-900/90 px-3 py-1.5 text-xs text-zinc-200" onClick={onBack}>📍 Back to my location</button>}
+      <MapContainer center={[searchedAt.lat, searchedAt.lng]} zoom={13} className="h-full w-full">
+        <MapWatcher onMove={setCenter} />
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         <CircleMarker center={[fix.lat, fix.lng]} radius={7} pathOptions={{ color: '#fff', fillColor: '#3b82f6', fillOpacity: 1 }}><Popup>You</Popup></CircleMarker>
         {list.map((r) => (

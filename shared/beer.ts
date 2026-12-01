@@ -132,6 +132,8 @@ export interface BeerQuery {
   sort?: BeerSort;
   maxMiles?: number;
   limit?: number;
+  /** Where the person actually is, when the search is centred somewhere else (the map's "search this area"): distances and the compass point from here. */
+  from?: { lat: number; lng: number };
 }
 
 export interface BeerReport {
