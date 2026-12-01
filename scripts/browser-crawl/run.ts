@@ -1,5 +1,6 @@
 import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
 import { crawlVenueSites } from '../../server/src/beer/websites.ts';
+import { fixedCurrencyAt } from '../../shared/areas.ts';
 import { crawlerSettings } from './settings.ts';
 
 /**
@@ -17,6 +18,8 @@ const flag = (name: string): string | undefined => { const i = args.indexOf(`--$
 const { worker, key } = crawlerSettings(flag('worker'), flag('key'));
 const limit = Math.min(300, Math.max(1, Math.floor(Number(flag('limit') ?? 100)) || 100));
 const BATCH = 50;
+// Fewer browser tabs at once when memory is short (see overnight.ts); the environment variable is set there.
+const concurrency = Math.max(1, Math.min(6, Number(process.env.CRAWL_CONCURRENCY) || 4));
 
 if (!/^https?:\/\//.test(worker) || !key) {
   console.error('usage: npx tsx scripts/browser-crawl/run.ts [--limit 100]. Needs the Worker address and crawler key: set REPORTS_URL and ADMIN_KEY (or CRAWLER_KEY), or put reportsUrl and crawlerKey in server/data/crawl.json');
@@ -47,18 +50,35 @@ if (!venues.length) process.exit(0);
 
 const t0 = Date.now();
 // PDFs on (menus), a real browser for JavaScript sites, OCR for menus that are only pictures.
-const r = await crawlVenueSites(venues, (m) => console.log(`  ${m}`), 4, 'USD', { renderPages: 200, ocrPages: 60 });
+// Prices are read in the place's own money: dollars in the U.S., euros in Athens. Anywhere else (Canada, Mexico, Japan...) is not read
+// at all and is recorded as skipped: a "$" menu there is not U.S. dollars, and the parsers only understand these two.
+const money = (v: BeerVenue) => fixedCurrencyAt(v);
+const unsupported = venues.filter((v) => !money(v));
+const log = (m: string) => console.log(`  ${m}`);
+const empty = { prices: [] as BeerPrice[], happyHours: [] as HappyHour[], readIds: [] as string[], closedIds: [] as string[] };
+const usdVenues = venues.filter((v) => money(v) === 'USD'), eurVenues = venues.filter((v) => money(v) === 'EUR');
+const opts = { renderPages: 200, ocrPages: 60 };
+const ru = usdVenues.length ? await crawlVenueSites(usdVenues, log, concurrency, 'USD', opts) : empty;
+const re = eurVenues.length ? await crawlVenueSites(eurVenues, log, concurrency, 'EUR', opts) : empty;
+const r = { prices: [...ru.prices, ...re.prices], happyHours: [...ru.happyHours, ...re.happyHours], readIds: [...ru.readIds, ...re.readIds], closedIds: [...ru.closedIds, ...re.closedIds] };
+if (unsupported.length) console.log(`  ${unsupported.length} places are outside the U.S. and Athens (other money): recorded as skipped, not read`);
 
 // Only places the crawler really read are sent: a site that did not answer today must not wipe what is stored.
 const read = new Set(r.readIds);
 const closed = new Set(r.closedIds);
 const neverRead = new Set(fresh.neverRead ?? []);
+// If almost nothing answered, this computer was probably offline for a while: say nothing about those places (no "unreachable for 3 days"),
+// they are simply picked up again by a later round.
+const tried = venues.filter((v) => money(v) && !closed.has(v.id)).length;
+const offline = tried >= 10 && read.size < tried * 0.25;
+if (offline) console.log(`  only ${read.size} of ${tried} places answered: the connection was probably down, so none are marked as unreachable`);
 const results: Record<string, { prices: BeerPrice[]; happyHours: HappyHour[]; status: string }> = {};
 let withBeer = 0, withAny = 0, beerPrices = 0, happyHours = 0;
 for (const v of venues) {
+  if (!money(v)) { results[v.id] = { prices: [], happyHours: [], status: 'skipped' }; continue; }
   if (closed.has(v.id)) { results[v.id] = { prices: [], happyHours: [], status: 'closed' }; continue; }
   // A place nobody has ever read whose site did not answer is noted as unreachable (nothing stored to lose), so it is not tried again for 3 days.
-  if (!read.has(v.id)) { if (neverRead.has(v.id)) results[v.id] = { prices: [], happyHours: [], status: 'unreachable' }; continue; }
+  if (!read.has(v.id)) { if (neverRead.has(v.id) && !offline) results[v.id] = { prices: [], happyHours: [], status: 'unreachable' }; continue; }
   const prices = r.prices.filter((p) => p.venueId === v.id);
   const hh = r.happyHours.filter((h) => h.venueId === v.id);
   const beer = prices.filter((p) => p.category !== 'food').length;

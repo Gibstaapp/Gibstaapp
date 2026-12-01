@@ -247,6 +247,16 @@ describe('places edge cache: failures and limits', () => {
     expect(s.asked).toHaveLength(2);
   });
 
+  it('a failed fetch gives its allowance back, so failures cannot use up the hour', async () => {
+    const s = setup();
+    s.setFetch(async () => { throw new Error('map server busy (504)'); });
+    const lim = { coldPerIpHour: 2 };
+    for (let i = 0; i < 6; i++) await s.call(A, { limits: lim }); // six failures against an allowance of two
+    expect(rows(s, 'place_counters').every((r) => r.n === 0)).toBe(true);
+    s.setFetch(async () => [venue(1)]);
+    expect((await json(await s.call(A, { limits: lim }))).tiles[A].venues).toHaveLength(1); // and it still works afterwards
+  });
+
   it('a request fetches at most 3 cold squares, and says which are still pending', async () => {
     const s = setup();
     const five = [0, 1, 2, 3, 4].map(east).join(',');

@@ -566,3 +566,31 @@ describe('the field-by-field checks themselves', () => {
     expect(cleanPrice(v.id, price(v, 1, { price: 5.555 }))?.price).toBe(5.56);
   });
 });
+
+describe('admin: storing map squares the PC fetched (seeding)', () => {
+  const T = '326_-1171';
+  const good = (n: number, extra: object = {}) => ({ id: `osm:node/${n}`, name: `Bar ${n}`, kind: 'bar', lat: 32.65 + n * 0.0001, lng: -117.05, source: 'osm', ...extra });
+  it('stores a square, rebuilt from known fields, and says which squares it has', async () => {
+    const s = setup();
+    const out = await s.call('/admin/places', { body: { tiles: { [T]: [good(1, { website: 'https://a.example', junk: 'x' }), good(2)] } } });
+    expect(await out.json()).toEqual({ stored: 1, rejected: 0, places: 2 });
+    const row = s.sqlite.prepare('SELECT json, venue_count FROM places WHERE tile = ?').get(T) as any;
+    expect(row.venue_count).toBe(2);
+    expect(JSON.parse(row.json)[0]).toEqual({ ...good(1), website: 'https://a.example' }); // "junk" is gone
+    expect(await (await s.call(`/admin/places-have?tiles=${T},1_1,not-a-tile`)).json()).toEqual({ have: { [T]: NOW } });
+  });
+  it('rejects a square where most places are unusable (a bad answer is not a quiet square) and keeps what it had', async () => {
+    const s = setup();
+    await s.call('/admin/places', { body: { tiles: { [T]: [good(1)] } } });
+    const bad = [good(1), { id: 'x', name: 'no prefix', kind: 'bar', lat: 32.65, lng: -117.05 }, good(3, { lat: 10 }), good(4, { kind: 'zoo' })];
+    expect(await (await s.call('/admin/places', { body: { tiles: { [T]: bad } } })).json()).toEqual({ stored: 0, rejected: 1, places: 0 });
+    expect((s.sqlite.prepare('SELECT venue_count FROM places WHERE tile = ?').get(T) as any).venue_count).toBe(1);
+  });
+  it('an empty square is a real answer; a non-http website is dropped; the key is required', async () => {
+    const s = setup();
+    expect(await (await s.call('/admin/places', { body: { tiles: { [T]: [] } } })).json()).toEqual({ stored: 1, rejected: 0, places: 0 });
+    await s.call('/admin/places', { body: { tiles: { [T]: [good(1, { website: 'javascript:alert(1)' })] } } });
+    expect(JSON.parse((s.sqlite.prepare('SELECT json FROM places WHERE tile = ?').get(T) as any).json)[0].website).toBeUndefined();
+    expect((await s.call('/admin/places', { key: 'wrong', body: { tiles: {} } })).status).toBe(403);
+  });
+});

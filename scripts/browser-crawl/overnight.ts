@@ -1,4 +1,5 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { freemem, totalmem } from 'node:os';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,12 @@ if (!/^https?:\/\//.test(worker) || !key) {
   console.error('No Worker address / crawler key found (environment, or reportsUrl and crawlerKey in server/data/crawl.json). Nothing started.');
   process.exit(2);
 }
+
+// The crawler opens a real browser: with little free memory, read fewer sites at once (4 normally, 2 when under 3 GB is free, 1 under 1.5 GB).
+const freeMb = Math.round(freemem() / 1048576);
+const concurrency = freeMb < 1500 ? 1 : freeMb < 3000 ? 2 : 4;
+process.env.CRAWL_CONCURRENCY = String(concurrency);
+if (freeMb < 3000) console.log(`Only ${freeMb} MB of ${Math.round(totalmem() / 1048576)} MB memory is free: reading ${concurrency} site${concurrency > 1 ? 's' : ''} at a time. Closing games, Discord or extra Chrome windows before you start makes it faster.`);
 
 const logDir = resolve(here, '../../server/data/logs');
 mkdirSync(logDir, { recursive: true });
@@ -53,7 +60,7 @@ console.log(`  seeding log:  ${files.seed}`);
 console.log(`  crawling log: ${files.crawl}`);
 console.log('Leave this window open. Ctrl+C stops it.');
 const seed = run('seed', 'seed.ts', ['--max-hours', String(hours)]);
-run('crawl', 'loop.ts', ['--limit', '300', '--pause-min', '3']);
+run('crawl', 'loop.ts', ['--limit', '300', '--pause-min', '3', '--round-min', '75']);
 
 const last = (file: string, re: RegExp) => (existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => re.test(l)) : []);
 function summary(): string {
@@ -68,17 +75,24 @@ function summary(): string {
   ].join('\n');
 }
 
+/** Kill a process and everything it started (on Windows child.kill() leaves the browser behind). */
+function killTree(pid: number | undefined) {
+  if (!pid) return;
+  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+  else try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+}
+
 let stopping = false;
 function stop(reason: string) {
   if (stopping) return;
   stopping = true;
   console.log(`\nStopping (${reason}).`);
-  for (const k of kids) if (!k.killed) k.kill();
-  awake?.kill();
+  for (const k of kids) killTree(k.pid);
+  killTree(awake?.pid);
   setTimeout(() => { const text = summary(); writeFileSync(files.summary, text + '\n'); console.log('\n' + text + `\n\n(saved to ${files.summary})`); process.exit(0); }, 2000);
 }
 process.on('SIGINT', () => stop('Ctrl+C'));
 process.on('SIGTERM', () => stop('terminated'));
 seed.on('exit', () => { if (!stopping) console.log('Seeding finished; the crawler keeps reading until the time is up.'); });
 setTimeout(() => stop('time is up'), hours * 3_600_000);
-setInterval(() => console.log(`[${new Date().toLocaleTimeString()}] running... ${last(files.seed, /squares marked/).length} cities seeded, ${last(files.crawl, /the Worker accepted/).length} crawl rounds done`), 15 * 60_000);
+setInterval(() => console.log(`[${new Date().toLocaleTimeString()}] ${Math.round(freemem() / 1048576)} MB free; ${last(files.seed, /squares marked/).length} cities seeded, ${last(files.crawl, /the Worker accepted/).length} crawl rounds done`), 15 * 60_000);

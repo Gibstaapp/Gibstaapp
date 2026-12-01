@@ -1,18 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tilesForCircle } from '../../shared/tiles.ts';
+import { tilesForCircle, tileBounds, tileId } from '../../shared/tiles.ts';
+import { fetchOsmVenuesIn } from '../../server/src/beer/osm.ts';
 import { crawlerSettings } from './settings.ts';
 
 /**
- * Fill in cities ahead of time (run it overnight): for each city, make the Worker load the map squares around it from
- * OpenStreetMap, then mark the squares as wanted so the crawler (run.ts) reads the places' websites. Beer only.
+ * Fill in cities ahead of time (run it overnight): for each city, fetch the map squares around it from OpenStreetMap on THIS
+ * computer, send them to the Worker to keep, then mark the squares as wanted so the crawler (run.ts) reads the places' websites.
+ * Beer only.
  *
- *   ADMIN_KEY=... npx tsx scripts/browser-crawl/seed.ts --worker https://<the worker> [--city Denver] [--max-hours 8]
+ *   npx tsx scripts/browser-crawl/seed.ts [--city Denver] [--max-hours 8]
  *
- * The Worker limits how fast new squares are loaded (40 an hour per address, 3 at a time), so this paces itself: about one
- * city an hour. It can be stopped and started again, squares already loaded are served from the Worker's saved copy.
- * Without --city it goes through cities.json in order. The key is read from ADMIN_KEY and never printed.
+ * Fetching here (not through the Worker) avoids the Worker's free-plan limits and its hourly cap on new squares. It is still
+ * gentle on the free map servers: one square at a time with a pause. Squares the Worker already has (fresh, under 14 days) are
+ * skipped, so it can be stopped and started again. Without --city it goes through cities.json in order. The key is never printed.
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -22,39 +24,60 @@ const only = flag('city')?.toLowerCase();
 const deadline = Date.now() + (Number(flag('max-hours') ?? 10) || 10) * 3_600_000;
 if (!/^https?:\/\//.test(worker) || !key) { console.error('usage: npx tsx scripts/browser-crawl/seed.ts [--city Denver] [--max-hours 8]. Needs the Worker address and crawler key: set REPORTS_URL and ADMIN_KEY (or CRAWLER_KEY), or put reportsUrl and crawlerKey in server/data/crawl.json'); process.exit(2); }
 
+const FRESH_MS = 14 * 24 * 3_600_000, PAUSE_MS = 3_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const cities = (JSON.parse(readFileSync(resolve(here, 'cities.json'), 'utf8')) as { cities: { name: string; lat: number; lng: number; radius: number }[] }).cities
   .filter((c) => !only || c.name.toLowerCase() === only);
 if (!cities.length) { console.error(`no city named "${only}" in cities.json`); process.exit(2); }
 
-/** Ask the Worker for squares (12 at a time, as it allows); returns the ones still not loaded. */
-async function load(tiles: string[]): Promise<string[]> {
-  const res = await fetch(`${worker}/places?tiles=${tiles.join(',')}`, { headers: { Origin: 'https://gibstaapp.github.io' } });
-  if (!res.ok) throw new Error(`/places -> ${res.status}`);
-  return ((await res.json()) as { pending?: string[] }).pending ?? [];
+async function admin<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${worker}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Admin-Key': key, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${path.split('?')[0]} -> ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+/** The squares (of these) the Worker already holds fresh. */
+async function haveFresh(tiles: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let i = 0; i < tiles.length; i += 40) {
+    const { have } = await admin<{ have: Record<string, number> }>(`/admin/places-have?tiles=${tiles.slice(i, i + 40).join(',')}`);
+    for (const [t, at] of Object.entries(have)) if (Date.now() - at < FRESH_MS) out.add(t);
+  }
+  return out;
+}
+
+/** One square, read from OpenStreetMap the same way the Worker does (each place belongs to the square its own position is in). */
+async function fetchSquare(tile: string) {
+  const venues = await fetchOsmVenuesIn(tileBounds(tile), () => {}, { restaurants: false, parallel: true, staggerMs: 2000, timeoutMs: 40_000, rounds: 1 });
+  return venues.filter((v) => tileId(v.lat, v.lng) === tile);
 }
 
 for (const city of cities) {
   if (Date.now() > deadline) { console.log('time is up: stopping before', city.name); break; }
   const all = tilesForCircle(city.lat, city.lng, city.radius);
   console.log(`${city.name}: ${all.length} map squares`);
-  let todo = all, idle = 0;
-  while (todo.length && Date.now() < deadline) {
-    const next: string[] = [];
-    for (let i = 0; i < todo.length; i += 12) {
-      try { next.push(...await load(todo.slice(i, i + 12))); } catch (e) { console.log(`  ${(e as Error).message}`); next.push(...todo.slice(i, i + 12)); }
+  let have = await haveFresh(all);
+  let todo = all.filter((t) => !have.has(t));
+  if (have.size) console.log(`  ${have.size} already stored`);
+  for (let pass = 1; todo.length && pass <= 3 && Date.now() < deadline; pass++) {
+    const failed: string[] = [];
+    for (const tile of todo) {
+      if (Date.now() > deadline) { failed.push(tile); continue; }
+      try {
+        const venues = await fetchSquare(tile);
+        const r = await admin<{ stored: number; rejected: number }>('/admin/places', { tiles: { [tile]: venues } });
+        if (r.stored) have.add(tile); else { failed.push(tile); console.log(`  ${tile}: the Worker did not accept it`); }
+      } catch (e) { failed.push(tile); console.log(`  ${tile}: ${(e as Error).message.slice(0, 120)}`); }
+      console.log(`  ${have.size}/${all.length} stored`);
+      await sleep(PAUSE_MS);
     }
-    idle = next.length === todo.length ? idle + 1 : 0;
-    console.log(`  ${all.length - next.length}/${all.length} loaded`);
-    todo = next;
-    // Nothing moved: the hourly limit is probably used up. Wait it out instead of hammering the Worker.
-    if (todo.length) await sleep(idle ? Math.min(10 * 60_000, idle * 120_000) : 5_000);
-    if (idle >= 8) { console.log('  no progress for a long time, moving on'); break; }
+    todo = failed;
+    if (todo.length && pass < 3) { console.log(`  ${todo.length} squares failed, trying them again in 5 minutes`); await sleep(5 * 60_000); }
   }
-  const loaded = all.filter((t) => !todo.includes(t));
+  const loaded = all.filter((t) => have.has(t));
   if (loaded.length) {
-    const r = await fetch(`${worker}/admin/demand`, { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ tiles: loaded }) });
-    console.log(`  ${city.name}: ${loaded.length} squares marked for reading (${r.status})`);
+    const r = await admin<{ marked: number }>('/admin/demand', { tiles: loaded });
+    console.log(`  ${city.name}: ${r.marked} squares marked for reading (200)`);
   }
 }
 console.log('done. Now run the crawler (run.ts / npm run crawl:loop) to read the websites.');

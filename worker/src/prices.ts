@@ -17,6 +17,7 @@
  * Costs are capped (per network address per hour, and in all per day); cached results are always served, caps or not.
  * Sites that need a real browser (built by JavaScript, PDF menus) are marked `needs_browser` for the daily crawl.
  */
+import { fixedCurrencyAt } from '../../shared/areas.ts';
 import type { BeerPrice, BeerVenue, HappyHour } from '../../shared/beer.ts';
 import { READER_VERSION, readSite, safeWebsite, type FetchLike, type SiteStatus } from '../../server/src/beer/site-fetch.ts';
 import { SKIP_HOST } from '../../server/src/beer/site-links.ts';
@@ -153,8 +154,10 @@ export async function getPrices(input: PricesInput): Promise<PricesResult> {
       out.set(c.venue.id, toResult(row));
       const oldReader = ((JSON.parse(row.json) as { v?: number }).v ?? 0) < READER_VERSION; // read by older parsing rules
       if (oldReader || now - row.fetched_at >= (L.freshMs[row.status] ?? L.freshMs.ok)) stale.push(c);
-    } else if (!safeWebsite(c.venue.website!) || SKIP_HOST.test(c.venue.website!)) {
-      skippable.push(c); // a social page, an address that isn't a website: recorded as skipped, no fetch, no cost
+    } else if (!safeWebsite(c.venue.website!) || SKIP_HOST.test(c.venue.website!) || fixedCurrencyAt(c.venue) !== 'USD') {
+      // A social page, an address that isn't a website, or a place whose money is not dollars (this reader only understands "$":
+      // a menu in Canadian or Australian dollars, pesos or yen must never be stored as U.S. dollars): recorded as skipped, no fetch, no cost.
+      skippable.push(c);
     } else {
       todo.push(c);
     }

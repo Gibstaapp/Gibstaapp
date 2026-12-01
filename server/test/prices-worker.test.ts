@@ -131,6 +131,16 @@ describe('on-demand prices: reading a place for the first time', () => {
     expect(rows(s, 'site_reads').find((r) => r.venue_id === synth(1).id)!.needs_browser).toBe(1);
   });
 
+  it('a place outside the U.S. and Athens is never read: its "$" menu would be stored as U.S. dollars', async () => {
+    const s = setup();
+    const toronto = synth(7, { lat: 43.65, lng: -79.38 }), athens = synth(8, { lat: 37.98, lng: 23.73 });
+    s.addPlaces([toronto, athens]);
+    const body = await json(await s.call('436_-794,379_237'));
+    expect(body.venues[toronto.id].status).toBe('skipped');
+    expect(body.venues[athens.id].status).toBe('skipped'); // this reader is dollars only; Athens is read by the PC crawler in euros
+    expect(s.fetched).toEqual([]);
+  });
+
   it('a website that is a social page is recorded as skipped: no fetch, no cost', async () => {
     const s = setup();
     s.addPlaces([synth(1, { website: 'https://www.facebook.com/synthbar' }), synth(2, { website: 'http://192.168.1.5/' })]);

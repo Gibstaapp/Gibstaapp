@@ -9,6 +9,8 @@
  *   GET  /admin/needs-browser?limit=100   the places to read (from the Worker's own stored places, website included)
  *   GET  /admin/unread?limit=100          places in recently searched squares with a website and no read yet (claimed for 45 min), with their squares
  *   POST /admin/demand                    { tiles: [...] } marks squares as wanted (the overnight seeding of cities uses it)
+ *   GET  /admin/places-have?tiles=a,b     which of these map squares are stored, and when they were read
+ *   POST /admin/places                    { tiles: { "<square>": [places] } } stores squares the PC fetched from OpenStreetMap itself (seeding)
  *   POST /admin/ingest                    { results: { "<venue id>": { prices, happyHours, status } } } -> { accepted, dropped }
  *
  * Both need the header X-Admin-Key equal to the ADMIN_KEY secret. With ADMIN_KEY unset the endpoints do not exist (404),
@@ -21,6 +23,7 @@ import type { BeerPrice, BeerPriceKind, BeerVenue, HappyHour } from '../../share
 import type { Env } from './index.ts';
 import { READER_VERSION } from '../../server/src/beer/site-fetch.ts';
 import { takeLease } from './prices.ts';
+import { tileId } from '../../shared/tiles.ts';
 
 export const ADMIN_LIMITS = {
   /** Places listed per call (default / most). */
@@ -32,7 +35,7 @@ export const ADMIN_LIMITS = {
   /** Rows of `site_browser` older than this are deleted by the nightly job. */
   keepMs: 60 * 86_400_000,
   /** /admin/unread: squares looked at per call, and how long a place handed out stays claimed (the PC and GitHub never read the same place together). */
-  demandTiles: 200, unreadTiles: 40, rescanMs: 6 * 3_600_000,
+  demandTiles: 200, placesBytes: 3_000_000, unreadTiles: 40, rescanMs: 6 * 3_600_000,
   /** /admin/unread: how old a stored read must be before the place is handed out again. */
   rereadClaimMs: 24 * 3_600_000,
   rereadMs: { withData: 7 * 86_400_000, empty: 30 * 86_400_000, unreachable: 3 * 86_400_000 }, claimMs: 45 * 60_000,
@@ -151,6 +154,26 @@ export async function listUnread(env: Env, limit: number, now: number): Promise<
 const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null);
 
 /** A price the job sent, rebuilt from known fields only, or null when anything about it is wrong. */
+const VENUE_KINDS = new Set(['bar', 'brewery', 'store', 'restaurant']);
+const text = (v: unknown, max: number): string | undefined => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : undefined);
+/** A place the PC fetched, rebuilt from known fields only; null when it is not a plausible place inside the square. */
+export function cleanVenue(tile: string, v: unknown): BeerVenue | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const id = text(o.id, 80), name = text(o.name, 200);
+  if (!id || !/^(osm|overture):/.test(id) || !name || typeof o.kind !== 'string' || !VENUE_KINDS.has(o.kind)) return null;
+  if (typeof o.lat !== 'number' || typeof o.lng !== 'number' || !Number.isFinite(o.lat) || !Number.isFinite(o.lng) || tileId(o.lat, o.lng) !== tile) return null;
+  const website = text(o.website, 300);
+  const out: BeerVenue = { id, name, kind: o.kind as BeerVenue['kind'], lat: o.lat, lng: o.lng, source: o.source === 'overture' ? 'overture' : 'osm' };
+  const address = text(o.address, 200), city = text(o.city, 100), phone = text(o.phone, 40), hours = text(o.openingHours, 500);
+  if (address) out.address = address;
+  if (city) out.city = city;
+  if (website && /^https?:\/\//i.test(website)) { out.website = website; if (o.websiteSource === 'overture') out.websiteSource = 'overture'; }
+  if (phone) out.phone = phone;
+  if (hours) out.openingHours = hours;
+  return out;
+}
+
 export function cleanPrice(venueId: string, p: unknown): BeerPrice | null {
   if (!p || typeof p !== 'object') return null;
   const b = p as Record<string, unknown>;
@@ -267,6 +290,35 @@ export async function handleAdmin(req: Request, env: Env, url: URL, path: string
       const tiles = [...new Set(body!.tiles.filter((t): t is string => typeof t === 'string' && /^-?\d{1,5}_-?\d{1,6}$/.test(t)))];
       for (const t of tiles) await env.DB.prepare('INSERT INTO site_demand (tile, requested_at, requests) VALUES (?1, ?2, 1) ON CONFLICT(tile) DO UPDATE SET requested_at = ?2').bind(t, now).run();
       return json({ marked: tiles.length, ignored: body!.tiles.length - tiles.length });
+    }
+    if (path === '/admin/places-have' && req.method === 'GET') {
+      const tiles = (url.searchParams.get('tiles') ?? '').split(',').filter((t) => /^-?\d{1,5}_-?\d{1,6}$/.test(t)).slice(0, 60);
+      const have: Record<string, number> = {};
+      for (const t of tiles) {
+        const row = await env.DB.prepare('SELECT fetched_at FROM places WHERE tile = ?1').bind(t).first<{ fetched_at: number }>();
+        if (row) have[t] = row.fetched_at;
+      }
+      return json({ have });
+    }
+    if (path === '/admin/places' && req.method === 'POST') {
+      if (Number(req.headers.get('Content-Length') ?? 0) > ADMIN_LIMITS.placesBytes) return json({ error: 'Too big' }, 413);
+      const raw = await req.text();
+      if (raw.length > ADMIN_LIMITS.placesBytes) return json({ error: 'Too big' }, 413);
+      let body: { tiles?: unknown } | null = null;
+      try { body = JSON.parse(raw) as { tiles?: unknown }; } catch { return json({ error: 'Send JSON' }, 400); }
+      const given = body?.tiles;
+      if (!given || typeof given !== 'object' || Array.isArray(given)) return json({ error: 'Send { "tiles": { "<map square>": [places] } }' }, 400);
+      let stored = 0, rejected = 0, places = 0;
+      for (const [tile, list] of Object.entries(given as Record<string, unknown>).slice(0, 12)) {
+        if (!/^-?\d{1,5}_-?\d{1,6}$/.test(tile) ||!Array.isArray(list)) { rejected++; continue; }
+        const clean = list.map((v) => cleanVenue(tile, v)).filter((v): v is BeerVenue => v !== null);
+        // A square where most of what was sent is not usable is a bad answer, not a quiet square: keep nothing.
+        if (list.length > 0 && clean.length < list.length * 0.8) { rejected++; continue; }
+        await env.DB.prepare('INSERT INTO places (tile, json, fetched_at, venue_count) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(tile) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at, venue_count = excluded.venue_count')
+          .bind(tile, JSON.stringify(clean), now, clean.length).run();
+        stored++; places += clean.length;
+      }
+      return json({ stored, rejected, places });
     }
     if (path === '/admin/ingest' && req.method === 'POST') {
       if (Number(req.headers.get('Content-Length') ?? 0) > ADMIN_LIMITS.ingestBytes) return json({ error: 'Too big' }, 413);

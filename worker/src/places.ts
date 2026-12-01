@@ -106,6 +106,10 @@ async function releaseLease(env: Env, tile: string, until: number): Promise<void
   try { await env.DB.prepare('DELETE FROM place_leases WHERE tile = ?1 AND until = ?2').bind(tile, until).run(); } catch { /* it runs out by itself */ }
 }
 /** Count one cold fetch against a limit, atomically: false when the limit is already used up (nothing is counted then). */
+/** Give one back (a fetch that failed delivered nothing, so it must not use up the allowance). */
+async function refund(env: Env, key: string): Promise<void> {
+  try { await env.DB.prepare('UPDATE place_counters SET n = n - 1 WHERE key = ?1 AND n > 0').bind(key).run(); } catch { /* the counter is only a cost cap */ }
+}
 async function spend(env: Env, key: string, limit: number, now: number): Promise<boolean> {
   if (limit <= 0) return false;
   const r = await env.DB.prepare('INSERT INTO place_counters (key, n, at) VALUES (?1, 1, ?2) ON CONFLICT(key) DO UPDATE SET n = n + 1, at = ?2 WHERE n < ?3').bind(key, now, limit).run();
@@ -167,8 +171,11 @@ export async function getPlaces(input: PlacesInput): Promise<PlacesResult> {
       // Caps are checked after the lease, so waiting for somebody else's answer costs nothing. The address first, so
       // an abusive address cannot drain the whole day's allowance.
       const hour = Math.floor(at / HOUR), day = new Date(at).toISOString().slice(0, 10);
-      if (!(await spend(env, `ip:${ipHash}:${hour}`, L.coldPerIpHour, at)) || !(await spend(env, `day:${day}`, L.coldPerDay, at))) return { kind: 'capped' };
-      const venues = await fetchTile(tile);
+      const ipKey = `ip:${ipHash}:${hour}`, dayKey = `day:${day}`;
+      if (!(await spend(env, ipKey, L.coldPerIpHour, at))) return { kind: 'capped' };
+      if (!(await spend(env, dayKey, L.coldPerDay, at))) { await refund(env, ipKey); return { kind: 'capped' }; }
+      let venues: BeerVenue[];
+      try { venues = await fetchTile(tile); } catch (e) { await refund(env, ipKey); await refund(env, dayKey); throw e; }
       const value: PlaceTile = { venues, fetchedAt: now };
       await env.DB.prepare('INSERT INTO places (tile, json, fetched_at, venue_count) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(tile) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at, venue_count = excluded.venue_count')
         .bind(tile, JSON.stringify(venues), now, venues.length).run();
