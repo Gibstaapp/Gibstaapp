@@ -47,7 +47,7 @@ type Tab = 'deals' | 'stores' | 'badges' | 'settings';
 export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setModeState] = useState<AppMode>(() => (localStorage.getItem('gib.app') as AppMode) || 'weed');
+  const [mode, setModeState] = useState<AppMode>(() => (localStorage.getItem('gib.app') as AppMode) || 'beer');
   const [tab, setTab] = useState<Tab>('deals');
   const setMode = (m: AppMode) => { localStorage.setItem('gib.app', m); setModeState(m); setTab('deals'); window.scrollTo(0, 0); };
   const [needServer, setNeedServer] = useState(needsServerUrl());
