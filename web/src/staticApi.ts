@@ -12,6 +12,7 @@ import { rankVenues } from '../../server/src/beer/rank.ts';
 import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
 import { AREAS, WEED_FILES, regionOf } from '@gib/shared';
 import { loadCachedAreas, saveCachedArea, STALE_MS } from './areaCache.ts';
+import { edgeEnabled, tilesVenues } from './placesApi.ts';
 import { TILE_INDEX, tileBounds, tileFile, tilesForCircle, type TileIndex } from '../../shared/tiles.ts';
 import { LOCAL_REPORTS_KEY, fetchNearbyReports, removeSharedReport, reportsEnabled, shareReport } from './reportsApi.ts';
 
@@ -80,6 +81,22 @@ function loadArea(lat: number, lng: number, miles: number): Promise<void> {
   }
   return inflight.get(key)!;
 }
+const NEW_AREA_NOTE = 'New area: places come from OpenStreetMap. Happy hours/prices are only checked daily for San Diego, New York and Athens, so most places here show "No price yet".';
+/** Places from the edge cache (the Worker), by id. They add to what the daily data and the direct loads have. */
+const edgeById = new Map<string, BeerVenue>();
+/** Most map squares asked for per search (about 15 miles around you). */
+const MAX_EDGE_TILES = 16;
+/** Places around you from the edge cache. null = the edge isn't answering: the caller asks OpenStreetMap itself. */
+async function ensureEdge(lat: number, lng: number, wantMiles: number): Promise<{ note: string | null } | null> {
+  const dist = (id: string) => { const b = tileBounds(id); return haversineMiles(lat, lng, (b.south + b.north) / 2, (b.west + b.east) / 2); };
+  const ids = tilesForCircle(lat, lng, Math.min(wantMiles, 15)).sort((a, b) => dist(a) - dist(b)).slice(0, MAX_EDGE_TILES);
+  const r = await tilesVenues(ids);
+  if (r.failed) return null;
+  for (const v of r.venues) edgeById.set(v.id, v);
+  if (r.pending.length) return { note: 'Some places here are still loading. Check back in a minute.' };
+  return { note: r.fromNetwork ? NEW_AREA_NOTE : null }; // nothing to say when it all came from this phone
+}
+
 async function ensureArea(daily: { lat: number; lng: number; miles: number }[], lat: number, lng: number, wantMiles: number): Promise<string | null> {
   const need = Math.min(wantMiles, 15);
   const covers = (a: { lat: number; lng: number; miles: number }) => haversineMiles(a.lat, a.lng, lat, lng) + need <= a.miles;
@@ -91,9 +108,14 @@ async function ensureArea(daily: { lat: number; lng: number; miles: number }[], 
     if (have.fetchedAt && Date.now() - have.fetchedAt > STALE_MS) loadArea(have.lat, have.lng, have.miles).catch(() => {});
     return null;
   }
+  // The edge cache first (one OpenStreetMap query per map square for everybody); if it doesn't answer, ask OpenStreetMap ourselves.
+  if (edgeEnabled) {
+    const edge = await ensureEdge(lat, lng, wantMiles);
+    if (edge) return edge.note;
+  }
   try {
     await loadArea(lat, lng, Math.min(25, Math.max(10, wantMiles + 3)));
-    return 'New area: places come from OpenStreetMap. Happy hours/prices are only checked daily for San Diego, New York and Athens, so most places here show "No price yet".';
+    return NEW_AREA_NOTE;
   } catch (e) {
     return `Couldn't load places here right now (${(e as Error).message}). Try again in a minute.`;
   }
@@ -167,6 +189,7 @@ export const staticApi = {
       const have = tiles.filter((t): t is BeerTile => !!t);
       const byId = new Map(have.flatMap((t) => t.venues).map((v) => [v.id, v]));
       for (const a of areas) for (const v of a.venues) if (!byId.has(v.id)) byId.set(v.id, v);
+      for (const v of edgeById.values()) if (!byId.has(v.id)) byId.set(v.id, v);
       const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, [...byId.values()], [...have.flatMap((t) => t.prices), ...withShared(shared)], have.flatMap((t) => t.happyHours));
       if (reportsEnabled) for (const r of venues) knownVenues.set(r.venue.id, r.venue);
       return { venues, loading };

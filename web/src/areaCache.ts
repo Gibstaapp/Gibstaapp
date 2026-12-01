@@ -9,16 +9,24 @@ export interface CachedArea { lat: number; lng: number; miles: number; fetchedAt
 
 const DB = 'gib-beer';
 const STORE = 'areas';
+const TILES = 'tiles';
 /** Older than this and the area is dropped; older than STALE_MS it is used right away but reloaded behind the scenes. */
 export const MAX_AGE_MS = 30 * 86400_000;
 export const STALE_MS = 7 * 86400_000;
 const MAX_AREAS = 12;
+/** Map squares kept for good (about 30 searches' worth). */
+const MAX_TILES = 300;
 
 function open(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
     try {
-      const req = indexedDB.open(DB, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'key' });
+      // Version 2 adds the per-square store; a phone that has version 1 keeps its areas.
+      const req = indexedDB.open(DB, 2);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'key' });
+        if (!db.objectStoreNames.contains(TILES)) db.createObjectStore(TILES, { keyPath: 'id' });
+      };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);
       req.onblocked = () => resolve(null);
@@ -53,6 +61,48 @@ export async function saveCachedArea(a: CachedArea): Promise<void> {
       all.onsuccess = () => {
         const rows = (all.result as (CachedArea & { key: string })[]).sort((x, y) => y.fetchedAt - x.fetchedAt);
         for (const old of rows.slice(MAX_AREAS)) store.delete(old.key);
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch { resolve(); }
+  });
+}
+
+/** One map square of places, as the edge cache serves it (see web/src/placesApi.ts). */
+export interface CachedTile { id: string; fetchedAt: number; venues: BeerVenue[] }
+
+export async function loadCachedTiles(ids: string[], now = Date.now()): Promise<CachedTile[]> {
+  const db = await open();
+  if (!db || !ids.length) return [];
+  return new Promise((resolve) => {
+    try {
+      const store = db.transaction(TILES, 'readonly').objectStore(TILES);
+      const out: CachedTile[] = [];
+      let left = ids.length;
+      const done = () => { if (--left === 0) resolve(out); };
+      for (const id of ids) {
+        const req = store.get(id);
+        req.onsuccess = () => { const t = req.result as CachedTile | undefined; if (t && now - t.fetchedAt < MAX_AGE_MS && Array.isArray(t.venues)) out.push(t); done(); };
+        req.onerror = done;
+      }
+    } catch { resolve([]); }
+  });
+}
+
+export async function saveCachedTiles(rows: CachedTile[]): Promise<void> {
+  const db = await open();
+  if (!db || !rows.length) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(TILES, 'readwrite');
+      const store = tx.objectStore(TILES);
+      for (const r of rows) store.put(r);
+      // Keep the newest squares only.
+      const all = store.getAll();
+      all.onsuccess = () => {
+        const old = (all.result as CachedTile[]).sort((a, b) => b.fetchedAt - a.fetchedAt).slice(MAX_TILES);
+        for (const t of old) store.delete(t.id);
       };
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();

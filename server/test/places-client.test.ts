@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import type { BeerVenue } from '@gib/shared';
+import { CHUNK, makePlaces, type PlacesDeps } from '../../web/src/placesApi.ts';
+import type { CachedTile } from '../../web/src/areaCache.ts';
+
+const DAY = 86_400_000;
+const venue = (id: string, name = id): BeerVenue => ({ id, name, kind: 'bar', lat: 32.8, lng: -117.2, source: 'osm' });
+
+/** A fake Worker plus a fake phone: records every request and every saved square. */
+function setup(opts: { tiles?: Record<string, BeerVenue[]>; pendingRounds?: number; down?: boolean; disk?: CachedTile[]; now?: number } = {}) {
+  const requests: string[][] = [];
+  const saved: CachedTile[] = [];
+  const sleeps: number[] = [];
+  let rounds = opts.pendingRounds ?? 0;
+  const now = opts.now ?? 1_700_000_000_000;
+  const deps: PlacesDeps = {
+    base: 'https://edge.example',
+    now: () => now,
+    sleep: async (ms) => { sleeps.push(ms); },
+    cache: { load: async (ids) => (opts.disk ?? []).filter((t) => ids.includes(t.id)), save: async (rows) => { saved.push(...rows); } },
+    fetch: async (url) => {
+      const ids = decodeURIComponent(new URL(url).searchParams.get('tiles') ?? '').split(',');
+      requests.push(ids);
+      if (opts.down) throw new Error('offline');
+      const tiles: Record<string, { venues: BeerVenue[]; fetchedAt: number }> = {};
+      const pending: string[] = [];
+      for (const id of ids) {
+        if (rounds > 0) { pending.push(id); continue; }
+        tiles[id] = { venues: opts.tiles?.[id] ?? [], fetchedAt: now };
+      }
+      rounds = Math.max(0, rounds - 1);
+      return new Response(JSON.stringify({ tiles, pending }), { status: 200 });
+    },
+  };
+  return { places: makePlaces(deps), requests, saved, sleeps };
+}
+
+describe('places from the edge cache', () => {
+  it('asks the Worker for squares it has not got, and keeps them on the phone', async () => {
+    const { places, requests, saved } = setup({ tiles: { '1_1': [venue('osm:node/1')], '1_2': [venue('osm:node/2')] } });
+    const r = await places.tilesVenues(['1_1', '1_2']);
+    expect(r.venues.map((v) => v.id).sort()).toEqual(['osm:node/1', 'osm:node/2']);
+    expect(r).toMatchObject({ pending: [], failed: false, fromNetwork: true });
+    expect(requests).toEqual([['1_1', '1_2']]);
+    expect(saved.map((t) => t.id).sort()).toEqual(['1_1', '1_2']);
+  });
+
+  it('a second search for the same squares makes no request', async () => {
+    const { places, requests } = setup({ tiles: { '1_1': [venue('osm:node/1')] } });
+    await places.tilesVenues(['1_1']);
+    const again = await places.tilesVenues(['1_1']);
+    expect(again.venues).toHaveLength(1);
+    expect(again.fromNetwork).toBe(false);
+    expect(requests).toHaveLength(1);
+  });
+
+  it('squares saved on the phone earlier are used without a request', async () => {
+    const now = 1_700_000_000_000;
+    const { places, requests } = setup({ now, disk: [{ id: '1_1', fetchedAt: now - DAY, venues: [venue('osm:node/9')] }] });
+    const r = await places.tilesVenues(['1_1']);
+    expect(r.venues.map((v) => v.id)).toEqual(['osm:node/9']);
+    expect(r.fromNetwork).toBe(false);
+    expect(requests).toEqual([]);
+  });
+
+  it('a square over a week old is used at once and refreshed quietly', async () => {
+    const now = 1_700_000_000_000;
+    const { places, requests, saved } = setup({ now, tiles: { '1_1': [venue('osm:node/new')] }, disk: [{ id: '1_1', fetchedAt: now - 10 * DAY, venues: [venue('osm:node/old')] }] });
+    const r = await places.tilesVenues(['1_1']);
+    expect(r.venues.map((v) => v.id)).toEqual(['osm:node/old']); // not held up by the refresh
+    expect(r.fromNetwork).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(requests).toEqual([['1_1']]);
+    expect(saved.map((t) => t.venues[0].id)).toEqual(['osm:node/new']);
+  });
+
+  it('squares the Worker is still filling are tried once more, then reported as pending', async () => {
+    const one = setup({ tiles: { '1_1': [venue('osm:node/1')] }, pendingRounds: 1 });
+    const done = await one.places.tilesVenues(['1_1']);
+    expect(done).toMatchObject({ pending: [], failed: false });
+    expect(one.requests).toHaveLength(2);
+    expect(one.sleeps).toHaveLength(1);
+
+    const stuck = setup({ tiles: { '1_1': [venue('osm:node/1')] }, pendingRounds: 5 });
+    const r = await stuck.places.tilesVenues(['1_1']);
+    expect(r).toMatchObject({ pending: ['1_1'], failed: false, venues: [] });
+    expect(stuck.requests).toHaveLength(2); // one retry, not a loop
+  });
+
+  it('a Worker that does not answer is reported as failed, so the caller can ask OpenStreetMap', async () => {
+    const { places, requests } = setup({ down: true });
+    const r = await places.tilesVenues(['1_1', '1_2']);
+    expect(r).toMatchObject({ failed: true, venues: [], pending: ['1_1', '1_2'] });
+    expect(requests).toHaveLength(1); // no retry storm against a dead service
+  });
+
+  it('splits a big search into requests of at most 12 squares', async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => `1_${i}`);
+    const { places, requests } = setup();
+    await places.tilesVenues(ids);
+    expect(requests.map((r) => r.length)).toEqual([CHUNK, CHUNK, 6]);
+    expect(requests.flat().sort()).toEqual([...ids].sort());
+  });
+
+  it('two searches at the same moment share one request', async () => {
+    const { places, requests } = setup({ tiles: { '1_1': [venue('osm:node/1')] } });
+    const [a, b] = await Promise.all([places.tilesVenues(['1_1']), places.tilesVenues(['1_1'])]);
+    expect(a.venues).toHaveLength(1);
+    expect(b.venues).toHaveLength(1);
+    expect(requests).toHaveLength(1);
+  });
+
+  it('ignores squares and places the Worker should not have sent', async () => {
+    const deps: PlacesDeps = {
+      base: 'https://edge.example', now: () => 1, sleep: async () => {},
+      cache: { load: async () => [], save: async () => {} },
+      fetch: async () => new Response(JSON.stringify({ tiles: { '9_9': { venues: [venue('x')] }, '1_1': { venues: [venue('osm:node/1'), { id: 5 }, null, { id: 'bad', name: 'No spot' }] } } }), { status: 200 }),
+    };
+    const r = await makePlaces(deps).tilesVenues(['1_1']);
+    expect(r.venues.map((v) => v.id)).toEqual(['osm:node/1']); // 9_9 was not asked for; broken entries dropped
+  });
+
+  it('a Worker error (not just a dropped connection) counts as not answering', async () => {
+    const deps: PlacesDeps = {
+      base: 'https://edge.example', now: () => 1, sleep: async () => {},
+      cache: { load: async () => [], save: async () => {} },
+      fetch: async () => new Response('boom', { status: 500 }),
+    };
+    expect(await makePlaces(deps).tilesVenues(['1_1'])).toMatchObject({ failed: true });
+  });
+});
