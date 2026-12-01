@@ -53,6 +53,8 @@ Two developers each work with their own Claude Code on this repo. Use a branch +
 - **PC server** (npm start: Fastify API + cloudflared quick-tunnel link).
 - **GitHub Pages static site** (VITE_STATIC=1 build; web/src/staticApi.ts implements the same api surface in the browser; data comes from server/src/export-static.ts run by .github/workflows/pages.yml). Any API change must be mirrored in staticApi.ts. Server pricing/beer modules imported by the web must stay browser-safe (no node: imports).
 
+- **Beer data on the static site is cut into map tiles** (`shared/tiles.ts`): `data/beer/index.json` (which squares have a file, the circles where data is complete, the freshness line) and `data/beer/<square>.json` (0.1 degrees, about 7 miles). Phones read the index plus the squares around them; `staticApi.ts` falls back to OpenStreetMap only when a search reaches outside `index.areas`, and keeps what it loads on the phone (`web/src/areaCache.ts`, IndexedDB). `data/beer.json` is still written: it is the pipeline's own copy (the next run and the PC's `data` branch read it back), phones don't use it. A very dense square (Manhattan) is one big file; split it if it grows.
+
 ## Commands
 - `npm test`: server vitest suite (must stay green).
 - `npx tsc -p server --noEmit` and `npx tsc -p web --noEmit`: typechecks.

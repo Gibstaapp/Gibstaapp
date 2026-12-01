@@ -1,6 +1,6 @@
 /**
  * "Static" mode for the always-on website (GitHub Pages): no server.
- * A GitHub Action builds data/weed.json + data/beer.json every morning; this file
+ * A GitHub Action builds data/weed.json + the beer map tiles (data/beer/*.json) every morning; this file
  * does everything the server API would, right in the browser:
  *  - weed pricing (deals, taxes, veteran/student, "I've been here") per person,
  *  - beer places for wherever you are (straight from OpenStreetMap),
@@ -12,9 +12,11 @@ import { rankVenues } from '../../server/src/beer/rank.ts';
 import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
 import { AREAS, WEED_FILES, regionOf } from '@gib/shared';
 import { loadCachedAreas, saveCachedArea, STALE_MS } from './areaCache.ts';
+import { TILE_INDEX, tileBounds, tileFile, tilesForCircle, type TileIndex } from '../../shared/tiles.ts';
 
 interface WeedSnapshot { stores: Store[]; products: import('@gib/shared').Product[]; deals: import('@gib/shared').Deal[]; status: RefreshStatus }
-interface BeerSnapshot { venues: BeerVenue[]; prices: BeerPrice[]; happyHours: HappyHour[]; status: RefreshStatus; area: { lat: number; lng: number; miles: number }; areas?: { lat: number; lng: number; miles: number }[] }
+/** One square of the map (data/beer/<square>.json): the places in it and their prices. */
+interface BeerTile { venues: BeerVenue[]; prices: BeerPrice[]; happyHours: HappyHour[] }
 
 const BASE = import.meta.env.BASE_URL; // "/Gibstaapp/"
 const DEFAULT_PROFILE: UserProfile = {
@@ -26,7 +28,8 @@ const load = <T>(key: string, fallback: T): T => { try { const v = localStorage.
 const save = (key: string, v: unknown) => localStorage.setItem(key, JSON.stringify(v));
 
 const weedP = new Map<string, Promise<WeedSnapshot>>();
-let beerP: Promise<BeerSnapshot> | null = null;
+let indexP: Promise<TileIndex<RefreshStatus>> | null = null;
+const tileP = new Map<string, Promise<BeerTile | null>>();
 const getJson = async <T>(name: string): Promise<T> => {
   const r = await fetch(`${BASE}data/${name}`, { cache: 'no-cache' });
   if (!r.ok) throw new Error(`Couldn't load today's data (${r.status}). Try again in a minute.`);
@@ -38,7 +41,12 @@ const weed = () => {
   if (!weedP.has(file)) weedP.set(file, getJson<WeedSnapshot>(file).catch((e) => { weedP.delete(file); throw e; }));
   return weedP.get(file)!;
 };
-const beer = () => (beerP ??= getJson<BeerSnapshot>('beer.json').catch((e) => { beerP = null; throw e; }));
+/** Which map squares have data, and the freshness line. A few KB: the phone reads this first. */
+const beerIndex = () => (indexP ??= getJson<TileIndex<RefreshStatus>>(TILE_INDEX).catch((e) => { indexP = null; throw e; }));
+/** One square, downloaded once per visit. A square that fails to load is skipped (and tried again next time). */
+const loadTile = (id: string) => tileP.get(id) ?? tileP.set(id, getJson<BeerTile>(tileFile(id)).catch(() => { tileP.delete(id); return null; })).get(id)!;
+/** Most squares read for one search, nearest first: about 14 miles around you. */
+const MAX_TILES = 20;
 
 // ---------- profile (all on this phone) ----------
 function profile(): UserProfile {
@@ -71,10 +79,10 @@ function loadArea(lat: number, lng: number, miles: number): Promise<void> {
   }
   return inflight.get(key)!;
 }
-async function ensureArea(snap: BeerSnapshot, lat: number, lng: number, wantMiles: number): Promise<string | null> {
+async function ensureArea(daily: { lat: number; lng: number; miles: number }[], lat: number, lng: number, wantMiles: number): Promise<string | null> {
   const need = Math.min(wantMiles, 15);
   const covers = (a: { lat: number; lng: number; miles: number }) => haversineMiles(a.lat, a.lng, lat, lng) + need <= a.miles;
-  if (snap.venues.length > 0 && [snap.area, ...(snap.areas ?? [])].some(covers)) return null; // places already in the daily file
+  if (daily.some(covers)) return null; // the daily data has every place around here
   await restore();
   const have = areas.find(covers);
   if (have) {
@@ -137,20 +145,29 @@ export const staticApi = {
 
   beer: {
     venues: async (q: BeerQuery): Promise<{ venues: RankedVenue[]; loading: string | null }> => {
-      const s = await beer();
+      const idx = await beerIndex();
       const lat = Number.isFinite(q.lat) ? q.lat : profile().lat, lng = Number.isFinite(q.lng) ? q.lng : profile().lng;
-      const loading = await ensureArea(s, lat, lng, q.maxMiles ?? 10);
-      const byId = new Map(s.venues.map((v) => [v.id, v]));
+      // The squares around you that exist in the daily data (nearest first), read in parallel.
+      const dist = (id: string) => { const b = tileBounds(id); return haversineMiles(lat, lng, (b.south + b.north) / 2, (b.west + b.east) / 2); };
+      const exists = new Set(idx.tiles);
+      const wanted = tilesForCircle(lat, lng, Math.min(q.maxMiles ?? 10, 25)).filter((id) => exists.has(id)).sort((a, b) => dist(a) - dist(b)).slice(0, MAX_TILES);
+      const [tiles, loading] = await Promise.all([
+        Promise.all(wanted.map(loadTile)),
+        // Places come from OpenStreetMap only when your search reaches outside what the daily data covers.
+        ensureArea(idx.venues > 0 ? idx.areas : [], lat, lng, q.maxMiles ?? 10), // an empty daily file = load places in the browser
+      ]);
+      const have = tiles.filter((t): t is BeerTile => !!t);
+      const byId = new Map(have.flatMap((t) => t.venues).map((v) => [v.id, v]));
       for (const a of areas) for (const v of a.venues) if (!byId.has(v.id)) byId.set(v.id, v);
-      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, [...byId.values()], [...s.prices, ...reports()], s.happyHours);
+      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, [...byId.values()], [...have.flatMap((t) => t.prices), ...reports()], have.flatMap((t) => t.happyHours));
       return { venues, loading };
     },
     status: async () => {
-      const s = await beer();
-      return { ...s.status, running: false, venues: s.venues.length, areas: 1 + areas.length };
+      const idx = await beerIndex();
+      return { ...idx.status, running: false, venues: idx.venues, areas: 1 + areas.length };
     },
     // The website refreshes on GitHub (each city every morning, or by hand from the Actions tab), not from the phone.
-    refresh: async (_region?: 'us' | 'nyc' | 'europe'): Promise<RefreshStatus> => ({ ...(await beer()).status, running: false, throttled: true, nextAllowedAt: nextMorning() }),
+    refresh: async (_region?: 'us' | 'nyc' | 'europe'): Promise<RefreshStatus> => ({ ...(await beerIndex()).status, running: false, throttled: true, nextAllowedAt: nextMorning() }),
     /** No server here: reports are kept on this phone. */
     report: async (r: BeerReport): Promise<BeerPrice> => {
       const price = Number(r.price);

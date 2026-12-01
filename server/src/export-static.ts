@@ -17,6 +17,7 @@
  *    veteran/student, "I've been here") still runs on the phone, per person.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { TILE_DIR, TILE_INDEX, tileFile, tileId, type TileIndex } from '../../shared/tiles.ts';
 import { resolve } from 'node:path';
 import { REGIONS, WEED_FILES, weedRegionAt, type RegionId, type BeerPrice, type BeerVenue, type Deal, type HappyHour, type Product, type RefreshStatus, type Store } from '@gib/shared';
 import { beerRepo, repo, DEFAULT_PROFILE } from './db.ts';
@@ -86,6 +87,32 @@ function trimProducts(stores: Store[], products: Product[], deals: Deal[], regio
   return products.filter((p) => keep.has(p.id));
 }
 
+/**
+ * The beer data cut into map squares (shared/tiles.ts): data/beer/<square>.json for every square with a place in it,
+ * plus data/beer/index.json (which squares exist, and the freshness line). Phones read these instead of beer.json,
+ * which stays as the pipeline's own copy (the next run reads it back from the live site).
+ */
+function writeBeerTiles(b: BeerSnapshot): { count: number; maxBytes: number } {
+  const circles = [b.area, ...(b.areas ?? [])];
+  const byTile = new Map<string, { venues: BeerVenue[]; prices: BeerPrice[]; happyHours: HappyHour[] }>();
+  const slot = (id: string) => byTile.get(id) ?? byTile.set(id, { venues: [], prices: [], happyHours: [] }).get(id)!;
+  const tileOf = new Map<string, string>();
+  for (const v of b.venues) { const id = tileId(v.lat, v.lng); tileOf.set(v.id, id); slot(id).venues.push(v); }
+  for (const p of b.prices) { const id = tileOf.get(p.venueId); if (id) slot(id).prices.push(p); }
+  for (const h of b.happyHours) { const id = tileOf.get(h.venueId); if (id) slot(id).happyHours.push(h); }
+  mkdirSync(resolve(outDir, TILE_DIR), { recursive: true });
+  const index: TileIndex<RefreshStatus> = { v: 1, builtAt: new Date().toISOString(), tiles: [], areas: circles, venues: b.venues.length, status: b.status };
+  let maxBytes = 0;
+  for (const [id, t] of byTile) {
+    index.tiles.push(id);
+    const json = JSON.stringify(t);
+    maxBytes = Math.max(maxBytes, json.length);
+    writeFileSync(resolve(outDir, tileFile(id)), json);
+  }
+  writeFileSync(resolve(outDir, TILE_INDEX), JSON.stringify(index));
+  return { count: index.tiles.length, maxBytes };
+}
+
 await loadPrevious();
 // Hand-checked deals (beer-seed.json) always go in, even when nothing is refreshed: the previous snapshot only
 // carries over website-found prices, so without this a code-only deploy dropped them.
@@ -153,6 +180,8 @@ const beer: BeerSnapshot = {
 mkdirSync(outDir, { recursive: true });
 for (const { file, snap } of weedFiles) writeFileSync(resolve(outDir, file), JSON.stringify(snap));
 writeFileSync(resolve(outDir, 'beer.json'), JSON.stringify(beer));
+const tiles = writeBeerTiles(beer);
 writeFileSync(resolve(outDir, 'meta.json'), JSON.stringify({ builtAt: new Date().toISOString(), weed: weedStatus, beer: beer.status }));
+console.log(`[export] beer tiles: ${tiles.count} files, largest ${(tiles.maxBytes / 1024).toFixed(0)} KB`);
 console.log(`[export] wrote ${outDir}: ${weedFiles.map(({ file, snap }) => `${file} ${snap.stores.length} stores / ${snap.products.length} products`).join(', ')}, ${beer.venues.length} beer places, ${beer.prices.length} beer prices`);
 process.exit(0);
