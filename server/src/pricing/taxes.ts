@@ -49,6 +49,17 @@ export const CITY_TAXES: Record<string, CityTax> = {
   //   https://sftreasurer.org/business/taxes-fees/cannabis-business-tax-cb
   'los angeles':    { salesRate: 0.1025, localCannabisRate: 0, verified: true, note: 'City cannabis tax is on the business, not the buyer; shops that add it to the bill are not itemized here' },
   'san francisco':  { salesRate: 0.08625, localCannabisRate: 0, verified: true, note: 'City cannabis tax is a business gross receipts tax, not a per-sale tax on the buyer' },
+
+  // ---- Mammoth Lakes (weed-only city, added Dec 2026) ----
+  // Sales tax: Town of Mammoth Lakes 7.75% (state + county + district), CDTFA-95 rev. 40, operative Jan 1 2027:
+  // https://www.cdtfa.ca.gov/taxes-and-fees/TaxRatesbyCountyandCity.pdf (Mono County alone is 7.25%).
+  // Excise 15%: https://www.cdtfa.ca.gov/industry/cannabis/retailers.htm
+  // The Town's cannabis tax (Measure C, June 2018, up to 8% of retail gross receipts) is a business license tax on the
+  // BUSINESS, not on the buyer, so like Los Angeles it is not itemized (localCannabisRate 0):
+  // https://www.monocounty.ca.gov/sites/default/files/fileattachments/elections/page/29102/toml_impartial_analysis_by_town_attorney.pdf
+  // Mono County's Measure D applies only to the unincorporated area, not the Town.
+  // Bishop (CDTFA 8.75%) is deliberately NOT a row: its city cannabis tax could not be confirmed from an official page.
+  'mammoth lakes':  { salesRate: 0.0775, localCannabisRate: 0, verified: true, note: 'Town cannabis tax (Measure C) is on the business, not the buyer; not itemized here' },
 };
 
 /**

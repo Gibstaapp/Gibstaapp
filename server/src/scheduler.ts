@@ -46,7 +46,7 @@ export function startScheduler() {
   caTask?.stop();
   caTask = cron.schedule('30 7 * * *', () => {
     (async () => {
-      for (const region of ['la', 'sf'] as const) await refreshAll({ region }).catch((e) => console.error(`[scheduler ${region}] weed`, e));
+      for (const region of ['la', 'sf', 'mammoth'] as const) await refreshAll({ region }).catch((e) => console.error(`[scheduler ${region}] weed`, e));
       if (config.publishData) console.log('[scheduler la/sf]', publishData().message);
     })();
   }, { timezone: 'America/Los_Angeles' });

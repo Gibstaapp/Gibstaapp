@@ -124,7 +124,7 @@ applySeed();
 const weedBefore = repo.refreshStatus(), beerBefore = beerRepo.status();
 console.log('[export] sources:', Object.entries(config.sources).filter(([, on]) => on).map(([k]) => k).join(', '));
 // SKIP_REFRESH=1: just export what's in the database (for testing).
-const only = ({ sandiego: 'us', newyork: 'nyc', athens: 'europe', losangeles: 'la', sanfrancisco: 'sf' } as const)[process.env.REFRESH ?? ''];
+const only = ({ sandiego: 'us', newyork: 'nyc', athens: 'europe', losangeles: 'la', sanfrancisco: 'sf', mammoth: 'mammoth' } as const)[process.env.REFRESH ?? ''];
 if (process.env.SKIP_REFRESH) {
   // just merge
 } else if (only) {
@@ -133,7 +133,7 @@ if (process.env.SKIP_REFRESH) {
   await Promise.all([
     only === 'europe' ? null : refreshAll({ region: only }).catch((e) => console.error('[export] weed', e)),
     // Los Angeles and San Francisco are weed-only cities: their beer is the on-demand map, not a daily refresh.
-    only === 'la' || only === 'sf' ? null : refreshBeer({ region: only, forceOsm: true }).catch((e) => console.error('[export] beer', e)),
+    only === 'la' || only === 'sf' || only === 'mammoth' ? null : refreshBeer({ region: only, forceOsm: true }).catch((e) => console.error('[export] beer', e)),
   ]);
 } else {
   await Promise.all([

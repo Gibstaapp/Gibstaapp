@@ -28,7 +28,7 @@ export interface Region {
  * Los Angeles and San Francisco are weed-only cities: they are NOT regions (beer, area codes, currency and units
  * stay with the base region), so they live in this table instead of `REGIONS`.
  */
-export type WeedCityId = 'us' | 'nyc' | 'la' | 'sf';
+export type WeedCityId = 'us' | 'nyc' | 'la' | 'sf' | 'mammoth';
 export interface WeedCity {
   id: WeedCityId;
   name: string;
@@ -52,8 +52,10 @@ export const WEED_CITIES: Record<WeedCityId, WeedCity> = {
   // 20 miles around downtown reaches the San Fernando Valley, Santa Monica and the Long Beach edge.
   la: { id: 'la', name: 'Los Angeles', center: { lat: 34.0537, lng: -118.2428, miles: 20 }, taxState: 'CA', defaultZip: '90012', file: 'weed-la.json' },
   sf: { id: 'sf', name: 'San Francisco', center: { lat: 37.7793, lng: -122.4193, miles: 10 }, taxState: 'CA', defaultZip: '94103', file: 'weed-sf.json' },
+  // Mammoth Lakes (town shops) and Bishop (about 37 miles south, the nearest other storefronts): 45 miles around the town.
+  mammoth: { id: 'mammoth', name: 'Mammoth Lakes', center: { lat: 37.6485, lng: -118.9721, miles: 45 }, taxState: 'CA', defaultZip: '93546', file: 'weed-mammoth.json' },
 };
-export const WEED_CITY_ORDER: WeedCityId[] = ['us', 'nyc', 'la', 'sf'];
+export const WEED_CITY_ORDER: WeedCityId[] = ['us', 'nyc', 'la', 'sf', 'mammoth'];
 
 export interface HomeArea { lat: number; lng: number; area: string; city: string; region: RegionId }
 
@@ -150,7 +152,7 @@ function inRing(p: { lat: number; lng: number }, ring: [number, number][]): bool
  */
 export function weedRegionAt(p: { lat: number; lng: number }): WeedCityId | 'europe' | null {
   // Los Angeles and San Francisco are carved out of the base 'us' region (their circles don't touch San Diego's).
-  for (const id of ['la', 'sf'] as const) if (milesFrom(p, WEED_CITIES[id].center) <= WEED_CITIES[id].center.miles) return id;
+  for (const id of ['la', 'sf', 'mammoth'] as const) if (milesFrom(p, WEED_CITIES[id].center) <= WEED_CITIES[id].center.miles) return id;
   const r = regionAt(p).id;
   if (r === 'nyc' && (inRing(p, NJ_NEAR_NYC) || inRing(p, CT_NEAR_NYC))) return null;
   return r;

@@ -119,7 +119,7 @@ const REFRESH_MIN_GAP_MS = 30 * 60_000;
 // Weed refresh button: just the city you're looking at (San Diego / New York); no city = both.
 app.post('/api/refresh', async (req) => {
   const r = (req.body as { region?: string } | undefined)?.region;
-  const region = r === 'us' || r === 'nyc' || r === 'la' || r === 'sf' ? r : undefined;
+  const region = r === 'us' || r === 'nyc' || r === 'la' || r === 'sf' || r === 'mammoth' ? r : undefined;
   const st = repo.refreshStatus();
   const last = st.sources.filter((s) => !region || (s.region ?? 'us') === region).map((s) => s.finishedAt).sort().pop() ?? st.lastRefreshAt;
   const age = last ? Date.now() - new Date(last).getTime() : Infinity;

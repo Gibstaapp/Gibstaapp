@@ -137,7 +137,7 @@ export function rankItems(
     let priced = pricedByStore.get(store.id);
     if (priced === undefined) {
       const wc = weedRegionAt(store);
-      pricedByStore.set(store.id, (priced = !((wc === 'la' || wc === 'sf') && !hasVerifiedCityTax(store.city))));
+      pricedByStore.set(store.id, (priced = !((wc === 'la' || wc === 'sf' || wc === 'mammoth') && !hasVerifiedCityTax(store.city))));
     }
     if (!priced) continue;
     let open = openByStore.get(store.id);

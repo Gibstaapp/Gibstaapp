@@ -17,7 +17,7 @@ export function registerAdapter(a: SourceAdapter) {
 /** Cities with a weed side, each with its own daily refresh. 'us' = San Diego (then New York, Los Angeles, San Francisco). */
 export type WeedRegion = WeedCityId;
 export const WEED_REGIONS: WeedRegion[] = WEED_CITY_ORDER;
-const DEFAULT_ZIP: Record<WeedRegion, string> = { us: DEFAULT_PROFILE.homeZip, nyc: WEED_CITIES.nyc.defaultZip, la: WEED_CITIES.la.defaultZip, sf: WEED_CITIES.sf.defaultZip };
+const DEFAULT_ZIP: Record<WeedRegion, string> = { us: DEFAULT_PROFILE.homeZip, nyc: WEED_CITIES.nyc.defaultZip, la: WEED_CITIES.la.defaultZip, sf: WEED_CITIES.sf.defaultZip, mammoth: WEED_CITIES.mammoth.defaultZip };
 
 /** Where a city's refresh looks. San Diego uses your saved home when it's in San Diego (as before). */
 export function weedArea(region: WeedRegion): SearchArea {
@@ -44,7 +44,7 @@ export function untrusted(r: Pick<SourceResult, 'stores' | 'products'>, storesBe
  * with San Diego's rates).
  */
 export const inRegion = (region: WeedRegion) => (s: Pick<Store, 'lat' | 'lng'> & { city?: string }) =>
-  weedRegionAt(s) === region && (region !== 'la' && region !== 'sf' || hasVerifiedCityTax(s.city ?? ''));
+  weedRegionAt(s) === region && (region === 'us' || region === 'nyc' || hasVerifiedCityTax(s.city ?? ''));
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise((res, rej) => {

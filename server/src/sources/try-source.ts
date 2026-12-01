@@ -7,7 +7,7 @@ const name = process.argv[2];
 if (!name) { console.error('usage: try-source.ts <dutchie|jane|weedmaps|eaze|sample> [us|nyc]'); process.exit(1); }
 const mod = await import(`./${name}.ts`);
 const adapter: SourceAdapter = mod[`${name}Adapter`];
-const area = weedArea((['nyc', 'la', 'sf'] as const).find((c) => c === process.argv[3]) ?? 'us');
+const area = weedArea((['nyc', 'la', 'sf', 'mammoth'] as const).find((c) => c === process.argv[3]) ?? 'us');
 const t0 = Date.now();
 const r = await adapter.fetchAll(area, (m) => console.log(`[${name}] ${m}`));
 console.log(`\n${r.stores.length} stores, ${r.products.length} products, ${r.deals.length} deals in ${Math.round((Date.now() - t0) / 1000)}s`);
