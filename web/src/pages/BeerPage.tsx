@@ -58,23 +58,28 @@ function priceNote(r: RankedVenue): ReactNode {
 
 /** One place in the beer list. Same layout as a weed deal card. */
 function VenueCard({ r, rank, onOpen, onPointMe }: { r: RankedVenue; rank: number; onOpen: () => void; onPointMe: () => void }) {
+  // A price that applies right now, else the cheapest one we know that is for another time (a happy hour later today, say):
+  // that is a price, and "No price yet" would be wrong.
+  const later = !r.best && r.prices.length ? r.prices[0] : null;
+  const shown = r.best ?? later;
   return (
     <article onClick={onOpen} className={`${cardClass('beer')} cursor-pointer active:bg-zinc-800`}>
       <PlaceHeader accent="beer" rank={rank} icon={KIND_ICON[r.venue.kind]} name={r.venue.name}
         distanceMiles={r.distanceMiles} address={r.venue.address} open={venueOpen(r)}
-        price={r.best ? money(r.best.price, r.best.currency) : undefined} priceNote={priceNote(r)} />
-      {r.best && (
+        price={shown ? money(shown.price, shown.currency) : undefined}
+        priceNote={later ? <span className="text-zinc-400">Not right now{whenLabel(later) ? ` · ${whenLabel(later)}` : ''}</span> : priceNote(r)} />
+      {shown && (
         <div>
-          <p className="font-medium leading-snug">{r.best.item}{sizeLabel(r.best)}</p>
-          {r.best.snippet && <p className="text-xs text-zinc-500 line-clamp-2">“{r.best.snippet}”</p>}
+          <p className="font-medium leading-snug">{shown.item}{sizeLabel(shown)}</p>
+          {shown.snippet && <p className="text-xs text-zinc-500 line-clamp-2">“{shown.snippet}”</p>}
         </div>
       )}
       {r.food.length > 0 && (
         <p className="text-xs text-zinc-300 line-clamp-2">🍔 {r.food.slice(0, 3).map(foodLabel).join(' · ')}{r.food.length > 3 ? ` · +${r.food.length - 3} more` : ''}</p>
       )}
-      {r.best && (
+      {shown && (
         <div className="flex flex-wrap gap-1.5">
-          {r.best && sourceBadge(r.best)}
+          {sourceBadge(shown)}
           {r.best && r.best.kind === 'regular' && r.happyHourNow && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-black font-semibold">Happy hour now</span>}
         </div>
       )}

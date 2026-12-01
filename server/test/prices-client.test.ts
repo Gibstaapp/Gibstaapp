@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BeerPrice } from '@gib/shared';
-import { MAX_TILES, makePrices, type PricesDeps } from '../../web/src/pricesApi.ts';
+import { MAX_TILES, PARALLEL, makePrices, type PricesDeps } from '../../web/src/pricesApi.ts';
 
 const price = (venueId: string, p = 5): BeerPrice => ({ id: `web:${venueId}:reg:Draft:${p}`, venueId, item: 'Draft', price: p, kind: 'regular', source: 'website', reportedAt: '2026-12-01T00:00:00Z' });
 const result = (venueId: string) => ({ prices: [price(venueId)], happyHours: [], status: 'ok', fetchedAt: 1 });
@@ -42,8 +42,8 @@ describe('on-demand prices on the phone', () => {
     const t = setup({ all: ['osm:node/1', 'osm:node/2'] });
     t.prices.start(['1_1', '1_2'], NEAR);
     await t.prices.idle();
-    expect(t.requests).toHaveLength(1);
-    expect(t.requests[0].searchParams.get('tiles')).toBe('1_1,1_2');
+    expect(t.requests.length).toBeLessThanOrEqual(PARALLEL); // the loops start side by side; everything is found at once, so that is all
+    expect(t.requests.every((r) => r.searchParams.get('tiles') === '1_1,1_2')).toBe(true);
     expect(t.requests[0].searchParams.get('near')).toBe('47.6600,-122.3100');
     const s = t.prices.snapshot();
     expect(s.prices.map((p) => p.venueId).sort()).toEqual(['osm:node/1', 'osm:node/2']);
@@ -54,7 +54,7 @@ describe('on-demand prices on the phone', () => {
     const t = setup({ all: Array.from({ length: 10 }, (_, i) => `osm:node/${i}`), perCall: 3 });
     t.prices.start(['1_1'], NEAR);
     await t.prices.idle();
-    expect(t.requests).toHaveLength(4); // 3 + 3 + 3 + 1 new places, and it stops as soon as nothing is pending
+    expect(t.requests.length).toBeLessThanOrEqual(10); // 3 + 3 + 3 + 1 new places across the loops, then it stops: nothing is pending
     expect(t.prices.snapshot().prices).toHaveLength(10);
     expect(t.prices.snapshot().state.running).toBe(false);
   });
@@ -63,7 +63,7 @@ describe('on-demand prices on the phone', () => {
     const t = setup({ all: ['osm:node/1', 'osm:node/2'], perCall: 0 });
     t.prices.start(['1_1'], NEAR);
     await t.prices.idle();
-    expect(t.requests.length).toBeLessThanOrEqual(3);
+    expect(t.requests.length).toBeLessThanOrEqual(PARALLEL * 3); // every loop gives up after 3 empty rounds
     expect(t.prices.snapshot().state.running).toBe(false);
   });
 
@@ -72,7 +72,7 @@ describe('on-demand prices on the phone', () => {
       const t = setup(o);
       t.prices.start(['1_1'], NEAR);
       await t.prices.idle();
-      expect(t.requests.length).toBeLessThanOrEqual(3);
+      expect(t.requests.length).toBeLessThanOrEqual(PARALLEL * 3);
       expect(t.prices.snapshot().prices).toEqual([]);
     }
   });
@@ -82,9 +82,11 @@ describe('on-demand prices on the phone', () => {
     t.prices.start(['1_1', '1_2'], NEAR);
     t.prices.start(['1_2', '1_1'], NEAR); // same squares, other order, while running
     await t.prices.idle();
+    const before = t.requests.length;
     t.prices.start(['1_1', '1_2'], NEAR); // again, just after it finished
     await t.prices.idle();
-    expect(t.requests).toHaveLength(1);
+    expect(t.requests.length).toBe(before); // nothing new asked
+    expect(before).toBeLessThanOrEqual(PARALLEL); // and the first run was one run (its loops side by side), not two
   });
 
   it('only says "look again" when something new arrived, or once when finished: it can never feed itself', async () => {
@@ -92,11 +94,12 @@ describe('on-demand prices on the phone', () => {
     t.prices.start(['1_1'], NEAR);
     await t.prices.idle();
     const after = t.emits;
-    expect(after).toBeLessThanOrEqual(3 + 1); // a look for each new result, plus the one at the end
+    expect(after).toBeLessThanOrEqual(3 + PARALLEL + 1); // a look for each new result, plus the one at the end
     // The page searching again (which calls start() again) must not cause more requests or more announcements.
+    const requestsBefore = t.requests.length;
     for (let i = 0; i < 20; i++) t.prices.start(['1_1'], NEAR);
     await t.prices.idle();
-    expect(t.requests.length).toBeLessThanOrEqual(5);
+    expect(t.requests.length).toBe(requestsBefore);
     expect(t.emits).toBe(after);
   });
 

@@ -23,6 +23,9 @@ const REQUEST_MS = 40_000;
 const MAX_ROUNDS = 40;
 /** A run that brings nothing new this many times in a row stops (a stuck or slow Worker is not waited on forever). */
 const MAX_IDLE_ROUNDS = 3;
+/** Loops asking side by side. The Worker gives each one different places (a lease per place), so they add up: a city is priced
+ * in a third of the time. Each loop starts a moment after the last, so the first requests are not three identical ones. */
+export const PARALLEL = 3;
 /** A finished run for the same squares is not repeated for this long. */
 const RECENT_MS = 5 * 60_000;
 
@@ -76,19 +79,25 @@ export function makePrices(deps: PricesDeps) {
     }
   }
 
-  async function run(tiles: string[], near: { lat: number; lng: number }) {
-    state = { ...state, running: true };
+  /** One loop: ask, keep what comes back, ask again while the Worker is still filling places and making progress. */
+  async function loop(tiles: string[], near: { lat: number; lng: number }, stop: { done: boolean }) {
     let idle = 0;
-    for (let round = 0; round < MAX_ROUNDS; round++) {
+    for (let round = 0; round < MAX_ROUNDS && !stop.done; round++) {
       const r = await ask(tiles, near);
       if (!r) { idle++; } else {
         state = { total: Math.max(r.total, results.size), checked: Math.max(r.checked, results.size), running: true };
         if (r.added) { idle = 0; deps.emit(); } else idle++;
-        if (r.pending === 0) break;
+        if (r.pending === 0) { stop.done = true; return; } // everything has a result: the other loops need not ask again
       }
-      if (idle >= MAX_IDLE_ROUNDS) break;
+      if (idle >= MAX_IDLE_ROUNDS) return;
       await deps.sleep(r?.added ? 400 : 3000);
     }
+  }
+
+  async function run(tiles: string[], near: { lat: number; lng: number }) {
+    state = { ...state, running: true };
+    const stop = { done: false };
+    await Promise.all(Array.from({ length: PARALLEL }, (_, i) => deps.sleep(i * 300).then(() => loop(tiles, near, stop))));
     // Finished: the page needs one more look so a "looking up prices..." message can go away. (Safe: a finished run for the
     // same squares is not started again for a while, so this look cannot start another run.)
     state = { ...state, running: false };
