@@ -1,5 +1,5 @@
 import { isBeerPrice, type BeerPrice, type BeerQuery, type BeerVenue, type HappyHour, type RankedVenue } from '@gib/shared';
-import { isNotBeer } from './not-beer.ts';
+import { isNotBeer, keepEvidenced, HAPPY_HOUR_TEXT } from './not-beer.ts';
 import { withStatedSize } from './size.ts';
 import { otherCityPage } from './other-city.ts';
 import { haversineMiles } from '../pricing/engine.ts';
@@ -33,6 +33,34 @@ function derive(p: BeerPrice) {
   let d = derived.get(p);
   if (!d) { d = { sized: withStatedSize(p), notBeer: p.source === 'website' && isNotBeer(p.item, p.snippet) }; derived.set(p, d); }
   return d;
+}
+
+/**
+ * Happy-hour prices that were filed as all-day regular prices. A place with a happy-hour window can print its happy-hour drinks
+ * ("Drinks  Calidad Mexican Lager $7") on another page; read without the window they look like an everyday price, and then the
+ * same beer is listed twice at two regular prices. With a happy-hour window known, a regular price is dropped when:
+ *  - its own text carries happy-hour wording (specials, "not valid on holidays"...), or
+ *  - the same beer (one name starts with the other) is also listed regular at a higher price: the lower one is the deal, and
+ *    a missing price is better than showing a deal as the everyday price.
+ */
+const GENERIC = new Set(['lager', 'ale', 'ipa', 'pils', 'pilsner', 'draft', 'draught', 'beer', 'mexican', 'american', 'imported', 'import', 'bottle', 'can', 'on', 'tap']);
+/** One name is the other plus only generic words: "calidad" and "calidad mexican lager" are one beer, "heineken" and "heineken 00" are not. */
+function sameBeer(a: string, b: string): boolean {
+  if (a === b) return true;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (short.length < 4 || !long.startsWith(short + ' ')) return false;
+  return long.slice(short.length + 1).split(' ').every((w) => GENERIC.has(w));
+}
+export function withoutShadowed(ps: BeerPrice[], hasHappyHour: boolean): BeerPrice[] {
+  if (!hasHappyHour) return ps;
+  const key = (p: BeerPrice) => p.item.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const allDay = ps.filter((p) => p.source === 'website' && p.kind === 'regular' && !p.start && !p.days?.length);
+  return ps.filter((p) => {
+    if (!allDay.includes(p)) return true;
+    if (p.snippet && HAPPY_HOUR_TEXT.test(p.snippet)) return false;
+    const k = key(p);
+    return !allDay.some((o) => o !== p && (o.size ?? '') === (p.size ?? '') && o.price > p.price && sameBeer(k, key(o)));
+  });
 }
 
 /** Price scaled to a 16 oz pint. */
@@ -106,9 +134,10 @@ export function rankVenues(
     // Food never counts as a beer price.
     // Website prices saved before a not-beer rule existed are dropped here too (people's own reports stay).
     const drink = q.drink ?? 'beer'; // cocktails and wine are ranked on their own; beer never includes them
-    const vp = dedupePrices((drink === 'beer'
-      ? mine.filter((p) => isBeerPrice(p) && !derive(p).notBeer)
-      : mine.filter((p) => p.category === drink)).map((p) => derive(p).sized)).sort((a, b) => comparable(a) - comparable(b));
+    const hhHere = hhByVenue.get(v.id)?.length ?? 0;
+    const vp = dedupePrices(withoutShadowed((drink === 'beer'
+      ? mine.filter((p) => isBeerPrice(p) && !derive(p).notBeer).filter(v.kind === 'restaurant' ? ((ok) => (p: BeerPrice) => ok.has(p))(keepEvidenced(mine.filter((p) => isBeerPrice(p) && !derive(p).notBeer))) : () => true)
+      : mine.filter((p) => p.category === drink)), hhHere > 0).map((p) => derive(p).sized)).sort((a, b) => comparable(a) - comparable(b));
     const hh = (hhByVenue.get(v.id) ?? []).filter((h) => !(h.source === 'website' && otherCityPage(h.sourceUrl, home, v.website)));
     // Restaurants are only beer places when their own menu shows beer prices or a happy hour.
     if (v.kind === 'restaurant' && !vp.length && !hh.length) continue;
