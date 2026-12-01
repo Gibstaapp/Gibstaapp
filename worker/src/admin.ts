@@ -294,11 +294,12 @@ export async function handleAdmin(req: Request, env: Env, url: URL, path: string
     if (path === '/admin/places-have' && req.method === 'GET') {
       const tiles = (url.searchParams.get('tiles') ?? '').split(',').filter((t) => /^-?\d{1,5}_-?\d{1,6}$/.test(t)).slice(0, 60);
       const have: Record<string, number> = {};
+      const withOverture: string[] = [];
       for (const t of tiles) {
-        const row = await env.DB.prepare('SELECT fetched_at FROM places WHERE tile = ?1').bind(t).first<{ fetched_at: number }>();
-        if (row) have[t] = row.fetched_at;
+        const row = await env.DB.prepare("SELECT fetched_at, json LIKE '%\"source\":\"overture\"%' AS ov FROM places WHERE tile = ?1").bind(t).first<{ fetched_at: number; ov: number }>();
+        if (row) { have[t] = row.fetched_at; if (row.ov) withOverture.push(t); }
       }
-      return json({ have });
+      return json({ have, withOverture });
     }
     if (path === '/admin/places' && req.method === 'POST') {
       if (Number(req.headers.get('Content-Length') ?? 0) > ADMIN_LIMITS.placesBytes) return json({ error: 'Too big' }, 413);

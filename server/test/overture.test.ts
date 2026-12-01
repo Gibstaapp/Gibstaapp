@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BeerVenue } from '@gib/shared';
-import { collapseTwins, gatePlace, mergeOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
+import { collapseTwins, gatePlace, mergeOverture, overtureForSquare, withKeptOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
 
 const row = (o: Partial<OverturePlaceRow> = {}): OverturePlaceRow => ({
   id: 'abc', name: 'The Rusty Anchor', category: 'bar', status: 'open', confidence: 0.92, nsources: 2, websites: ['https://rustyanchor.com/'], lat: 47.61, lng: -122.33, ...o,
@@ -87,5 +87,27 @@ describe('adding them next to OpenStreetMap places', () => {
   it('never touches OpenStreetMap or hand-entered places', () => {
     const mine = [osm(), osm({ id: 'seed:1', name: 'Hand Entered', source: 'seed' })];
     expect(mergeOverture(mine, []).remove).toEqual([]);
+  });
+});
+
+describe('Overture places inside one map square (the PC stores them for the Worker)', () => {
+  const inA = (lat: number, lng: number) => lat < 37.7;
+  const g = (id: string, name: string, lat: number, lng: number) => ({ id: `overture:${id}`, name, kind: 'bar' as const, lat, lng, website: 'https://x.test' });
+  const osm = (id: string, name: string, lat: number, lng: number) => ({ id: `osm:node/${id}`, name, kind: 'bar' as const, lat, lng, source: 'osm' as const });
+  it('adds what OpenStreetMap lacks, in this square only, and lets OpenStreetMap win a tie', () => {
+    const add = overtureForSquare(inA, [g('1', 'Mammoth Tavern', 37.64, -118.97), g('2', 'Other Square Bar', 37.9, -118.97), g('3', 'Dos Bar', 37.641, -118.971)], [osm('9', 'Dos Bar', 37.641, -118.971)]);
+    expect(add.map((v) => v.name)).toEqual(['Mammoth Tavern']);
+    expect(add[0]).toMatchObject({ source: 'overture', website: 'https://x.test', websiteSource: 'overture' });
+  });
+  it('a fresh OpenStreetMap answer keeps the Overture places the square had, unless it lists them now', () => {
+    const old = [osm('1', 'Old Bar', 37.6, -118.9), { ...g('1', 'Mammoth Tavern', 37.64, -118.97), source: 'overture' as const }, { ...g('2', 'Now Listed', 37.65, -118.96), source: 'overture' as const }];
+    const fresh = [osm('2', 'Old Bar', 37.6, -118.9), osm('3', 'Now Listed', 37.65, -118.96)];
+    const out = withKeptOverture(fresh as any, old as any);
+    expect(out.map((v) => v.name).sort()).toEqual(['Mammoth Tavern', 'Now Listed', 'Old Bar']);
+    expect(out.find((v) => v.name === 'Now Listed')!.source).toBe('osm');
+  });
+  it('nothing to keep leaves the fresh answer as it is', () => {
+    const fresh = [osm('2', 'Bar', 37.6, -118.9)];
+    expect(withKeptOverture(fresh as any, [osm('1', 'Bar', 37.6, -118.9)] as any)).toBe(fresh);
   });
 });

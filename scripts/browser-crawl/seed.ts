@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tilesForCircle, tileBounds, tileId } from '../../shared/tiles.ts';
 import { fetchOsmVenuesIn } from '../../server/src/beer/osm.ts';
+import { overtureForSquare, type Gated } from '../../server/src/beer/overture.ts';
 import { crawlerSettings } from './settings.ts';
 
 /**
@@ -36,21 +38,43 @@ async function admin<T>(path: string, body?: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-/** The squares (of these) the Worker already holds fresh. */
-async function haveFresh(tiles: string[]): Promise<Set<string>> {
-  const out = new Set<string>();
+/** The squares (of these) the Worker already holds fresh, and which of them already include Overture places. */
+async function haveFresh(tiles: string[]): Promise<{ fresh: Set<string>; withOverture: Set<string> }> {
+  const fresh = new Set<string>(), withOverture = new Set<string>();
   for (let i = 0; i < tiles.length; i += 40) {
-    const { have } = await admin<{ have: Record<string, number> }>(`/admin/places-have?tiles=${tiles.slice(i, i + 40).join(',')}`);
-    for (const [t, at] of Object.entries(have)) if (Date.now() - at < FRESH_MS) out.add(t);
+    const r = await admin<{ have: Record<string, number>; withOverture?: string[] }>(`/admin/places-have?tiles=${tiles.slice(i, i + 40).join(',')}`);
+    for (const [t, at] of Object.entries(r.have)) if (Date.now() - at < FRESH_MS) fresh.add(t);
+    for (const t of r.withOverture ?? []) withOverture.add(t);
   }
-  return out;
+  return { fresh, withOverture };
 }
 
-/** One square, read from OpenStreetMap the same way the Worker does (each place belongs to the square its own position is in). */
+/**
+ * Places Overture Maps lists around the cities (bars, breweries, liquor stores that pass the gate in server/src/beer/overture.ts). OpenStreetMap
+ * alone leaves small towns nearly empty (a ski town: about 8 places where Overture has about 37). The list comes from
+ * scripts/overture-websites/places-cities.ts, run here when the file is missing or over 30 days old; if that fails the seeding goes on with
+ * OpenStreetMap only.
+ */
+function loadOverture(): Gated[] {
+  const file = resolve(here, '../../server/data/overture-cities.json');
+  const old = !existsSync(file) || Date.now() - statSync(file).mtimeMs > 30 * 24 * 3_600_000;
+  if (old) {
+    console.log('Overture places for the cities are missing or old: fetching them (a few minutes)');
+    const r = spawnSync('npx', ['tsx', 'places-cities.ts'], { cwd: resolve(here, '../overture-websites'), stdio: 'inherit', shell: true });
+    if (r.status !== 0) console.log('could not fetch the Overture places: continuing with OpenStreetMap only');
+  }
+  try { return (JSON.parse(readFileSync(file, 'utf8')) as { places: Gated[] }).places; } catch { return []; }
+}
+const overture = loadOverture();
+console.log(`${overture.length} Overture places known`);
+
+/** One square, read from OpenStreetMap the same way the Worker does (each place belongs to the square its own position is in), plus the Overture places OpenStreetMap lacks. */
 async function fetchSquare(tile: string) {
   const venues = await fetchOsmVenuesIn(tileBounds(tile), () => {}, { restaurants: false, parallel: true, staggerMs: 2000, timeoutMs: 40_000, rounds: 1 });
-  return venues.filter((v) => tileId(v.lat, v.lng) === tile);
+  const osm = venues.filter((v) => tileId(v.lat, v.lng) === tile);
+  return [...osm, ...overtureForSquare((lat, lng) => tileId(lat, lng) === tile, overture, osm)];
 }
+const overtureIn = (tile: string) => overture.some((g) => tileId(g.lat, g.lng) === tile);
 
 /** Squares stored but not yet marked as wanted: marked a few at a time, so the crawler can start on a city's first places while the rest of it is still loading. */
 const unmarked: string[] = [];
@@ -64,9 +88,12 @@ for (const city of cities) {
   if (Date.now() > deadline) { console.log('time is up: stopping before', city.name); break; }
   const all = tilesForCircle(city.lat, city.lng, city.radius);
   console.log(`${city.name}: ${all.length} map squares`);
-  let have = await haveFresh(all);
-  let todo = all.filter((t) => !have.has(t));
-  if (have.size) console.log(`  ${have.size} already stored`);
+  const held = await haveFresh(all);
+  const have = held.fresh;
+  // A stored square that has no Overture places yet, where Overture knows some, is stored again with them added.
+  let todo = all.filter((t) => !have.has(t) || (!held.withOverture.has(t) && overtureIn(t)));
+  const redo = todo.filter((t) => have.has(t)).length;
+  if (have.size) console.log(`  ${have.size} already stored${redo ? `, ${redo} of them stored again to add places from Overture` : ''}`);
   for (let pass = 1; todo.length && pass <= 3 && Date.now() < deadline; pass++) {
     const failed: string[] = [];
     for (const tile of todo) {
