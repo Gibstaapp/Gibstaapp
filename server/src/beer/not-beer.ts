@@ -40,6 +40,13 @@ export const isDish = (name: string) => (DISH.test(name) || PROTEIN_ONLY.test(na
 // Beers whose whole name is a number (Firestone Walker 805, Kronenbourg 1664).
 const NUMBER_BEER = /^(?:805|1664)$/;
 
+// Cocktails by name that no spirit word gives away ("Mink Julep", "Bottomless Bloody Marys").
+const COCKTAIL_NAME = /\b(?:juleps?|bloody mar(?:y|ys|ies)|mimosas?|bellinis?|sangria|spritz|mai tai|negroni|old fashioned|margaritas?)\b/i;
+// A heading whose text was cut off at a dash ("VOLCANO —", "BEACHCOMBER —"): its description never made it, so it is not a named item.
+const CUT_OFF = /\s[—–]\s*$/;
+// An offer line, not an item ("Make it a Pitcher for").
+const UPSELL = /^make it (?:a|an|your)\b/i;
+
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 /** True when an item listed as beer is really something else. `snippet` = the text it was read from. */
@@ -49,6 +56,7 @@ export function isNotBeer(item: string, snippet = ''): boolean {
   if (WINE_COLOUR.test(name) || NEVER.test(name) || FREE_AT_END.test(name) || GREEK_OTHER.test(plain(name))) return true;
   if ((OTHER_DRINK.test(name) || INGREDIENTS.test(name)) && !BEER_STYLE.test(name)) return true;
   if (NA_MARK.test(name) || ABV_NAME.test(name)) return true;
+  if (!BEER_STYLE.test(name) && (COCKTAIL_NAME.test(name) || CUT_OFF.test(name) || UPSELL.test(name))) return true;
   // The words right after this item's own price, up to the next price: a description made of spirits, cream, espresso...
   // is a cocktail or a mocktail. (An item whose name already says a beer style is never judged by this.)
   if (snippet && !BEER_STYLE.test(name)) {
