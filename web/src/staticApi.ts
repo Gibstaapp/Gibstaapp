@@ -99,9 +99,11 @@ async function ensureEdge(lat: number, lng: number, wantMiles: number): Promise<
   const rest = ids.slice(EDGE_FIRST);
   if (rest.length) {
     void tilesVenues(rest).then((more) => {
-      if (!more.venues.length) return;
-      for (const v of more.venues) edgeById.set(v.id, v);
-      window.dispatchEvent(new Event(PLACES_MORE_EVENT)); // BeerPage listens and searches again
+      // Only say so when something NEW arrived. (Squares already in memory come back at once; announcing those would start a
+      // search that checks them again and announces again, forever.)
+      let added = 0;
+      for (const v of more.venues) if (!edgeById.has(v.id)) { edgeById.set(v.id, v); added++; }
+      if (added) window.dispatchEvent(new Event(PLACES_MORE_EVENT)); // BeerPage listens and searches again
     }).catch(() => {});
   }
   if (r.pending.length) return { note: 'Some places here are still loading. Check back in a minute.' };
