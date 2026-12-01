@@ -3,7 +3,7 @@ import { htmlToText } from './extract.ts';
 import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
 import { looksLikeVenue } from './hints.ts';
-import { extractSiteHours } from './site-hours.ts';
+import { pageHours } from './text-hours.ts';
 import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, siteLinks } from './site-links.ts';
 // These live in site-links.ts (browser-safe); re-exported so existing imports of them from here keep working.
 export { CLOSED_FOR_GOOD, builtByScript, menuHostLinks, siteLinks };
@@ -218,7 +218,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (!pdfFailed) readIds.push(v.id);
       // Pages -> prices and happy hours: one shared step (site-docs.ts), also used by the Worker that prices new areas.
       const read = readDocs(v, docs, { eur, deep, now });
-      const siteHours = pages.map(([, h]) => extractSiteHours(h)).find((h) => !!h);
+      const siteHours = pages.map(([, h]) => pageHours(h)).find((h) => !!h);
       if (siteHours) hours[v.id] = siteHours;
       prices.push(...read.prices);
       happyHours.push(...read.happyHours);

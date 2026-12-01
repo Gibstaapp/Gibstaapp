@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { extractTextHours, pageHours } from '../src/beer/text-hours.ts';
+
+// Real page text from live sites (Dec 1 2026): bars that print their hours as plain words.
+describe('plain-text hours blocks', () => {
+  it.each([
+    ['North Park Beer Co', '(619) 255-2994 Hours Sun-Thurs: 12PM-10PM (Kitchen closes at 9pm) Fri-Sat: 12PM-12AM (Kitchen closes at 10pm) T', 'Mo 12:00-22:00; Tu 12:00-22:00; We 12:00-22:00; Th 12:00-22:00; Fr 12:00-24:00; Sa 12:00-24:00; Su 12:00-22:00'],
+    ['Belching Beaver', 'Hours Monday: Closed Tuesday: Closed Wednesday - Thursday: 3pm to 10pm Friday & Saturday: 12pm to 12am Sunday: 12pm to 9pm', 'We 15:00-22:00; Th 15:00-22:00; Fr 12:00-24:00; Sa 12:00-24:00; Su 12:00-21:00'],
+    ['Wet Stone', 'Ave, San Diego, CA Hours Tues-Sat: 5-10 pm Sunday: 4-9 pm (619) 255-2856 Merch Contact Us', 'Tu 17:00-22:00; We 17:00-22:00; Th 17:00-22:00; Fr 17:00-22:00; Sa 17:00-22:00; Su 16:00-21:00'],
+    ['One Door North', 'Hours Monday-Thursday 4:00 PM - 9:00 PM Friday 4:00 PM - 10:00 PM Saturday 11:30 AM - 10:00 PM Sunday 11:30 AM - 9:00 PM', 'Mo 16:00-21:00; Tu 16:00-21:00; We 16:00-21:00; Th 16:00-21:00; Fr 16:00-22:00; Sa 11:30-22:00; Su 11:30-21:00'],
+    ['Seven Grand', 'San Diego, CA 92104 Open Daily 4pm – 2am | Happy Hour til 8pm Menus', 'Mo 16:00-02:00; Tu 16:00-02:00; We 16:00-02:00; Th 16:00-02:00; Fr 16:00-02:00; Sa 16:00-02:00; Su 16:00-02:00'],
+  ])('%s', (_n, text, want) => { expect(extractTextHours(text)).toBe(want); });
+});
+
+describe('it would rather say nothing than guess', () => {
+  it.each([
+    ['an event night, not opening hours', 'EVERY FRIDAY & SATURDAY 9:00PM-12:30AM Soups, salads & sides'],
+    ['happy hour only', 'Hours Happy Hour Mon-Fri 4pm-6pm'],
+    ['a day with two different times', 'Hours Mon-Fri 11am-9pm Wed 11am-5pm Sat-Sun 10am-9pm'],
+    ['too few days', 'Hours Fri-Sat 4pm-10pm'],
+    ['times with no am/pm at all', 'Hours Mon-Sun 11-10'],
+    ['no hours words', 'Our menu Mon-Fri 11am-9pm for lunch specials'],
+    ['kitchen hours after the heading', 'Hours Kitchen Mon-Sun 11am-9pm'],
+  ])('%s', (_n, text) => { expect(extractTextHours(text)).toBeNull(); });
+});
+
+describe('page-level', () => {
+  it('structured hours win over the text', () => {
+    const html = '<script type="application/ld+json">{"@type":"BarOrPub","openingHours":"Mo-Su 10:00-23:00"}</script><p>Hours Mon-Sun 4pm-9pm</p>';
+    expect(pageHours(html)).toBe('Mo 10:00-23:00; Tu 10:00-23:00; We 10:00-23:00; Th 10:00-23:00; Fr 10:00-23:00; Sa 10:00-23:00; Su 10:00-23:00');
+  });
+  it('reads the text of a page with no markup', () => {
+    expect(pageHours('<div><h3>Hours</h3><p>Mon&ndash;Fri 11am &ndash; 9pm</p><p>Sat &amp; Sun 10am &ndash; 10pm</p></div>')).toBe('Mo 11:00-21:00; Tu 11:00-21:00; We 11:00-21:00; Th 11:00-21:00; Fr 11:00-21:00; Sa 10:00-22:00; Su 10:00-22:00');
+  });
+});
+
+describe('safety rules added after checking real sites', () => {
+  it('a day the reader did not understand rejects the block (American Junkie: Saturday "1pm* - 2am")', () => {
+    expect(extractTextHours('Hours: Tuesday 5pm-2am Wednesday 5pm-2am Thursday 5pm-2am Friday 5pm-2am Saturday 1pm* - 2am *open early for all games Sunday 10am -10pm')).toBeNull();
+  });
+  it('two named places with their own hours give nothing (3rd Corner)', () => {
+    expect(extractTextHours('Hours Ocean Beach Hours: Tuesday-Sunday 11:30am - 10:00pm Encinitas Hours: Tuesday - Sunday 12:00pm - 9:45pm')).toBeNull();
+  });
+  it('"Closed Mondays" counts as the closed day (Cordova)', () => {
+    expect(extractTextHours('Bar Hours Tuesday-Thursday: 5pm – 12am Friday – Saturday: 5pm – 2am Sunday: 5pm – 12am Closed Mondays')).toBe('Tu 17:00-24:00; We 17:00-24:00; Th 17:00-24:00; Fr 17:00-02:00; Sa 17:00-02:00; Su 17:00-24:00');
+  });
+  it('a marketing "Open Mon-Sat" line must name all 7 days; "Open Daily" is fine', () => {
+    expect(extractTextHours('Open Mon–Sat 11 AM–2 AM. NFL Sundays on every screen')).toBeNull();
+    expect(extractTextHours('Open Daily 11am - 2am')).toBe('Mo 11:00-02:00; Tu 11:00-02:00; We 11:00-02:00; Th 11:00-02:00; Fr 11:00-02:00; Sa 11:00-02:00; Su 11:00-02:00');
+  });
+  it('a real Hours block that names Monday as closed in plain words still reads', () => {
+    expect(extractTextHours('HOURS OF OPERATION MON CLOSED TUE 3pm – 9pm WED 3pm – 9pm THU 3pm – 9pm FRI 11am – 11pm SAT 11am – 11pm SUN 9am-9pm HAPPY HOUR 51% Off')).toBe('Tu 15:00-21:00; We 15:00-21:00; Th 15:00-21:00; Fr 11:00-23:00; Sa 11:00-23:00; Su 09:00-21:00');
+  });
+});

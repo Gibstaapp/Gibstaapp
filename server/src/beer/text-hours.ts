@@ -1,0 +1,118 @@
+/**
+ * Opening hours a bar writes on its own page as plain text ("Hours  Sun-Thurs: 12PM-10PM  Fri-Sat: 12PM-12AM"), turned into
+ * the OpenStreetMap `opening_hours` text the app already understands. Browser-safe and Worker-safe (no node: imports).
+ *
+ * Wrong hours are worse than none (a place shown open that is shut), so this is strict. It accepts a block only when:
+ *  - it starts at a heading word (Hours, Opening hours, Open daily, We're open...),
+ *  - it stops at the first happy-hour / kitchen / brunch / delivery word (those are other hours),
+ *  - every entry is "days + a clear time range", with no day given two different times,
+ *  - it covers at least 5 days, or 3 days plus the rest named as Closed.
+ * Anything else gives null and the place keeps "hours unknown".
+ */
+import { htmlToText } from './extract.ts';
+import { extractSiteHours } from './site-hours.ts';
+
+const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const;
+const DAY_RE = String.raw`(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)`;
+const DAY_INDEX = (w: string): number => ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].indexOf(w.slice(0, 3).toLowerCase());
+const SEP = String.raw`\s*(?:-|–|—|to|through|thru)\s*`;
+const TIME_RE = String.raw`\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?`;
+// A day or a range of days ("Mon", "Mon-Fri", "Fri & Sat", "Sat, Sun") or "daily", then an optional colon/dash, then times or "closed".
+const DAYS_RE = String.raw`(?:(?:every\s*day|daily|7\s*days(?:\s*a\s*week)?)|${DAY_RE}(?:${SEP}${DAY_RE})?(?:\s*(?:&|and|,|/)\s*${DAY_RE}(?:${SEP}${DAY_RE})?)*)`;
+const ENTRY = new RegExp(String.raw`(${DAYS_RE})\.?\s*[:\-–—·|]?\s*(?:(closed)|(${TIME_RE})${SEP}(${TIME_RE}|close|late))`, 'gi');
+const HEADING = /\b(?:opening\s+hours|hours\s+of\s+operation|business\s+hours|store\s+hours|hours|we(?:'|’)?re\s+open|open\s+daily|open\s+every\s*day|open\s+(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)\b/i;
+// Other kinds of hours: where one starts, the block ends (it is not the place's opening hours).
+const OTHER = /\b(?:happy\s*hour|kitchen|brunch|breakfast|lunch|dinner|delivery|take-?out|pick-?up|reservations?|tasting|food\s+service|bar\s+(?:closes|service)|late\s+night|events?|live\s+music|trivia|karaoke)\b/i;
+
+function to24(raw: string, meridiemFallback?: 'am' | 'pm'): { h: number; m: number } | null {
+  const mm = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?$/i.exec(raw.trim());
+  if (!mm) return null;
+  let h = +mm[1]; const m = mm[2] ? +mm[2] : 0;
+  const mer = (mm[3] ?? meridiemFallback)?.toLowerCase().replace(/\./g, '');
+  if (m > 59 || h > 24) return null;
+  if (mer) { if (h < 1 || h > 12) return null; if (mer === 'pm' && h < 12) h += 12; if (mer === 'am' && h === 12) h = 0; }
+  else if (h > 23 && !(h === 24 && m === 0)) return null;
+  return { h, m };
+}
+const hhmm = (t: { h: number; m: number }) => `${String(t.h).padStart(2, '0')}:${String(t.m).padStart(2, '0')}`;
+
+/** "5pm" / "5 pm" / "11:30 AM" -> { h, m }; open without am/pm borrows from the closing time ("5-10pm" is 17:00, "11-10pm" is 11:00). */
+function range(openRaw: string, closeRaw: string): string | null {
+  if (/^(?:close|late)$/i.test(closeRaw)) return null; // "until close" / "late" has no time to show
+  const hasMer = (s: string) => /(?:am|pm|a\.m\.|p\.m\.)/i.test(s);
+  const closeMer = /(am|a\.m\.)/i.test(closeRaw) ? 'am' : /(pm|p\.m\.)/i.test(closeRaw) ? 'pm' : undefined;
+  if (!hasMer(openRaw) && !closeMer) return null; // "11-10" alone is not clear enough
+  let openMer: 'am' | 'pm' | undefined;
+  if (!hasMer(openRaw) && closeMer) {
+    const o = parseInt(openRaw, 10), c = parseInt(closeRaw, 10);
+    if (closeMer === 'pm') openMer = (o === 12 && c !== 12) || (o < c && c !== 12) ? 'pm' : 'am'; // 5-10pm, 12-9pm are evening; 11-10pm and 11-12pm start in the morning
+    else openMer = o > c ? 'pm' : 'am'; // 10-2am is the evening: 22:00-02:00; 12-2am is noon-2am
+  }
+  const o = to24(openRaw, openMer), c = to24(closeRaw);
+  if (!o || !c) return null;
+  if (o.h === c.h && o.m === c.m) return null;
+  const close = c.h === 0 && c.m === 0 ? '24:00' : hhmm(c);
+  return `${hhmm(o)}-${close}`;
+}
+
+function daysOf(spec: string): number[] | null {
+  const s = spec.toLowerCase();
+  if (/every\s*day|daily|7\s*days/.test(s)) return [0, 1, 2, 3, 4, 5, 6];
+  const out = new Set<number>();
+  for (const part of s.split(/\s*(?:&|and|,|\/)\s*/)) {
+    const ends = [...part.matchAll(new RegExp(DAY_RE, 'g'))].map((x) => DAY_INDEX(x[0]));
+    if (!ends.length) return null;
+    if (ends.length === 1) out.add(ends[0]);
+    else if (ends.length === 2) {
+      let d = ends[0]; // wraps: "Fri-Mon"
+      for (let i = 0; i < 8; i++) { out.add(d); if (d === ends[1]) break; d = (d + 1) % 7; }
+    } else return null;
+  }
+  return out.size ? [...out] : null;
+}
+
+/** Two or more named places each with their own hours ("Ocean Beach Hours ... Encinitas Hours ..."): which one is this place? */
+const PLACE_HOURS = /\b(?!(?:Business|Store|Opening|Our|Regular|Bar|Normal|Open|Taproom|Tasting|Hours|Today|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b)([A-Z][A-Za-z']+(?: [A-Z][A-Za-z']+)?) Hours\b/g;
+const DAY_WORD = new RegExp(String.raw`\b${DAY_RE}[a-z]*\b`, 'gi');
+
+/** opening_hours text for the hours block written in this page text, or null when there is no block we are sure of. */
+export function extractTextHours(text: string): string | null {
+  const flat = text.replace(/&amp;/g, '&').replace(/&nbsp;|&ndash;|&mdash;/g, (m) => (m === '&nbsp;' ? ' ' : '–')).replace(/\s+/g, ' ');
+  if (new Set([...flat.matchAll(PLACE_HOURS)].map((m) => m[1].toLowerCase())).size >= 2) return null;
+  for (const h of flat.matchAll(new RegExp(HEADING, 'gi'))) {
+    let block = flat.slice(h.index! + h[0].length, h.index! + h[0].length + 520);
+    block = block.replace(/\([^)]*\)/g, ' '); // "(Kitchen closes at 9pm)" is not the bar's closing time
+    const stop = OTHER.exec(block);
+    if (stop) block = block.slice(0, stop.index);
+    // "Closed Mondays" / "Closed on Sunday" is a closed entry too
+    block = block.replace(new RegExp(String.raw`closed\s+(?:on\s+)?(${DAY_RE})s?\b(?!\s*[:\-–—\d])`, 'gi'), '$1: closed');
+    // a heading that itself says "Open Mon-Fri 4pm - 2am" keeps its own words
+    const inline = /^open|^we(?:'|’)?re\s+open/i.test(h[0]);
+    if (inline || /^(?:daily|every\s*day|mon|tue|wed|thu|fri|sat|sun)/i.test(h[0])) block = h[0].replace(/^(?:we(?:'|’)?re\s+)?open\s*/i, '') + ' ' + block;
+    const per: (string | 'closed' | null)[] = Array(7).fill(null);
+    let bad = false, any = false, end = 0;
+    for (const m of block.matchAll(ENTRY)) {
+      const days = daysOf(m[1]);
+      if (!days) { bad = true; break; }
+      const val = m[2] ? 'closed' : range(m[3], m[4]);
+      if (!val) { bad = true; break; }
+      for (const d of days) { if (per[d] && per[d] !== val) bad = true; per[d] = val; }
+      any = true; end = m.index! + m[0].length;
+    }
+    if (bad || !any) continue;
+    // a day named inside the block that no entry understood ("Saturday 1pm* - 2am") makes the whole block unsafe
+    if ([...block.slice(0, end).matchAll(DAY_WORD)].some((w) => per[DAY_INDEX(w[0])] == null)) continue;
+    const open = per.filter((x) => x && x !== 'closed').length, closed = per.filter((x) => x === 'closed').length;
+    const enough = inline ? open + closed === 7 && open >= 1 : open >= 5 || (open >= 3 && open + closed === 7);
+    if (!enough) continue;
+    const parts: string[] = [];
+    for (let d = 0; d < 7; d++) if (per[d] && per[d] !== 'closed') parts.push(`${DAYS[d]} ${per[d]}`);
+    return parts.join('; ');
+  }
+  return null;
+}
+
+/** The hours a page publishes: structured markup first, then a clearly written hours block. */
+export function pageHours(html: string): string | null {
+  return extractSiteHours(html) ?? extractTextHours(htmlToText(html));
+}
