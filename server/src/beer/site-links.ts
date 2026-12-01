@@ -60,5 +60,21 @@ export function siteLinks(html: string, base: string, max = MAX_PAGES - 1, depth
 /** A page that came back nearly empty although the HTML is big: it's built by JavaScript in the browser. */
 export const builtByScript = (html: string, text: string) => text.replace(/\s+/g, ' ').length < 400 && html.length > 20_000;
 
-/** A homepage saying the place has closed for good. */
-export const CLOSED_FOR_GOOD = /\b(?:permanently closed|closed permanently|(?:we|we've|we have|has|have) (?:officially |now )?closed (?:our|its|the) doors|closed for good|(?:is|are) now (?:permanently )?closed for business|thank you for (?:\d+|many|all the) (?:amazing |wonderful |great )?years)\b/i;
+/**
+ * A homepage saying THIS place has closed for good. Strict, because a wrong "closed" deletes a live bar (and OpenStreetMap puts it back
+ * and the next crawl deletes it again): a "thank you for 10 amazing years" banner, "closed for good behavior" and a chain's notice about
+ * ANOTHER of its locations ("Our Pacific Beach location is permanently closed") are not this place closing.
+ */
+const CLOSED_PHRASE = /\b(?:permanently closed|closed permanently|(?:we|we've|we have|has|have) (?:officially |now )?closed (?:our|its|the) doors|closed for good(?! (?:behaviou?r|measure|reason|luck))|(?:is|are) now (?:permanently )?closed for business)\b/gi;
+// "Our <Name> location/restaurant/store ... is permanently closed": a notice about another branch of a chain.
+const OTHER_BRANCH = /\bour\s+(?!doors\b|location\b|restaurant\b|bar\b|store\b|taproom\b|shop\b)[\w'’.&-]+(?:\s+[\w'’.&-]+){0,3}\s+(?:location|restaurant|store|taproom|bar|shop|branch)\b/i;
+export function closedForGood(text: string): boolean {
+  for (const m of text.matchAll(CLOSED_PHRASE)) {
+    const around = text.slice(Math.max(0, m.index! - 90), m.index! + m[0].length + 30);
+    if (OTHER_BRANCH.test(around)) continue;
+    return true;
+  }
+  return false;
+}
+/** Shaped like the old regex (callers use .test) so every call site stays as it was. */
+export const CLOSED_FOR_GOOD = { test: (text: string) => closedForGood(text) };

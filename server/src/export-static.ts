@@ -166,7 +166,7 @@ const home = DEFAULT_PROFILE;
 const venueById = new Map(beerRepo.venues().map((v) => [v.id, v]));
 const elsewhere = (x: { venueId: string; source: string; sourceUrl?: string }) => {
   const v = venueById.get(x.venueId);
-  return !!v && x.source === 'website' && otherCityPage(x.sourceUrl, regionAt(v).id, v.website);
+  return !!v && x.source === 'website' && otherCityPage(x.sourceUrl, regionAt(v).id, v.website, v);
 };
 // A restaurant's price counts as beer only when something on its menu shows it is a beer (see hasBeerEvidence). One pass, one list.
 const filtered = dropNonBeerWebsitePrices(beerRepo.prices().filter((p) => p.source !== 'user'), (vid) => venueById.get(vid)?.kind === 'restaurant', isBeerPrice);
