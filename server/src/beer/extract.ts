@@ -13,7 +13,9 @@ export interface FoundFood { item: string; price: number; happyHour: boolean; te
 const DAY_NAMES: [RegExp, number][] = [
   [/^sun/i, 0], [/^mon/i, 1], [/^tue/i, 2], [/^wed/i, 3], [/^thu/i, 4], [/^fri/i, 5], [/^sat/i, 6],
 ];
-const DAY = String.raw`(?:sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(?:day|s|\.)?`;
+// Short and full names, singular or plural ("Wed", "Wednesday", "Saturdays", "Thurs."). The full words matter:
+// "wed" + "day" never spells Wednesday, so a "Happy Hour Wednesday" used to come out as every day.
+const DAY = String.raw`(?:sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?)(?:s|\.)?`;
 
 function dayIndex(word: string): number | null {
   for (const [re, i] of DAY_NAMES) if (re.test(word.trim())) return i;
@@ -73,6 +75,11 @@ const BEER_WORD = String.raw`(?:drafts?|draughts?|pints?|beers?|brews?|taps?|dom
 // Not beer, or not a single beer: wine/soda/food/etc. near the price.
 const NOT_BEER_CONTEXT = /\b(wine|glass|soda|juice|coke|sprite|lemonade|iced tea|coffee|kombucha|root beer|ginger beer|ginger ale|ice cream|float|soaked|battered|fried|cheese|sauce|bratwurst|upgrade|cocktails?|highballs?|spritz|champagne|mimosas?|all you can|spaghetti|pinot|cabernet|chardonnay|sauvignon|merlot|ros[eé]|prosecco|seltzers?|aperol|campari|vodka|mezcal|bitters|white claw|topo chico|high noon|truly|twisted tea|ciders?|angry orchard|kombucha|sake|soju|nutrl|cutwater)\b/i;
 const SKIP_WORD = /pitcher|bucket|tower|growler|keg|flight|off\b|wings?|tacos?|food|wine|wells?|cocktail|margarita|mimosa|champagne|shot|sliders?|fries|burger|pizza|appetizer/i;
+
+/** Soft drinks: a list of these in front of "Cans $1.50" means the cans are soda. */
+const SODA_CONTEXT = /\b(coke|diet coke|sprite|pepsi|fountain drinks?|sodas?|lemonade|iced tea|dr\.? pepper|mountain dew|fanta|root beer)\b/i;
+/** "Cans", "Bottles", "Six Pack Cans To Go": names no beer at all. */
+const GENERIC_CAN = /^(?:(?:six|\d+)[- ]?(?:pack|pk) )?(?:cans?|bottles?)(?: to[- ]go)?$/i;
 
 /** What comes right before the first price of a price-first list: a time, a heading, "only", a day... */
 const PRICE_FIRST_LEAD = /(?:\d\s*(?:a\.?m\.?|p\.?m\.?)\s*[\])]?|\bonly|\bhours?!?|\bdaily|\bweekdays?|\bm\s*-\s*f|[a-z]days?|\bclose|\bnight!?|\ball day|\bspecials?|\bdeals?|\bfeaturing|[:!\]|–-])\s*$/i;
@@ -172,6 +179,8 @@ export function parsePrices(text: string, happyHour: boolean): FoundPrice[] {
     clean = clean.replace(/^(?:bottles|cans|beers)\s+(?=\S)/i, '');
     // On a regular menu a lone "Beer(s)" / "Draft" / "IPA" names nothing you could order.
     if (!happyHour && /^(beers?|drafts?|draughts?|ipas?|lagers?|ales?|pilsners?|stouts?)$/i.test(clean)) return;
+    // "Coke, Diet Coke, Sprite ... Fountain Drinks $2.95 Cans To Go $1.50": cans on a soda list are soda.
+    if (GENERIC_CAN.test(item.trim()) && SODA_CONTEXT.test(text.slice(Math.max(0, at - 140), at))) return;
     // A bare "Can" or "Bottles" says nothing, and "Beer Mondays" is the name of the special, not the beer.
     if (/^(cans?|bottles?)$/i.test(clean) || /\b(mon|tues|wednes|thurs|fri|satur|sun)days?$/i.test(clean)) return;
     if (out.some((o) => o.price === price && o.item.toLowerCase() === clean.toLowerCase())) return;
@@ -460,3 +469,46 @@ export function parseFoodPrices(text: string, happyHour: boolean): FoundFood[] {
   }
   return out;
 }
+
+/** A one-time event ("Thanksgiving Eve special", "Wednesday, November 25") is not an everyday deal. */
+const ONE_OFF = /\b(?:thanksgiving|christmas|new year'?s?|halloween|super ?bowl|memorial day|labor day|(?:fourth|4th) of july|valentine'?s?|st\.? patrick'?s?|cinco de mayo|easter|mother'?s day|father'?s day|black friday|nye)\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2}\b/i;
+
+export interface FoundSpecial extends FoundPrice { days: number[]; start?: string; end?: string }
+
+/**
+ * Standing weekly specials written price-first outside a "happy hour" block: "$7 draft beer ... Sunday-Thursday from
+ * 10 pm till closing", "$4 drafts all day Monday". Only accepted with a schedule in the same sentence (a day, "daily",
+ * "all day", or a time range), never one-time events, and only prices the happy-hour reader already trusts.
+ */
+export function extractSpecials(pageText: string): FoundSpecial[] {
+  const out: FoundSpecial[] = [];
+  // A line that starts with a day ("Wednesday - Endless summer house party") heads the lines under it, up to
+  // HEADING_REACH lines further down: the weekly line-up pages of bars ("Wednesday ... $4 drafts | $6 well drinks").
+  let headingDays: number[] | null = null;
+  let sinceHeading = 0;
+  for (const rawLine of pageText.split('\n')) {
+    const line = squish(rawLine);
+    if (!line) continue;
+    if (DAY_HEADING.test(line) && line.length <= 90) { headingDays = parseDays(line); sinceHeading = 0; } else if (++sinceHeading > HEADING_REACH) headingDays = null;
+    // Sentences / bullet items within the line: split on "!" / "|" / ". ".
+    for (const part of line.split(/\s*[|!]\s*|\.\s+(?=[A-Z$])/)) {
+      const seg = part.trim();
+      if (seg.length < 8 || seg.length > 260 || !/\$\s?\d/.test(seg) || ONE_OFF.test(seg)) continue;
+      if (/happy\s*hour|social\s*hour/i.test(seg)) continue; // read by extractHappyHour, with its times
+      const cue = /\b(?:all day|all night|every ?day|daily|all week|every (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(seg);
+      const days = parseDays(seg) ?? headingDays;
+      const time = parseTimeRange(seg);
+      if (!cue && !days && !time) continue;
+      for (const p of parsePrices(seg, true)) {
+        if (out.some((o) => o.price === p.price && o.item === p.item && o.days.join() === (days ?? []).join())) continue;
+        out.push({ ...p, happyHour: false, days: days ?? [0, 1, 2, 3, 4, 5, 6], ...(time ?? {}) });
+      }
+    }
+  }
+  return out.slice(0, 8);
+}
+
+/** A line that begins with a day name: "Wednesday - Endless summer house party", "Mon-Fri: ...", "TUESDAY". */
+const DAY_HEADING = /^\W*(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?s?\b/i;
+/** How many lines under a day heading still belong to that day. */
+const HEADING_REACH = 4;

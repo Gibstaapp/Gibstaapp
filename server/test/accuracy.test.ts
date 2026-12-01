@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Store } from '@gib/shared';
 import { checkIn, earnedBadges, placeBadge, visitsToNext, type VisitLog } from '@gib/shared';
-import { extractHappyHour, parseEuroPrices, parseFoodPrices, parseMenuSections, parsePrices } from '../src/beer/extract.ts';
+import { extractHappyHour, extractSpecials, parseEuroPrices, parseFoodPrices, parseMenuSections, parsePrices } from '../src/beer/extract.ts';
 import { mergeResults, parseGrams } from '../src/normalize.ts';
-import { siteLinks } from '../src/beer/websites.ts';
+import { menuHostLinks, siteLinks } from '../src/beer/websites.ts';
 import { repairPackWeight } from '../src/sanitize.ts';
 
 // Real snippets from bar websites that used to produce wrong "beer prices".
@@ -313,5 +313,75 @@ describe('Wonderland draft list layout (name / style | place / ABV / price)', ()
     const r = parseMenuSections(t);
     expect(r.beer.map((b) => `${b.item}|${b.price}`)).toEqual(['Latitude 33 Blonde Ale|9', "Pizza Port Cruisin' Pale Ale|9"]);
     expect(r.food.map((f) => `${f.item}|${f.price}`)).toEqual(['Onion Rings|10']);
+  });
+});
+
+// Found by reading real bar websites that gave no price (San Diego, Nov 2026).
+describe('beer prices: soda is not beer', () => {
+  it('"Cans To Go" under a soda list (pizza place menu) is soda', () => {
+    const t = 'ns - Coke, Diet Coke, Sprite Dine-in Fountain Drinks $2.95 Cans To Go $1.50 Six Pack Cans To Go $6 FRESH BREWED ICED TEA $2.95 COFFEE';
+    expect(parsePrices(t, false)).toEqual([]);
+  });
+  it('cans of a named beer with no soda list are still beer', () => {
+    expect(parsePrices('Draft list Modelo Cans $4', false).map((p) => `${p.item} $${p.price}`)).toEqual(['Modelo Cans $4']);
+  });
+});
+
+describe('standing weekly specials outside a happy-hour block', () => {
+  const found = (t: string) => extractSpecials(t).map((p) => `${p.item} $${p.price} days=${p.days.join('')} ${p.start ?? ''}-${p.end ?? ''}`);
+  it('reads "$7 draft beer ... Sunday-Thursday from 10 pm till closing"', () => {
+    expect(found('$7 draft beer and $7 “The Curse of The Luau” cocktail, Sunday-Thursday from 10 pm till closing')).toEqual(['Draft beer $7 days=01234 22:00-02:00']);
+  });
+  it('reads a day heading on the same line and "all day" lines', () => {
+    expect(found('Monday: $4 drafts (all drafts) | $6 well drinks')).toEqual(['Drafts $4 days=1 -']);
+    expect(found('Every day: $5 pints all day')).toEqual(['Pints $5 days=0123456 -']);
+  });
+  it('ignores one-time events, happy-hour blocks, discounts and lines with no schedule', () => {
+    expect(found('Just in case you missed it, our Thanksgiving Eve special is $7 wells and $7 drafts ALL DAY! 🍻')).toEqual([]);
+    expect(found('Join us Wednesday, November 25, for $7 wells and $7 drafts ALL DAY!')).toEqual([]);
+    expect(found('Happy Hour 3-6 daily $5 drafts')).toEqual([]);
+    expect(found('$2 off drafts daily')).toEqual([]);
+    expect(found('$7 Draft Beers')).toEqual([]);
+    expect(found('Taco Tuesday $5 tacos and $3 beers')).toEqual([]);
+  });
+});
+
+describe('tap-list menus a bar links to (the one behind the QR code)', () => {
+  const page = (links: string) => `<html><body>${links}</body></html>`;
+  it('follows open tap-list hosts and nothing else', () => {
+    const html = page(`
+      <a href="https://www.taphunter.com/location/main-tap-tavern/9052">Beer list</a>
+      <a href="https://order.toasttab.com/online/some-bar">Order online</a>
+      <a href="https://www.doordash.com/store/some-bar">DoorDash</a>
+      <a href="https://untappd.com/v/some-bar/123">Untappd</a>
+      <a href="https://www.instagram.com/somebar">IG</a>
+      <iframe src="https://digitalpour.com/tapmenu/1234"></iframe>`);
+    expect(menuHostLinks(html, 'https://somebar.com/')).toEqual(['https://www.taphunter.com/location/main-tap-tavern/9052', 'https://digitalpour.com/tapmenu/1234']);
+  });
+  it('ignores a bare host, broken links and relative links', () => {
+    expect(menuHostLinks(page('<a href="https://taphunter.com/">home</a><a href="http://[bad">x</a><a href="/menu">m</a>'), 'https://somebar.com/')).toEqual([]);
+  });
+});
+
+describe('weekly line-up pages: the day is a heading above the price', () => {
+  const found = (t: string) => extractSpecials(t).map((p) => `${p.item} $${p.price} days=${p.days.join('')}`);
+  it('takes the day from the heading line (real Double Deuce page)', () => {
+    const page = [
+      'Weekly Line-Up',
+      "Tuesday - Shit Kickin' Tuesdays",
+      'Open format DJ on DD side | Table pong tournament by Beerpongsd w/ cash prizes',
+      '$1 coors banquet drafts | $5 house margaritas',
+      'Wednesday - Endless summer house party',
+      'Table pong and cornhole set up on the bull side karaoke night 8PM - close',
+      '$4 drafts (all drafts) | $6 well drinks',
+      'Thursday - Yeedm night',
+      'Bottle service special: 1 818 bottle + 1 bucket of sprinters for $350 | Karaoke night 8PM - close',
+      '$4 coors light/banquet drafts | $7 Jack Daniels',
+    ].join('\n');
+    // (The Tuesday "$1 coors banquet drafts" is skipped on purpose: under $1.50 is read as "$1 off", never as a price.)
+    expect(found(page)).toEqual(['Drafts $4 days=3', 'Coors light $4 days=4']);
+  });
+  it('does not carry a heading far down the page', () => {
+    expect(found(['Monday', 'a', 'b', 'c', 'd', 'e', '$5 drafts'].join('\n'))).toEqual([]);
   });
 });

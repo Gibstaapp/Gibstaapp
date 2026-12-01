@@ -1,5 +1,5 @@
 import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
-import { extractEuroHappyHour, extractHappyHour, htmlToText, parseDays, parseEuroPrices, parseMenuSections, parsePrices, type FoundFood } from './extract.ts';
+import { extractEuroHappyHour, extractHappyHour, extractSpecials, htmlToText, parseDays, parseEuroPrices, parseMenuSections, parsePrices, type FoundFood } from './extract.ts';
 import { MAX_PDF_BYTES, OcrSession, pdfLinks, pdfToText } from './pdf.ts';
 
 /**
@@ -12,6 +12,26 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const LINK_HINT = /happy|special|deal|drink|beer|tap|menu|bar|κατ[αά]λογ|μεν[οού]|ποτ[αά]|μπ[υύ]ρ|τιμοκατ[αά]λογ/iu;
 // untappd: we don't read it automatically (terms of use); its prices only come in by hand via beer-seed.json.
 const SKIP_HOST = /facebook|instagram|yelp|google|tripadvisor|doordash|ubereats|grubhub|toasttab\.com\/order|opentable|untappd/i;
+/**
+ * Menu pages a bar's own site links to on a host that publishes them openly (a tap list service). Followed like one of the
+ * site's own tabs, because it is the bar's own menu (often the one behind the QR code on the table).
+ * Not followed: Toast ordering (it blocks automated readers, and we don't work around that), delivery marketplaces
+ * (DoorDash, Uber Eats, Grubhub: marked-up prices), Untappd (terms of use), social pages.
+ */
+const OPEN_MENU_HOST = /^(?:www\.)?(?:taphunter\.com|digitalpour\.com)$/i;
+
+/** Links on a page to an openly published menu on a tap-list host (see OPEN_MENU_HOST), at most `max`. */
+export function menuHostLinks(html: string, base: string, max = 2): string[] {
+  const out = new Set<string>();
+  for (const m of html.matchAll(/<(?:a|iframe)\b[^>]*(?:href|src)=["']([^"']+)["']/gi)) {
+    try {
+      const u = new URL(m[1].replace(/&amp;/g, '&'), base);
+      if (/^https?:$/.test(u.protocol) && OPEN_MENU_HOST.test(u.hostname) && u.pathname.length > 1) { u.hash = ''; out.add(u.href); }
+    } catch { /* a malformed link */ }
+    if (out.size >= max) break;
+  }
+  return [...out];
+}
 
 async function get(url: string): Promise<string | null> {
   try {
@@ -178,6 +198,11 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         return html ? [url, html, text] : null;
       }));
       for (const t of tabs) if (t) pages.push(t);
+      // The menu behind the table's QR code is often on a tap-list service the bar links to: read it like another tab.
+      for (const url of [...new Set(pages.flatMap(([u, h]) => menuHostLinks(h, u)))].slice(0, 2)) {
+        const html = await get(url);
+        if (html) pages.push([url, html]);
+      }
       pagesRead += pages.length;
       // Web pages, plus PDF menus linked from them (text, or OCR when the PDF is only pictures).
       const docs: { url: string; text: string; menu: boolean; menuDate?: string }[] = pages.map(([url, html, renderedText]) => {
@@ -230,6 +255,15 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
           found = true;
         }
         const window = windows[0];
+        // Standing weekly specials written price-first outside a happy-hour block ("$7 draft beer Sunday-Thursday after 10 pm").
+        if (!eur) {
+          for (const sp of extractSpecials(text)) {
+            const id = `web:${v.id}:sp:${sp.item}:${sp.price}:${sp.days.join('')}`;
+            if (prices.some((x) => x.id === id)) continue;
+            prices.push({ id, venueId: v.id, item: sp.item, price: sp.price, size: sp.size, kind: 'special', days: sp.days, start: sp.start, end: sp.end, source: 'website', sourceUrl: url, snippet: sp.text.slice(0, 200), reportedAt: now, ...dated });
+            found = true;
+          }
+        }
         for (const p of hhPrices) {
           const id = `web:${v.id}:hh:${p.item}:${p.price}`;
           if (prices.some((x) => x.id === id)) continue;

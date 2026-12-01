@@ -21,6 +21,18 @@ describe('parseDays', () => {
     expect(parseDays('Tuesday and Thursday')).toEqual([2, 4]);
     expect(parseDays('nothing here')).toBeNull();
   });
+  it('every weekday spelled out, singular or plural (Wednesday and Saturday used to be missed)', () => {
+    const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    names.forEach((n, i) => {
+      expect(parseDays(n)).toEqual([i]);
+      expect(parseDays(`${n}s`)).toEqual([i]);
+      expect(parseDays(n.slice(0, 3))).toEqual([i]);
+    });
+    expect(parseDays('Thurs.')).toEqual([4]);
+    expect(parseDays('Wednesday-Saturday')).toEqual([3, 4, 5, 6]);
+    expect(parseDays('Friday and Saturday')).toEqual([5, 6]);
+    expect(extractHappyHour('Happy Hour Wednesday 4pm-6pm $5 drafts').windows[0].days).toEqual([3]);
+  });
 });
 
 describe('parseTimeRange', () => {
