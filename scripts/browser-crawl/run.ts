@@ -99,3 +99,5 @@ for (let i = 0; i < ids.length; i += BATCH) {
 console.log(`\nbrowser crawl: ${venues.length} places asked for, ${ids.length} read (${venues.length - ids.length} did not answer and were left as they were), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 console.log(`  ${withAny} now have a beer price or happy hour (${withBeer} with a beer price): ${beerPrices} beer prices, ${happyHours} happy hours`);
 console.log(`  the Worker accepted ${accepted} places and dropped ${dropped} items`);
+// Nothing new from the queue (only a place that keeps needing a browser): tell loop.ts to wait instead of starting the next round at once.
+if (!fresh.venues.length) process.exit(3);
