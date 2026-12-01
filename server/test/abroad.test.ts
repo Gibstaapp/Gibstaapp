@@ -11,9 +11,9 @@ const LONDON = at(51.5, -0.12), BELFAST = at(54.6, -5.93), DUBLIN = at(53.35, -6
 
 describe('rules where you are', () => {
   it('weed only near the cities whose shops we track', () => {
-    // Los Angeles and San Francisco joined in Dec 2026 (they were "off" before).
-    for (const p of [SD, OCEANSIDE, NYC, at(34.05, -118.24), at(37.77, -122.42)]) expect(localRules(p).weedLegal, JSON.stringify(p)).toBe(true);
-    for (const p of [ATHENS, SEATTLE, SHIBUYA, TIJUANA, LONDON, at(38.58, -121.49)]) expect(localRules(p).weedLegal, JSON.stringify(p)).toBe(false);
+    // Los Angeles, San Francisco and Seattle joined in Dec 2026 (they were "off" before).
+    for (const p of [SD, OCEANSIDE, NYC, at(34.05, -118.24), at(37.77, -122.42), SEATTLE]) expect(localRules(p).weedLegal, JSON.stringify(p)).toBe(true);
+    for (const p of [ATHENS, SHIBUYA, TIJUANA, LONDON, at(38.58, -121.49), at(45.52, -122.68)]) expect(localRules(p).weedLegal, JSON.stringify(p)).toBe(false);
   });
   it('miles in the U.S. and U.K., km elsewhere', () => {
     for (const p of [SD, NYC, SEATTLE, DETROIT, HONOLULU, ANCHORAGE, LONDON, BELFAST]) expect(localRules(p).units, JSON.stringify(p)).toBe('mi');

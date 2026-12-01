@@ -6,7 +6,7 @@ export interface SearchArea {
   radiusMiles: number;
   zip: string;
   /** Which state's rules apply (Dutchie tax state, which sources serve it). */
-  state: 'CA' | 'NY';
+  state: 'CA' | 'NY' | 'WA';
   /** The weed city being refreshed. */
   city?: WeedCityId;
 }
@@ -22,7 +22,7 @@ export interface SourceAdapter {
   id: SourceId;
   enabled: () => boolean;
   /** States this source covers; missing = any. (Eaze delivers in California only.) */
-  states?: ('CA' | 'NY')[];
+  states?: ('CA' | 'NY' | 'WA')[];
   /** Weed cities this source is written for; missing = any. (Eaze's address entry is still San Diego only.) */
   cities?: WeedCityId[];
   fetchAll(area: SearchArea, log: (msg: string) => void): Promise<SourceResult>;

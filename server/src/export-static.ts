@@ -7,6 +7,7 @@
  *   REFRESH=sandiego  San Diego weed + beer (dollars)
  *   REFRESH=newyork   New York weed + beer (dollars)
  *   REFRESH=athens    Athens beer (euros)
+ *   REFRESH=seattle   Seattle weed (dollars)
  *   (unset)           all three, one city after another
  * SKIP_REFRESH=1: no refreshes at all, just merge what's there (deploys after a code change).
  *
@@ -124,7 +125,7 @@ applySeed();
 const weedBefore = repo.refreshStatus(), beerBefore = beerRepo.status();
 console.log('[export] sources:', Object.entries(config.sources).filter(([, on]) => on).map(([k]) => k).join(', '));
 // SKIP_REFRESH=1: just export what's in the database (for testing).
-const only = ({ sandiego: 'us', newyork: 'nyc', athens: 'europe', losangeles: 'la', sanfrancisco: 'sf' } as const)[process.env.REFRESH ?? ''];
+const only = ({ sandiego: 'us', newyork: 'nyc', athens: 'europe', losangeles: 'la', sanfrancisco: 'sf', seattle: 'seattle' } as const)[process.env.REFRESH ?? ''];
 if (process.env.SKIP_REFRESH) {
   // just merge
 } else if (only) {
@@ -132,8 +133,8 @@ if (process.env.SKIP_REFRESH) {
   // Weed (San Diego / New York) and beer for that city run side by side; one failing doesn't stop the other.
   await Promise.all([
     only === 'europe' ? null : refreshAll({ region: only }).catch((e) => console.error('[export] weed', e)),
-    // Los Angeles and San Francisco are weed-only cities: their beer is the on-demand map, not a daily refresh.
-    only === 'la' || only === 'sf' ? null : refreshBeer({ region: only, forceOsm: true }).catch((e) => console.error('[export] beer', e)),
+    // Los Angeles, San Francisco and Seattle: weed-only here (Seattle's beer runs in its own launch-city refresh, not under REFRESH=seattle).
+    only === 'la' || only === 'sf' || only === 'seattle' ? null : refreshBeer({ region: only, forceOsm: true }).catch((e) => console.error('[export] beer', e)),
   ]);
 } else {
   await Promise.all([

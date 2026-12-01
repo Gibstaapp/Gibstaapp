@@ -1,4 +1,4 @@
-import type { TaxBreakdown } from '@gib/shared';
+import type { TaxBreakdown, TaxState, WeedCityId } from '@gib/shared';
 
 /**
  * California cannabis retail taxes, San Diego County.
@@ -83,6 +83,48 @@ export function cityTax(city: string): CityTax {
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
+ * Washington adult-use cannabis (Seattle area), checked Dec 2026 against official pages:
+ *  - 37% cannabis excise tax on each retail sale, collected from the buyer by the retailer and paid to the Liquor and
+ *    Cannabis Board: RCW 69.50.535 https://app.leg.wa.gov/RCW/default.aspx?cite=69.50.535 and DOR
+ *    https://dor.wa.gov/taxes-rates/taxes-due-cannabis/cannabis-retailers
+ *  - Retail sales tax ALSO applies on top ("separate and in addition to general state and local sales and use taxes",
+ *    RCW 69.50.535; DOR cannabis retailers page above), but the excise is NOT part of the selling price that sales tax
+ *    is figured on (same DOR page: "not included in the total selling price for purposes of the B&O tax and retail sales tax").
+ *  - The excise "must be reflected in the price list or quoted shelf price" in the store and in advertising that lists
+ *    prices (RCW 69.50.535). So a Washington shelf price already contains the 37%, and only sales tax is added at the
+ *    register: sales = rate * (shelf / 1.37). The receipt itemizes the two taxes separately.
+ *  - Sales tax = 6.5% state + local rate by the shop's address. Combined rates, DOR "Local Sales & Use Tax Rates",
+ *    effective Oct 1 - Dec 31 2026 (Q4 2026): https://dor.wa.gov/sites/default/files/2026-08/Q426_LSU-flyer-by-county.pdf
+ *    Rate lookup by address: https://webgis.dor.wa.gov/taxratelookup/SalesTax.aspx . DOR posts the Q1 2027 table in
+ *    late December: recheck then and edit WA_SALES_RATES.
+ *  - Not applied: the medical-endorsement excise exemption (recognition-card patients only, RCW 69.50.535).
+ * Only cities whose Q4 2026 row is one single combined rate (no separate "Non-RTA" part of the city) are listed.
+ * A shop may advertise "tax included" prices (sales tax too), though its receipt still itemizes the sales tax:
+ * https://dor.wa.gov/node/37942 . So a source flag saying everything is included is honored (no tax added).
+ * Not verified: how many Washington shops really do that; the source flag is all we have.
+ */
+export const WA_EXCISE_RATE = 0.37;
+export const WA_STATE_SALES_RATE = 0.065;
+/** Combined sales tax (state 6.5% + local), by city; DOR Q4 2026 flyer, location codes in the comments. */
+export const WA_SALES_RATES: Record<string, number> = {
+  'seattle': 0.1055,           // 1726 local .0405
+  'shoreline': 0.105,          // 1737 local .0400
+  'burien': 0.104,             // 1734
+  'tukwila': 0.104,            // 1729
+  'seatac': 0.104,             // 1733
+  'lake forest park': 0.104,   // 1717
+  'kenmore': 0.103,            // 1738 local .0380
+};
+export const waSalesRate = (city: string): number | undefined => WA_SALES_RATES[city.trim().toLowerCase()];
+
+/** True when this shop's city has a checked rate for the weed city it stands in (Los Angeles, San Francisco, Seattle must, never the San Diego fallback). */
+export function cityTaxVerified(region: WeedCityId | 'europe' | null, city: string): boolean {
+  if (region === 'seattle') return waSalesRate(city) !== undefined;
+  if (region === 'la' || region === 'sf') return hasVerifiedCityTax(city);
+  return true;
+}
+
+/**
  * New York adult-use cannabis, checked Nov 2026:
  *  - 9% state tax on the price charged to the retail customer (N.Y. Tax Law § 493),
  *  - 4% local excise tax on the product's price (cannabis.ny.gov/localities; NYC allows dispensaries),
@@ -98,9 +140,14 @@ export const NY_LOCAL_RATE = 0.04;
  * @param deliveryFee  delivery fee for this order (part of the taxable base in CA)
  * @param taxIncluded  true when the listed price already includes taxes
  */
-export function computeTax(price: number, city: string, deliveryFee = 0, taxIncluded: boolean | null = null, state: 'CA' | 'NY' = 'CA'): TaxBreakdown {
+export function computeTax(price: number, city: string, deliveryFee = 0, taxIncluded: boolean | null = null, state: TaxState = 'CA'): TaxBreakdown {
   if (taxIncluded) {
     return { local: 0, excise: 0, sales: 0, total: 0, estimated: false, included: true };
+  }
+  if (state === 'WA') {
+    // The shelf price already holds the 37% excise; sales tax is figured on the price without it.
+    const sales = (waSalesRate(city) ?? 0) * (price / (1 + WA_EXCISE_RATE));
+    return { local: 0, excise: 0, sales: round2(sales), total: round2(sales), estimated: true, included: false };
   }
   if (state === 'NY') {
     const excise = NY_STATE_RATE * price, local = NY_LOCAL_RATE * price;

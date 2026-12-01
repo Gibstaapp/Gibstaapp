@@ -1,7 +1,7 @@
 import { MAX_RESULT_MILES, taxStateAt, weedRegionAt } from '@gib/shared';
 import type { Category, Deal, DeliveryOption, Mode, OpenStatus, PricedItem, Product, Store, StoreOverride, UserProfile } from '@gib/shared';
 import { bestDeal, finePrintFor } from './deals.ts';
-import { computeTax, hasVerifiedCityTax } from './taxes.ts';
+import { computeTax, cityTaxVerified } from './taxes.ts';
 import { openState, wallClockIn, STORE_TIME_ZONE } from '../hours.ts';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -133,11 +133,11 @@ export function rankItems(
     if (!store) continue;
     const ov = overrides.get(store.id);
     if (ov?.hidden) continue;
-    // Los Angeles and San Francisco: only shops whose city has a checked tax rate (never San Diego's fallback rate).
+    // Los Angeles, San Francisco and Seattle: only shops whose city has a checked tax rate (never San Diego's fallback rate).
     let priced = pricedByStore.get(store.id);
     if (priced === undefined) {
-      const wc = weedRegionAt(store);
-      pricedByStore.set(store.id, (priced = !((wc === 'la' || wc === 'sf') && !hasVerifiedCityTax(store.city))));
+      priced = cityTaxVerified(weedRegionAt(store), store.city);
+      pricedByStore.set(store.id, priced);
     }
     if (!priced) continue;
     let open = openByStore.get(store.id);
