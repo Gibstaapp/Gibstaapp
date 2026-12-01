@@ -234,7 +234,7 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
 
 async function readSites(venues: BeerVenue[], currency: 'USD' | 'EUR', source: SourceStatus['source'], logFn: (m: string) => void): Promise<SourceStatus> {
   try {
-    const r = await crawlVenueSites(venues, logFn, deepCrawl() ? 24 : 12, currency);
+    const r = await crawlVenueSites(venues, logFn, deepCrawl() ? 16 : 12, currency);
     beerRepo.replaceWebsiteFor(r.readIds, r.prices, r.happyHours);
     if (r.closedIds.length) beerRepo.removeVenues(r.closedIds);
     return { source, ok: true, stores: r.sitesWithInfo, products: r.prices.length + r.happyHours.length, finishedAt: at() };

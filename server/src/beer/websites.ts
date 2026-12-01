@@ -142,7 +142,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   const ocrBudget = opts.ocrPages ?? (deep ? DEEP.ocrPages : 30);
   const ocr = readPdfs && ocrBudget > 0 ? new OcrSession(eur ? 'eng+ell' : 'eng', ocrBudget) : null;
   const renderer = new Renderer(opts.renderPages ?? (deep ? DEEP.renderPages : 40));
-  let pdfsRead = 0, pdfsOcr = 0, rendered = 0, pagesRead = 0, foodFound = 0, failedSites = 0;
+  let pdfsRead = 0, pdfsOcr = 0, rendered = 0, pagesRead = 0, foodFound = 0, failedSites = 0, unreachable = 0, done = 0;
   const hhOf = eur ? extractEuroHappyHour : extractHappyHour;
   const menuPrices = (text: string) => (eur ? parseEuroPrices(text, false) : parsePrices(text, false));
   const tag = eur ? { currency: 'EUR' as const } : {};
@@ -159,6 +159,8 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   async function worker() {
     while (i < targets.length) {
       const v = targets[i++];
+      // A long run says how far it is (and how many sites don't answer, so an overloaded network shows).
+      if (++done % 100 === 0) log(`${done} of ${targets.length} websites started, ${unreachable} didn't answer`);
       // One odd site (broken address, strange page) is skipped; it never stops the whole crawl.
       try {
       let home = await get(v.website!);
@@ -167,7 +169,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       // (A site that doesn't answer at all isn't opened in the browser: it's down, and would only cost time.)
       if (home && builtByScript(home, htmlToText(home))) renderedHome = await renderer.render(v.website!);
       if (renderedHome) { rendered++; home = renderedHome.html; }
-      if (!home) continue;
+      if (!home) { unreachable++; continue; }
       // Closed for good, says their own homepage: the place goes.
       if (CLOSED_FOR_GOOD.test((renderedHome?.text ?? htmlToText(home)).slice(0, 4000))) { closedIds.push(v.id); continue; }
       const pages: [string, string, string?][] = [[v.website!, home, renderedHome?.text]];
@@ -191,7 +193,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       const stopAt = Date.now() + DEEP.siteMs;
       // Normally one round (the menu bar). Deep: also the links found on those pages, until nothing new is left.
       while (queue.length && asked.size < maxPages && Date.now() < stopAt) {
-        const batch = queue.splice(0, deep ? Math.min(8, maxPages - asked.size) : maxPages - asked.size);
+        const batch = queue.splice(0, deep ? Math.min(4, maxPages - asked.size) : maxPages - asked.size);
         for (const u of batch) asked.add(u);
         for (const t of await Promise.all(batch.map(readPage))) {
           if (!t) continue;
@@ -300,7 +302,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
     await renderer.close();
   }
   const beerCount = prices.filter((p) => p.category !== 'food').length;
-  log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}`);
+  log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}, ${unreachable} didn't answer`);
   if (closedIds.length) log(`${closedIds.length} places say on their website that they've closed for good`);
   return { prices, happyHours, sitesTried: targets.length, sitesWithInfo: withInfo, readIds, closedIds };
 }
