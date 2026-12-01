@@ -1,6 +1,6 @@
 {
  "release": "2026-11-18.0",
- "generatedAt": "2026-12-01T01:09:16.434Z",
+ "generatedAt": "2026-12-01T08:28:27.671Z",
  "license": "Websites from Overture Maps Foundation places (release 2026-11-18.0). Every source record is licensed CDLA-Permissive-2.0, Apache-2.0 or CC0-1.0; see https://docs.overturemaps.org/attribution/",
  "hints": [
   {
@@ -761,7 +761,7 @@
    "name": "Tommy Bahama Marlin Bar",
    "overtureId": "595d89ee-24c4-44b6-bf03-758a6032f4ce",
    "confidence": 0.97,
-   "metres": 49
+   "metres": 51
   },
   {
    "id": "osm:node/12505169929",
@@ -1140,12 +1140,20 @@
    "metres": 15
   },
   {
-   "id": "osm:node/14039830299",
-   "url": "https://poolhousesd.com",
-   "name": "The Pool House",
-   "overtureId": "d7432a30-64f3-413d-82ab-2694e21998a9",
+   "id": "osm:node/14062475289",
+   "url": "http://www.channel2sportsbar.com/welcome.html",
+   "name": "Channel 2 Sports Bar",
+   "overtureId": "21b673cf-7aab-4892-9bc8-ff3e4507dc33",
    "confidence": 0.99,
-   "metres": 19
+   "metres": 5
+  },
+  {
+   "id": "osm:node/14125808664",
+   "url": "http://www.hilton.com",
+   "name": "Odysea Lounge",
+   "overtureId": "3ebdd1c7-4462-44f6-a11a-ac98d3a4baa9",
+   "confidence": 0.99,
+   "metres": 29
   },
   {
    "id": "osm:node/14127538594",
@@ -1162,6 +1170,14 @@
    "overtureId": "eabbc717-132c-4c57-b540-f107e4171f94",
    "confidence": 0.99,
    "metres": 11
+  },
+  {
+   "id": "osm:node/14174811162",
+   "url": "http://www.twistedhornmead.com",
+   "name": "Twisted Horn Mead & Cider",
+   "overtureId": "9344adc6-adbf-403a-a839-cd4d09216989",
+   "confidence": 0.99,
+   "metres": 4
   },
   {
    "id": "osm:node/14190644501",
@@ -1258,6 +1274,14 @@
    "overtureId": "9bf38685-5e2e-4104-addc-befd41a9f5ea",
    "confidence": 0.99,
    "metres": 4
+  },
+  {
+   "id": "osm:node/14419240401",
+   "url": "http://619spirits.com",
+   "name": "619 Spirits North Park",
+   "overtureId": "41194f4d-9984-4734-bbbf-af2d92904e72",
+   "confidence": 0.99,
+   "metres": 10
   },
   {
    "id": "osm:node/1451291376",
@@ -2026,14 +2050,6 @@
    "overtureId": "a2346d30-cc57-4df3-bba7-92b926301f7d",
    "confidence": 0.99,
    "metres": 10
-  },
-  {
-   "id": "osm:node/365317217",
-   "url": "http://www.theouldsod.com",
-   "name": "The Ould Sod",
-   "overtureId": "f032edf6-b712-4a68-b899-f9611427713a",
-   "confidence": 0.99,
-   "metres": 9
   },
   {
    "id": "osm:node/365317230",
@@ -3164,14 +3180,6 @@
    "metres": 8
   },
   {
-   "id": "osm:node/5529581722",
-   "url": "http://www.highdivesd.com",
-   "name": "The High Dive",
-   "overtureId": "f2a7c0b1-5252-464d-a044-c24a27ce0564",
-   "confidence": 0.98,
-   "metres": 41
-  },
-  {
    "id": "osm:node/5529581788",
    "url": "http://roomandboard.com",
    "name": "Cherrybomb",
@@ -3506,6 +3514,14 @@
    "overtureId": "4d05f61d-56bc-4b9c-ae51-702501170960",
    "confidence": 0.99,
    "metres": 12
+  },
+  {
+   "id": "osm:node/596540994",
+   "url": "http://www.triplecrownpubsd.com",
+   "name": "Triple Crown Pub",
+   "overtureId": "26c3269d-453e-4c72-ad78-081ed40dd73b",
+   "confidence": 0.99,
+   "metres": 8
   },
   {
    "id": "osm:node/596594460",
@@ -5153,7 +5169,15 @@
    "name": "The Lion's Share",
    "overtureId": "d6b02b7f-d622-434d-a210-e61fe0ea2f78",
    "confidence": 0.99,
-   "metres": 8
+   "metres": 6
+  },
+  {
+   "id": "osm:way/31808828",
+   "url": "https://thebansheebar.com",
+   "name": "The Banshee Bar",
+   "overtureId": "68eb46c3-7934-47ab-b42f-44ae9d84d38a",
+   "confidence": 0.95,
+   "metres": 10
   },
   {
    "id": "osm:way/31842628",
@@ -5170,6 +5194,14 @@
    "overtureId": "ab2e40e7-adc8-43de-af50-f7d8ad86a070",
    "confidence": 0.85,
    "metres": 7
+  },
+  {
+   "id": "osm:way/363141073",
+   "url": "http://www.islandsportsandspirits.com",
+   "name": "Island Sports & Spirits",
+   "overtureId": "5cc8237f-7f62-46a5-a53a-f8e6ac96269f",
+   "confidence": 0.92,
+   "metres": 3
   },
   {
    "id": "osm:way/363141081",
@@ -5402,14 +5434,6 @@
    "overtureId": "abd31548-0167-4cdc-be78-5f908153bca7",
    "confidence": 0.72,
    "metres": 24
-  },
-  {
-   "id": "osm:way/959130335",
-   "url": "http://www.rabbitholesd.com",
-   "name": "The Rabbit Hole",
-   "overtureId": "6c36515f-75a8-432d-a1d5-d96174f1f317",
-   "confidence": 0.99,
-   "metres": 9
   },
   {
    "id": "osm:way/959149043",
