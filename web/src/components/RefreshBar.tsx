@@ -45,7 +45,7 @@ export default function RefreshBar({ onRefreshed, statusFn = api.status, refresh
     <div className="relative flex items-center gap-2">
       {/* On phones the two parts stack, so they never run into the Weed/Beer switch. */}
       <button onClick={() => setShowDetail(!showDetail)} className="text-xs text-zinc-400 text-right whitespace-nowrap leading-tight flex flex-col items-end sm:flex-row sm:gap-1" title="When prices were last updated">
-        <span>{status?.running ? 'Refreshing…' : <><span className="hidden sm:inline">Updated </span>{ago(status?.lastRefreshAt)}</>}</span>
+        <span>{status?.running ? 'Refreshing…' : <>Updated {ago(status?.lastRefreshAt)}</>}</span>
         {warnings.map((w) => <span key={w} className="text-amber-400"><span className="hidden sm:inline">· </span>⚠ {w}</span>)}
       </button>
       <button
