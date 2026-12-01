@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BEER_STATUS_SOURCES, CURRENCY_SYMBOL, regionAt, distanceChoices, fmtDistance, type BeerPrice, type BeerSort, type BeerVenueKind, type OpenStatus, type RankedVenue, type UserProfile } from '@gib/shared';
+import { BEER_STATUS_SOURCES, CURRENCY_SYMBOL, DRINKS, regionAt, distanceChoices, fmtDistance, type BeerPrice, type BeerSort, type DrinkCategory, type BeerVenueKind, type OpenStatus, type RankedVenue, type UserProfile } from '@gib/shared';
 import { snapTo, useRegion } from '../region.ts';
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
 import { api, STATIC } from '../api.ts';
@@ -97,6 +97,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   const [openNow, setOpenNow] = useState(() => pref.get('gib.beer.open') !== '0');
   // Show only places we know a price for (most bars have none online); off = every place.
   const [withPrices, setWithPrices] = useState(() => pref.get('gib.beer.priced') !== '0');
+  const [drink, setDrink] = useState<DrinkCategory>(() => { const d = pref.get('gib.beer.drink'); return d === 'cocktail' || d === 'wine' ? d : 'beer'; });
   // Nothing in this area has a price yet: every place is shown instead of an empty list, and the page says so.
   const [showingAll, setShowingAll] = useState(false);
   // Prices of a new area are being looked up on the places' websites: how far along.
@@ -138,8 +139,8 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   useEffect(() => {
     pref.set('gib.beer.kind', kind); pref.set('gib.beer.sort', sort); pref.set('gib.beer.view', view);
     pref.set('gib.beer.open', openNow ? '1' : '0'); pref.set('gib.beer.miles', String(maxMiles));
-    pref.set('gib.beer.priced', withPrices ? '1' : '0');
-  }, [kind, sort, view, openNow, maxMiles, withPrices]);
+    pref.set('gib.beer.priced', withPrices ? '1' : '0'); pref.set('gib.beer.drink', drink);
+  }, [kind, sort, view, openNow, maxMiles, withPrices, drink]);
 
   // Several searches can be running at once (the home area first, then where the GPS says you are, then a filter change).
   // Only the newest one may show its answer: a slow old one finishing last must not replace it.
@@ -148,7 +149,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
     if (!located) return;
     const mine = ++latestLoad.current;
     setError(null);
-    const q = { lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow, maxMiles, limit: 200 };
+    const q = { lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow, maxMiles, limit: 200, drink };
     api.beer.venues({ ...q, withPrices })
       .then(async (r) => {
         // Nothing priced here (a new area), or prices are still being looked up: show every place (priced ones come first)
@@ -166,7 +167,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
         }
       })
       .catch((e) => { if (mine === latestLoad.current) setError(String(e.message ?? e)); });
-  }, [queryAt, kind, sort, openNow, maxMiles, withPrices, located]);
+  }, [queryAt, kind, sort, openNow, maxMiles, withPrices, located, drink]);
   useEffect(load, [load]);
   // More places arrived in the background (a new area's farther squares): search again, quietly.
   useEffect(() => {
@@ -175,10 +176,10 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   }, [load]);
   // Keep the detail sheet in sync after a report.
   const refreshDetail = useCallback(async (id: string) => {
-    const r = await api.beer.venues({ lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow: false, maxMiles: 60, limit: 400 });
+    const r = await api.beer.venues({ lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow: false, maxMiles: 60, limit: 400, drink });
     setList((cur) => cur?.map((x) => r.venues.find((y) => y.venue.id === x.venue.id) ?? x) ?? null);
     setDetail(r.venues.find((x) => x.venue.id === id) ?? null);
-  }, [queryAt, kind, sort]);
+  }, [queryAt, kind, sort, drink]);
 
   const pointAt = (venueId: string) => {
     const i = list?.findIndex((x) => x.venue.id === venueId) ?? -1;
@@ -219,6 +220,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
           <MilesSelect value={maxMiles} choices={choices} onChange={setMaxMiles} />
           <OpenNowToggle value={openNow} onChange={setOpenNow} />
           <PricedToggle value={withPrices} onChange={setWithPrices} />
+          <Segmented items={DRINKS} value={drink} onChange={setDrink} />
           <div className="flex-1" />
           <Segmented items={VIEWS} value={view} onChange={setView} />
         </div>

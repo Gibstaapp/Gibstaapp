@@ -100,7 +100,7 @@ export function cleanPrice(venueId: string, p: unknown): BeerPrice | null {
   const url = str(b.sourceUrl, 500); if (url && /^https?:\/\//i.test(url)) out.sourceUrl = url;
   const snippet = str(b.snippet, 400); if (snippet) out.snippet = snippet;
   const menuDate = str(b.menuDate, 20); if (menuDate) out.menuDate = menuDate;
-  if (b.category === 'food') out.category = 'food';
+  if (b.category === 'food' || b.category === 'cocktail' || b.category === 'wine') out.category = b.category;
   if (b.withBeer === true) out.withBeer = true;
   if (b.addOn === true) out.addOn = true;
   return out;

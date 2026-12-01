@@ -505,6 +505,54 @@ export function parseMenuSections(text: string): { beer: FoundPrice[]; food: Fou
   return { beer, food };
 }
 
+export interface FoundDrink { item: string; price: number; category: 'cocktail' | 'wine'; happyHour: boolean; text: string }
+const COCKTAIL_HEAD = /\b(?:cocktails?|signature (?:drinks|cocktails)|mixed drinks|craft cocktails|margaritas?|martinis?|spirit[- ]forward)\b/i;
+const WINE_HEAD = /\b(?:wines?|by the glass|sparkling|bubbles|rosé|rose|reds|whites)\b/i;
+/** A section heading that happens to carry a price ("SPECIALTY COCKTAILS $18", "BUBBLES $13"): not an item. */
+const DRINK_HEADING = /^(?:(?:specialty|signature|house|craft|seasonal|classic)\s+)?(?:cocktails?|wines?|bubbles|bubbly|reds?|whites?|ros[eé]|sparkling|by the glass|mixed drinks)$/i;
+/** Words that make an item a wine (a wine section also lists shots, beer and sodas, which are not wine). */
+const WINE_ITEM = /\b(?:reds?|whites?|ros[eé]|sparkling|prosecco|cava|champagne|brut|chardonnay|pinot|cabernet|merlot|sauvignon|riesling|malbec|syrah|shiraz|zinfandel|moscato|grigio|gris|chianti|sangiovese|tempranillo|rioja|bordeaux|burgundy|blend|bubbles|vermentino|albari[nñ]o|gew[uü]rztraminer|nebbiolo|barbera|grenache|viognier|chenin|montepulciano|lambrusco|cr[eé]mant|spumante|house (?:red|white))\b|\b(?:19|20)\d\d\b/i;
+
+/**
+ * Cocktail and wine prices from menus laid out in sections ("COCKTAILS" / "Old Fashioned  $14", or the name on one line and the
+ * price on the next). Only under a cocktail or wine heading, so a price is never guessed from a sentence. Beer is read elsewhere.
+ */
+export function parseOtherDrinks(text: string): FoundDrink[] {
+  const lines = text.split(/\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const out: FoundDrink[] = [];
+  let section: 'cocktail' | 'wine' | 'other' | null = null;
+  let hh = false;
+  const add = (rawName: string, price: number, snippet: string, own: string) => {
+    if (section !== 'cocktail' && section !== 'wine') return;
+    const name = cleanName(rawName);
+    const words = name.split(' ').length;
+    if (!name || words > 8 || name.length > 60 || DETAIL_LINE.test(name) || /[.!?]$/.test(rawName.trim())) return;
+    if ((name.match(/\p{L}/gu) ?? []).length < 3 || DRINK_HEADING.test(name) || /\bmock/i.test(name)) return;
+    if ((name.match(/,/g) ?? []).length >= 2) return;           // "Merlot, Chardonnay, Cab, and Pinot $5" lists wines, it is not one
+    if (section === 'wine' && !WINE_ITEM.test(name)) return;   // shots, beer and soda listed near the wine are not wine
+    if (section === 'cocktail' && WINE_ITEM.test(name) && !COCKTAIL_HEAD.test(name) && !/\bsangria\b/i.test(name)) return;
+    if (/^(?:glass|bottle|half|pour|pitcher|carafe|add|extra|choice|your choice|any|all)\b/i.test(name)) return;
+    if (BEER_RE.test(name) && !COCKTAIL_HEAD.test(name)) return;       // a beer listed in a cocktail section is read as a beer elsewhere
+    if (FOOD_RE.test(name) && !COCKTAIL_HEAD.test(name)) return;
+    if (NA_RE.test(own) || /\b(?:mocktail|virgin|zero[- ]proof|non[- ]?alc\w*)\b/i.test(own)) return; // non-alcoholic (this item's own text, not its neighbour's)
+    if (price < 4 || price > (section === 'wine' ? 40 : 45)) return;
+    if (out.some((o) => o.category === section && o.item.toLowerCase() === name.toLowerCase() && o.price === price)) return;
+    out.push({ item: cap(name), price, category: section, happyHour: hh, text: snippet });
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i], next = lines[i + 1] ?? '';
+    const pl = PRICE_LINE.exec(next);
+    if (!l.includes('$') && l.length <= 70 && pl && !pl[1]) { add(l, +pl[2], `${l} ${next} ${lines[i + 2] ?? ''}`.slice(0, 200), `${l} ${next}`); i++; continue; }
+    const m = INLINE.exec(l);
+    if (m && !/^\$/.test(l) && !m[2]) { add(m[1], +m[3], `${l} ${next}`.slice(0, 200), l); continue; }
+    if (!l.includes('$') && l.length <= 40 && l.split(' ').length <= 6 && !/[.!?]$/.test(l)) {
+      hh = /happy\s*hour/i.test(l);
+      section = COCKTAIL_HEAD.test(l) && !/non[- ]?alc|mocktail|zero/i.test(l) ? 'cocktail' : WINE_HEAD.test(l) && !BEER_HEAD.test(l) ? 'wine' : hh ? section : 'other';
+    }
+  }
+  return out.slice(0, 24);
+}
+
 /**
  * Drink books that print prices without "$" (Raised by Wolves):
  *   THE BEERS

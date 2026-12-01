@@ -1,4 +1,4 @@
-import type { BeerPrice, BeerQuery, BeerVenue, HappyHour, RankedVenue } from '@gib/shared';
+import { isBeerPrice, type BeerPrice, type BeerQuery, type BeerVenue, type HappyHour, type RankedVenue } from '@gib/shared';
 import { isNotBeer } from './not-beer.ts';
 import { haversineMiles } from '../pricing/engine.ts';
 import { bearingDegrees, openState, windowActive } from './hours.ts';
@@ -85,7 +85,10 @@ export function rankVenues(
     const mine = (byVenue.get(v.id) ?? []).filter((p) => (p.currency ?? 'USD') === currency);
     // Food never counts as a beer price.
     // Website prices saved before a not-beer rule existed are dropped here too (people's own reports stay).
-    const vp = dedupePrices(mine.filter((p) => p.category !== 'food' && !(p.source === 'website' && isNotBeer(p.item, p.snippet)))).sort((a, b) => perPint(a) - perPint(b));
+    const drink = q.drink ?? 'beer';
+    const vp = dedupePrices(drink === 'beer'
+      ? mine.filter((p) => isBeerPrice(p) && !(p.source === 'website' && isNotBeer(p.item, p.snippet)))
+      : mine.filter((p) => p.category === drink)).sort((a, b) => perPint(a) - perPint(b));
     const hh = hhByVenue.get(v.id) ?? [];
     // Restaurants are only beer places when their own menu shows beer prices or a happy hour.
     if (v.kind === 'restaurant' && !vp.length && !hh.length) continue;

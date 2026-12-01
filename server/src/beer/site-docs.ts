@@ -1,5 +1,5 @@
-import type { BeerPrice, HappyHour } from '@gib/shared';
-import { extractEuroHappyHour, extractHappyHour, extractSpecials, findTimedBlocks, parseBareBeerPrices, parseDays, parseEuroPrices, parseFoodPrices, parseMenuSections, parsePrices, type FoundFood } from './extract.ts';
+import { isBeerPrice, type BeerPrice, type HappyHour } from '@gib/shared';
+import { extractEuroHappyHour, extractHappyHour, extractSpecials, findTimedBlocks, parseBareBeerPrices, parseDays, parseEuroPrices, parseFoodPrices, parseMenuSections, parseOtherDrinks, parsePrices, type FoundFood } from './extract.ts';
 
 /**
  * Turn the text of a place's web pages into beer prices, food prices and happy hours. Pure and browser-safe (no node:
@@ -137,18 +137,25 @@ export function readDocs(v: { id: string }, docs: SiteDoc[], opts: { eur: boolea
       // (The section reader's finds need a beer signal; the bare reader already insists on an ABV.)
       for (const p of [...sec.beer.filter((b) => hasBeerSignal(b.item, b.text)), ...(menu ? parseBareBeerPrices(text) : [])]) {
         const id = `web:${v.id}:${p.happyHour ? 'hh' : 'reg'}:${p.item}:${p.price}`;
-        if (prices.some((x) => x.id === id || (x.venueId === v.id && x.category !== 'food' && x.price === p.price && x.item.toLowerCase() === p.item.toLowerCase()))) continue;
+        if (prices.some((x) => x.id === id || (x.venueId === v.id && isBeerPrice(x) && x.price === p.price && x.item.toLowerCase() === p.item.toLowerCase()))) continue;
         prices.push({ id, venueId: v.id, item: p.item, price: p.price, size: p.size, kind: p.happyHour ? 'happy_hour' : 'regular', ...(p.happyHour && window ? { days: window.days, start: window.start, end: window.end } : {}), source: 'website', sourceUrl: url, snippet: p.text.slice(0, 200), reportedAt: now, ...dated });
         found = true;
       }
       for (const f of sec.food) addFood(f, url, dated, f.happyHour ? window : undefined);
+      // Cocktails and wine from their own menu sections (for the drink filter; they never count as beer prices).
+      for (const d of parseOtherDrinks(text)) {
+        const id = `web:${v.id}:${d.happyHour ? 'hh' : 'reg'}:${d.category}:${d.item}:${d.price}`;
+        if (prices.some((x) => x.id === id)) continue;
+        prices.push({ id, venueId: v.id, item: d.item, price: d.price, category: d.category, kind: d.happyHour ? 'happy_hour' : 'regular', ...(d.happyHour && window ? { days: window.days, start: window.start, end: window.end } : {}), source: 'website', sourceUrl: url, snippet: d.text.slice(0, 200), reportedAt: now, ...dated });
+        found = true;
+      }
     }
     // Regular beer prices on drink menus (only on pages that look like menus, to avoid noise).
     if (menu) {
       for (const p of menuPrices(text).slice(0, deep ? 80 : 10)) {
         const id = `web:${v.id}:reg:${p.item}:${p.price}`;
         const lc = p.item.toLowerCase();
-        if (prices.some((x) => x.id === id || (x.venueId === v.id && x.category !== 'food' && x.price === p.price && (x.item.toLowerCase().endsWith(lc) || lc.endsWith(x.item.toLowerCase()))))) continue;
+        if (prices.some((x) => x.id === id || (x.venueId === v.id && isBeerPrice(x) && x.price === p.price && (x.item.toLowerCase().endsWith(lc) || lc.endsWith(x.item.toLowerCase()))))) continue;
         prices.push({ id, venueId: v.id, item: p.item, price: p.price, ...tag, size: p.size, kind: 'regular', source: 'website', sourceUrl: url, snippet: p.text.slice(0, 200), reportedAt: now, ...dated });
         found = true;
       }

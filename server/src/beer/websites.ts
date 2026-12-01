@@ -1,4 +1,4 @@
-import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
+import { isBeerPrice, type BeerPrice, type BeerVenue, type HappyHour } from '@gib/shared';
 import { htmlToText } from './extract.ts';
 import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
@@ -228,7 +228,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
     await ocr?.close();
     await renderer.close();
   }
-  const beerCount = prices.filter((p) => p.category !== 'food').length;
+  const beerCount = prices.filter(isBeerPrice).length;
   log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}, ${unreachable} didn't answer`);
   const turnedAway = targets.filter((v) => refused.has(v.website!));
   if (turnedAway.length) log(`${turnedAway.length} websites refuse automated visits (their menus need entering by hand), e.g. ${turnedAway.slice(0, 8).map((v) => v.name).join(', ')}`);

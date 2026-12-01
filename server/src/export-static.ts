@@ -19,7 +19,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { TILE_DIR, TILE_INDEX, tileFile, tileId, type TileIndex } from '../../shared/tiles.ts';
 import { resolve } from 'node:path';
-import { REGIONS, WEED_FILES, weedRegionAt, type RegionId, type BeerPrice, type BeerVenue, type Deal, type HappyHour, type Product, type RefreshStatus, type Store } from '@gib/shared';
+import { REGIONS, isBeerPrice, WEED_FILES, weedRegionAt, type RegionId, type BeerPrice, type BeerVenue, type Deal, type HappyHour, type Product, type RefreshStatus, type Store } from '@gib/shared';
 import { beerRepo, repo, DEFAULT_PROFILE } from './db.ts';
 import { config } from './config.ts';
 import { refreshAll } from './refresh.ts';
@@ -163,7 +163,7 @@ const weedFiles = Object.entries(WEED_FILES).map(([region, file]) => {
 const home = DEFAULT_PROFILE;
 // Restaurants go in only when their own menu shows beer prices or a happy hour; food at most 10 per place.
 // Website prices saved before a not-beer rule existed (soft drinks, wine...) are left out of the site too.
-const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && p.category !== 'food' && isNotBeer(p.item, p.snippet)));
+const allPrices = beerRepo.prices().filter((p) => p.source !== 'user' && !(p.source === 'website' && isBeerPrice(p) && isNotBeer(p.item, p.snippet)));
 const allHh = beerRepo.happyHours();
 const beerInfo = new Set([...allPrices.filter((p) => p.category !== 'food').map((p) => p.venueId), ...allHh.map((h) => h.venueId)]);
 const beerVenues = beerRepo.venues().filter((v) => v.kind !== 'restaurant' || beerInfo.has(v.id));
