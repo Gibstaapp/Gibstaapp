@@ -24,6 +24,26 @@ export interface DocsResult {
   foodFound: number;
 }
 
+/** Words that say "this is a beer": a style, a beer word, or a brand people order by name. Strong: also counts when a neighbouring item has it. */
+const STRONG_SIGNAL = /\b(?:ipas?|dipa|neipa|lagers?|pilsn(?:er|ers)|pils|pale|ales?|stouts?|porters?|ambers?|hefe(?:weizen)?|weizen|wheat|k[oö]lsch|saison|gose|sours?|bocks?|m[aä]rzen|dunkel|helles|tripel|dubbel|blonde|session|drafts?|draughts?|tall ?boys?|on tap|beers?|brewing|brewery|coors|bud(?:weiser)?|miller|corona|modelo|pacifico|heineken|stella|guin+ess?|pbr|pabst|rainier|rainer|hamm'?s|olympia|tecate|dos equis|asahi|sapporo|kirin|peroni|michelob|busch|natty|natural light|labatt|blue moon|sam adams|samuel adams|sierra nevada|lagunitas|fat tire)\b/i;
+/** Weak: also on wine and spirits menus (bottles, ABV, pints), so only in the item's own name or right after its price. */
+const WEAK_SIGNAL = /\b(?:bottles?|cans?|pints?|growlers?|abv)\b|\d(?:[.,]\d)?\s?%/i;
+
+/**
+ * Does an item the menu-section reader found look like a beer? That reader takes everything under a beer heading, and on
+ * a page that mixes food, cocktails and wine it runs on past the end of the section ("Dickel Rye $16", "Whites $8",
+ * "Onion Rings $9"), so what it finds needs positive evidence: a beer word in the name, or in the words right after the
+ * price ("... $8.00 WA, Lager, 4.1%"), or a strong beer word next to it ("Georgetown Mannys $7 Georgetown Bodhizafa IPA $7").
+ */
+export function hasBeerSignal(item: string, snippet: string): boolean {
+  if (STRONG_SIGNAL.test(item) || WEAK_SIGNAL.test(item)) return true;
+  if (STRONG_SIGNAL.test(snippet)) return true;
+  const at = snippet.toLowerCase().indexOf(item.toLowerCase());
+  if (at < 0) return false;
+  const after = snippet.slice(at + item.length).replace(/^[^$]*\$\s?\d+(?:[.,]\d+)?/, '').split('$')[0].slice(0, 90);
+  return WEAK_SIGNAL.test(after);
+}
+
 /** decodeURIComponent that never throws on a broken "%" code ("/menu%E0%A4%A"). */
 const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 
@@ -94,7 +114,8 @@ export function readDocs(v: { id: string }, docs: SiteDoc[], opts: { eur: boolea
     // Menus laid out in sections: beers under a beer heading, food under food headings ("Burgers", "Hot Dogs").
     if (!eur) {
       const sec = parseMenuSections(text);
-      for (const p of [...sec.beer, ...(menu ? parseBareBeerPrices(text) : [])]) {
+      // (The section reader's finds need a beer signal; the bare reader already insists on an ABV.)
+      for (const p of [...sec.beer.filter((b) => hasBeerSignal(b.item, b.text)), ...(menu ? parseBareBeerPrices(text) : [])]) {
         const id = `web:${v.id}:${p.happyHour ? 'hh' : 'reg'}:${p.item}:${p.price}`;
         if (prices.some((x) => x.id === id || (x.venueId === v.id && x.category !== 'food' && x.price === p.price && x.item.toLowerCase() === p.item.toLowerCase()))) continue;
         prices.push({ id, venueId: v.id, item: p.item, price: p.price, size: p.size, kind: p.happyHour ? 'happy_hour' : 'regular', ...(p.happyHour && window ? { days: window.days, start: window.start, end: window.end } : {}), source: 'website', sourceUrl: url, snippet: p.text.slice(0, 200), reportedAt: now, ...dated });

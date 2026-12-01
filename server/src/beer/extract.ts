@@ -180,11 +180,13 @@ export function parsePrices(text: string, happyHour: boolean): FoundPrice[] {
     // A plural menu heading in front of the beer isn't part of its name: "Bottles Pacifico $8" -> "Pacifico".
     clean = clean.replace(/^(?:bottles|cans|beers)\s+(?=\S)/i, '');
     // On a regular menu a lone "Beer(s)" / "Draft" / "IPA" names nothing you could order.
-    if (!happyHour && /^(beers?|drafts?|draughts?|ipas?|lagers?|ales?|pilsners?|stouts?)$/i.test(clean)) return;
+    if (!happyHour && /^(beers?|drafts?|draughts?|ipas?|lagers?|ales?|pilsners?|stouts?|taps?|on tap)$/i.test(clean)) return;
     // "Coke, Diet Coke, Sprite ... Fountain Drinks $2.95 Cans To Go $1.50": cans on a soda list are soda.
     if (GENERIC_CAN.test(item.trim()) && SODA_CONTEXT.test(text.slice(Math.max(0, at - 140), at))) return;
     // Soft drinks, water, wine, cocktails: "Water Bottle $2" reads like a beer's name and price, but isn't one.
     clean = trimSoftDrink(clean);
+    // A heading glued to the name ("SPECIALS-- Rainer Tall Boys"): the name is what follows the dashes.
+    clean = clean.replace(/^[A-Za-z ]{3,30}--\s*/, '');
     if (isNotBeer(clean, text.slice(Math.max(0, at - 80), at + item.length + 10))) return;
     // A bare "Can" or "Bottles" says nothing, and "Beer Mondays" is the name of the special, not the beer.
     if (/^(cans?|bottles?)$/i.test(clean) || /\b(mon|tues|wednes|thurs|fri|satur|sun)days?$/i.test(clean)) return;

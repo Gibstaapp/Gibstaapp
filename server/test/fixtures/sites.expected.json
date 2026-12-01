@@ -409,28 +409,6 @@
    "reportedAt": "NOW"
   },
   {
-   "id": "web:osm:node/9003:reg:Que Rico Nacho:15",
-   "venueId": "osm:node/9003",
-   "item": "Que Rico Nacho",
-   "price": 15,
-   "kind": "regular",
-   "source": "website",
-   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
-   "snippet": "Que Rico Nacho $15.00 house chips made to order, spicy queso, shredded lettuce, black beans, roasted corn, cilantro cream, pickled jalapenos ~ Add Chicken $5 Add Ground Beef or Fire Braized Pulled Por",
-   "reportedAt": "NOW"
-  },
-  {
-   "id": "web:osm:node/9003:reg:Chick-arrones:9",
-   "venueId": "osm:node/9003",
-   "item": "Chick-arrones",
-   "price": 9,
-   "kind": "regular",
-   "source": "website",
-   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
-   "snippet": "Chick-arrones $9.00 Perfect combination of chicken thigh meat and skin-fried up to crunchy perfection",
-   "reportedAt": "NOW"
-  },
-  {
    "id": "web:osm:node/9003:reg:The Dutchman:13",
    "venueId": "osm:node/9003",
    "item": "The Dutchman",
@@ -439,39 +417,6 @@
    "source": "website",
    "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
    "snippet": "The Dutchman $13.00 fries, sea salt, coarse black pepper, smoked gouda beer cheese, bacon, green onion",
-   "reportedAt": "NOW"
-  },
-  {
-   "id": "web:osm:node/9003:reg:Onion Rings:9",
-   "venueId": "osm:node/9003",
-   "item": "Onion Rings",
-   "price": 9,
-   "kind": "regular",
-   "source": "website",
-   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
-   "snippet": "Onion Rings $9.00 BURGERS",
-   "reportedAt": "NOW"
-  },
-  {
-   "id": "web:osm:node/9003:reg:SMALL BASKET CASE:5",
-   "venueId": "osm:node/9003",
-   "item": "SMALL BASKET CASE",
-   "price": 5,
-   "kind": "regular",
-   "source": "website",
-   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
-   "snippet": "SMALL BASKET CASE $5.00 fries / tots / onion rings your choice of sauce",
-   "reportedAt": "NOW"
-  },
-  {
-   "id": "web:osm:node/9003:reg:CHICK~ARRONES:6",
-   "venueId": "osm:node/9003",
-   "item": "CHICK~ARRONES",
-   "price": 6,
-   "kind": "regular",
-   "source": "website",
-   "sourceUrl": "http://www.redwingbar.com/San-Diego-North-Park-Redwing-Bar-and-Grill-food-menu",
-   "snippet": "CHICK~ARRONES $6.00 perfect combination of juicy dark thigh meat & crispy skin fried to crunchy perfection w/sirracha mayo",
    "reportedAt": "NOW"
   },
   {

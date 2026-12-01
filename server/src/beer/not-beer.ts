@@ -8,12 +8,19 @@
 const NEVER = /\b(?:ginger\s?(?:ale|beer)|root\s?beer|birch beer|mocktails?|zero[- ]?proof|spirit[- ]?free|virgin|nojito|non[- ]?alc\w*|alcohol[- ]?free|n\/a|na beer|hard seltzer|seltzers?|hard (?:tea|kombucha)|kombucha)\b|(?<![\d.])0[.,]0(?![\d])/i;
 // Soft drinks, wine and cocktails: not beer unless the name also says a beer style ("Kentucky Cocoa Porter",
 // "Japanese Matcha Beer", "Sloop Juice IPA", "Bourbon Barrel Stout").
-const OTHER_DRINK = /\b(?:water|waters|sparkling|spring bottle|poland spring|pellegrino|perrier|evian|red ?bull|monster energy|energy drink|snapple|jarritos?|sunkist|pepsi|coke|coca[- ]?cola|cola|sprite|fanta|dr\.? ?pepper|mountain dew|7 ?up|limca|thums up|lemonade|arnold palmer|iced tea|ice tea|sweet tea|green tea|thai tea|milk tea|boba|chai|coffee|espresso|latte|cappuccino|cocoa|matcha|juice|nectar|soda|soft drinks?|tonic|smoothie|milkshake|shake|horchata|agua(?:s)? fresca|lassi|wine|chianti|malbec|moscato|prosecco|champagne|pinot|cabernet|chardonnay|sauvignon|merlot|ros[eé]|montepulciano|sangiovese|vernaccia|lambrusco|grenache|riesling|sake|soju|shochu|negroni|margaritas?|paloma|mojito|spritz|martinis?|mimosas?|bellinis?|colada|daiquiri|mezcalitas?|sangria|sangrita|fizz|tea|falanghina|aglianico|super tuscan|nebbiolo|tempranillo|barbera|primitivo|dry white|chilled red|red blend|chilaquiles|tamales|french toast|granola|hummus|wings|pretzel knots|aioli|prosciutto|arrosticini|cheeses|dessert|cocktails?|tequila|vodka|whiske?y|bourbon|mezcal|liqueur|aperitivo|dressing|ciders?|perry|mead)\b/i;
+const OTHER_DRINK = /\b(?:water|waters|sparkling|spring bottle|poland spring|pellegrino|perrier|evian|red ?bull|monster energy|energy drink|snapple|jarritos?|sunkist|pepsi|coke|coca[- ]?cola|cola|sprite|fanta|dr\.? ?pepper|mountain dew|7 ?up|limca|thums up|lemonade|arnold palmer|iced tea|ice tea|sweet tea|green tea|thai tea|milk tea|boba|chai|coffee|espresso|latte|cappuccino|cocoa|matcha|juice|nectar|soda|soft drinks?|tonic|smoothie|milkshake|shake|horchata|agua(?:s)? fresca|lassi|wine|chianti|malbec|moscato|prosecco|champagne|pinot|cabernet|chardonnay|sauvignon|merlot|ros[eé]|montepulciano|sangiovese|vernaccia|lambrusco|grenache|riesling|sake|soju|shochu|negroni|margaritas?|paloma|mojito|spritz|martinis?|mimosas?|bellinis?|colada|daiquiri|mezcalitas?|sangria|sangrita|fizz|tea|falanghina|aglianico|super tuscan|nebbiolo|tempranillo|barbera|primitivo|dry white|chilled red|red blend|chilaquiles|tamales|french toast|granola|hummus|wings|pretzel knots|aioli|prosciutto|arrosticini|cheeses|dessert|cocktails?|tequila|vodka|whiske?y|bourbon|mezcal|liqueur|aperitivo|dressing|ciders?|perry|mead|vermou?th|vermut|amaro|clamato|michelada|cold brew|flights?|pours?)\b/i;
 const BEER_STYLE = /\b(?:beers?|ipas?|dipa|neipa|lagers?|pils(?:ner|ener)?|stouts?|porters?|ales?|saison|gose|kölsch|kolsch|hefe(?:weizen)?|weiss(?:bier)?|witbier|bock|dunkel|helles|tripel|dubbel|lambic|m[aä]rzen|radler|shandy)\b/i;
 // A list of ingredients ("Kale, spinach, ginger, lemon") is a juice or a dish, not a beer's name.
 const INGREDIENTS = /^[^,$%\d]+(?:,[^,$%\d]+){2,}$/;
 // A whole name that is only a wine colour.
-const WINE_COLOUR = /^(?:red|white|ros[eé]|orange)$/i;
+const WINE_COLOUR = /^(?:house\s+)?(?:red|white|ros[eé]|orange|sparkling)s?(?:\s+wine)?$/i;
+// "NA" after a name means non-alcoholic ("Sober Carpenter Red Ale NA $8"). Capitals only: "na" is also part of ordinary words.
+const NA_MARK = /\bNA\b|\bN\.A\.(?!\w)/;
+// An ABV printed as the name ("4.5% ALC"): the real name was lost, and what is left is not an item you could order.
+const ABV_NAME = /^\d+(?:[.,]\d+)?\s*%/;
+// What a menu says right after an item's price when the item is a cocktail, a mocktail or a cider
+// ("The Harvest Sour $14 Ketel One Vodka, cranberry, fresh lime", "After School Special $7 Chilled espresso, vanilla, cream").
+const DESCRIBES_OTHER = /\b(?:vodka|gin|rum|whisk(?:e)?y|bourbon|rye|tequila|mezcal|cognac|brandy|liqueur|vermouth|bitters|amaro|syrup|cordial|espresso|cream|sparkling water|soda water|tonic|lime juice|lemon juice|grenadine|ciders?|perry|mead)\b/i;
 // "ΑΛΦΑ FREE", "Heineken Free", "Βεργίνα Χωρίς Αλκοόλ" (but "Gluten Free" beer is beer).
 const FREE_AT_END = /(?<!gluten[- ])\bfree\s*(?:\d+\s?ml)?\s*$/i;
 const GREEK_OTHER = /χωρις(?!\s+γλουτ)|ανευ|αναψυκτικ|νερο\b|νερο\s|χυμο|καφε/;
@@ -28,6 +35,16 @@ export function isNotBeer(item: string, snippet = ''): boolean {
   const name = item.trim();
   if (!name || WINE_COLOUR.test(name) || NEVER.test(name) || FREE_AT_END.test(name) || GREEK_OTHER.test(plain(name))) return true;
   if ((OTHER_DRINK.test(name) || INGREDIENTS.test(name)) && !BEER_STYLE.test(name)) return true;
+  if (NA_MARK.test(name) || ABV_NAME.test(name)) return true;
+  // The words right after this item's own price, up to the next price: a description made of spirits, cream, espresso...
+  // is a cocktail or a mocktail. (An item whose name already says a beer style is never judged by this.)
+  if (snippet && !BEER_STYLE.test(name)) {
+    const at = snippet.toLowerCase().indexOf(name.toLowerCase());
+    if (at >= 0) {
+      const after = snippet.slice(at + name.length).replace(/^[^$]*\$\s?\d+(?:[.,]\d+)?/, '').split('$')[0].slice(0, 90);
+      if (after.includes(',') && DESCRIBES_OTHER.test(after)) return true;
+    }
+  }
   if (CONTAINER_ONLY.test(name)) {
     const at = snippet.toLowerCase().indexOf(name.toLowerCase());
     if (at >= 0 && SOFT_CONTEXT.test(snippet.slice(Math.max(0, at - 60), at))) return true;
