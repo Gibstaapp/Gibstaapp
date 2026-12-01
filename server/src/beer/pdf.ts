@@ -8,7 +8,8 @@ import { join } from 'node:path';
  */
 
 export const MAX_PDF_BYTES = 15 * 1024 * 1024;
-const MAX_TEXT_PAGES = 12;
+// Reading text is cheap, and a cocktail book can list its beers near the back (Raised by Wolves: page 57 of 62).
+const MAX_TEXT_PAGES = 80;
 const MAX_OCR_PAGES_PER_PDF = 3;
 
 export interface PdfText { text: string; ocr: boolean; menuDate?: string; pages: number }
@@ -88,6 +89,8 @@ export async function pdfToText(data: Uint8Array, ocr: OcrSession | null): Promi
   return { text: ocrText.join('\n\n'), ocr: true, menuDate, pages: doc.numPages };
 }
 
+const BUILDER_FILES = /(?:^|\.)(?:wsimg\.com|squarespace\.com|squarespace-cdn\.com|wixstatic\.com|filesusr\.com|usrfiles\.com|cdn\.shopify\.com|editmysite\.com)$/i;
+
 /** PDF links on a page worth reading: menus first; grant posters and hygiene notices never. */
 export function pdfLinks(html: string, base: string): string[] {
   const host = new URL(base).host.replace(/^www\./, '');
@@ -95,7 +98,6 @@ export function pdfLinks(html: string, base: string): string[] {
   for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+\.pdf(?:\?[^"']*)?)["'][^>]*>([\s\S]{0,200}?)<\/a>/gi)) {
     let url: URL;
     try { url = new URL(m[1], base); } catch { continue; }
-    if (url.host.replace(/^www\./, '') !== host) continue;
     const name = `${decodeURIComponent(url.pathname)} ${m[2].replace(/<[^>]+>/g, ' ')}`;
     if (/espa|εσπα|epanek|επανεκ|health|hygiene|υγειον|ταμπέλα|privacy|terms|cv\b|allergen/iu.test(name)) continue;
     // Press clippings and articles about the bar aren't its menu (a newspaper's "happy hour" may be anyone's).
@@ -104,7 +106,13 @@ export function pdfLinks(html: string, base: string): string[] {
     // wine lines themselves are rejected when prices are read.
     const score = /beer|μπ[υύ]ρ|drink|ποτ[αά]|bar\b|cocktail|happy/iu.test(name) ? 3 : /menu|μεν[οού]|κατ[αά]λογ|catalog|spirits/iu.test(name) ? 2 : 1;
     if (score < 2 && !/happy|special|deal/iu.test(name)) continue; // only PDFs that say they're a menu
+    // Another website's PDF isn't this bar's menu, except on the file servers site builders keep a bar's own uploads on.
+    if (url.host.replace(/^www\./, '') !== host && !BUILDER_FILES.test(url.host)) continue;
     if (!out.some((o) => o.url === url.href)) out.push({ url: url.href, score });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 3).map((o) => o.url);
 }
+
+/** Menus shown as a page-turning "flipbook" (heyzine): the page isn't a PDF, but it names the PDF behind it. */
+export const flipbookLinks = (html: string) => [...new Set([...html.matchAll(/https?:\/\/(?:www\.)?heyzine\.com\/flip-book\/[\w-]+\.html/gi)].map((m) => m[0]))].slice(0, 3);
+export const flipbookPdf = (html: string): string | null => /https:\/\/cdnm\.heyzine\.com\/files\/uploaded\/[\w/.-]+?\.pdf(?![\w-])/i.exec(html)?.[0] ?? null;

@@ -446,6 +446,43 @@ export function parseMenuSections(text: string): { beer: FoundPrice[]; food: Fou
 }
 
 /**
+ * Drink books that print prices without "$" (Raised by Wolves):
+ *   THE BEERS
+ *   Fall Brewing "Plenty for All"
+ *   Pilsner – 4.8% ABV
+ *   Finest pilsner malt, Noble hops ... herbal hop finish. 8
+ * Only under a beer heading, only entries that give an ABV, and only when at least two are found.
+ */
+export function parseBareBeerPrices(text: string): FoundPrice[] {
+  const out: FoundPrice[] = [];
+  let inBeer = false;
+  let entry: string[] = [];
+  for (const line of text.split(/\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+    if (line.length <= 40 && !/\d|%/.test(line) && line === line.toUpperCase()) {
+      if (/\b(?:BEERS?|DRAFTS?|ON TAP)\b/.test(line)) { inBeer = true; entry = []; continue; }
+      if (/\b(?:WINES?|COCKTAILS?|SPIRITS?|LIQUORS?|FOOD|NON[- ]?ALC\w*|SOFT DRINKS?)\b/.test(line)) { inBeer = false; continue; }
+    }
+    if (!inBeer) continue;
+    if (/^===|^page \d/i.test(line)) continue;
+    entry.push(line);
+    const end = /(?:^|[.!)%]|ABV)\s+(\d{1,2})$|^(\d{1,2})$/i.exec(line);
+    if (!end) { if (entry.length > 8) entry.shift(); continue; }
+    const price = +(end[1] ?? end[2]);
+    const abv = entry.findIndex((l) => /\d(?:\.\d)?\s?%\s?(?:ABV)?/i.test(l));
+    if (abv > 0 && price >= 3 && price <= 15) {
+      const name = cleanName(entry[0]);
+      const style = cleanName(entry[abv].replace(/[-–|•]?\s*\d{1,2}(?:\.\d)?\s?%.*$/, ''));
+      const item = style && abv > 0 && entry[abv] !== entry[0] ? `${name} (${style})` : name;
+      if (name && !isNotBeer(item) && !/\b(?:cider|perry|mead|seltzer|wine)\b/i.test(`${name} ${style}`)) {
+        out.push({ item, price, happyHour: false, text: squish(entry.join(' ')).slice(0, 200) });
+      }
+    }
+    entry = [];
+  }
+  return out.length >= 2 ? out : [];
+}
+
+/**
  * Food prices in running text, mostly happy-hour and specials blurbs: "$1 wings", "$5 street tacos",
  * "Smash Burger $9". Never "$2 off burgers" (a discount, not a price).
  */
