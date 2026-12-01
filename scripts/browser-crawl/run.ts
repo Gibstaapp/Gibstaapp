@@ -101,3 +101,5 @@ console.log(`  ${withAny} now have a beer price or happy hour (${withBeer} with 
 console.log(`  the Worker accepted ${accepted} places and dropped ${dropped} items`);
 // Nothing new from the queue (only a place that keeps needing a browser): tell loop.ts to wait instead of starting the next round at once.
 if (!fresh.venues.length) process.exit(3);
+// Leave explicitly: a leftover browser or OCR worker kept one round alive for 75 minutes (loop.ts had to kill it).
+process.exit(0);
