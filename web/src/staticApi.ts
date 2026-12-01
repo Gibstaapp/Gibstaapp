@@ -12,7 +12,7 @@ import { rankVenues } from '../../server/src/beer/rank.ts';
 import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
 import { AREAS, WEED_FILES, regionOf } from '@gib/shared';
 import { loadCachedAreas, saveCachedArea, STALE_MS } from './areaCache.ts';
-import { edgeEnabled, tilesVenues } from './placesApi.ts';
+import { edgeEnabled, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
 import { TILE_INDEX, tileBounds, tileFile, tilesForCircle, type TileIndex } from '../../shared/tiles.ts';
 import { LOCAL_REPORTS_KEY, fetchNearbyReports, removeSharedReport, reportsEnabled, shareReport } from './reportsApi.ts';
 
@@ -84,15 +84,26 @@ function loadArea(lat: number, lng: number, miles: number): Promise<void> {
 const NEW_AREA_NOTE = 'New area: places come from OpenStreetMap. Happy hours/prices are only checked daily for San Diego, New York and Athens, so most places here show "No price yet".';
 /** Places from the edge cache (the Worker), by id. They add to what the daily data and the direct loads have. */
 const edgeById = new Map<string, BeerVenue>();
-/** Most map squares asked for per search (about 15 miles around you). */
+/** Most map squares asked for per search (about 15 miles around you), and how many of the nearest are waited for. */
 const MAX_EDGE_TILES = 16;
+const EDGE_FIRST = 3;
 /** Places around you from the edge cache. null = the edge isn't answering: the caller asks OpenStreetMap itself. */
 async function ensureEdge(lat: number, lng: number, wantMiles: number): Promise<{ note: string | null } | null> {
   const dist = (id: string) => { const b = tileBounds(id); return haversineMiles(lat, lng, (b.south + b.north) / 2, (b.west + b.east) / 2); };
   const ids = tilesForCircle(lat, lng, Math.min(wantMiles, 15)).sort((a, b) => dist(a) - dist(b)).slice(0, MAX_EDGE_TILES);
-  const r = await tilesVenues(ids);
+  // The squares nearest you are waited for (the Worker fills this many new squares in one go); the rest load in the background
+  // and the list refreshes when they arrive, so a brand-new city shows its nearest places quickly instead of after everything.
+  const r = await tilesVenues(ids.slice(0, EDGE_FIRST));
   if (r.failed) return null;
   for (const v of r.venues) edgeById.set(v.id, v);
+  const rest = ids.slice(EDGE_FIRST);
+  if (rest.length) {
+    void tilesVenues(rest).then((more) => {
+      if (!more.venues.length) return;
+      for (const v of more.venues) edgeById.set(v.id, v);
+      window.dispatchEvent(new Event(PLACES_MORE_EVENT)); // BeerPage listens and searches again
+    }).catch(() => {});
+  }
   if (r.pending.length) return { note: 'Some places here are still loading. Check back in a minute.' };
   return { note: r.fromNetwork ? NEW_AREA_NOTE : null }; // nothing to say when it all came from this phone
 }

@@ -87,6 +87,49 @@ describe('places from the edge cache', () => {
     expect(stuck.requests).toHaveLength(2); // one retry, not a loop
   });
 
+  it('keeps asking for the rest while the Worker fills a few squares per request, and stops when nothing new comes', async () => {
+    const ids = Array.from({ length: 8 }, (_, i) => `1_${i}`);
+    const served = new Set<string>();
+    const requests: string[][] = [];
+    const deps: PlacesDeps = {
+      base: 'https://edge.example', now: () => 1, sleep: async () => {},
+      cache: { load: async () => [], save: async () => {} },
+      fetch: async (url) => {
+        const asked = decodeURIComponent(new URL(url).searchParams.get('tiles') ?? '').split(',');
+        requests.push(asked);
+        const tiles: Record<string, { venues: BeerVenue[]; fetchedAt: number }> = {};
+        for (const id of asked.filter((a) => !served.has(a)).slice(0, 3)) { served.add(id); tiles[id] = { venues: [venue(`osm:node/${id}`)], fetchedAt: 1 }; } // three new squares a request
+        return new Response(JSON.stringify({ tiles }), { status: 200 });
+      },
+    };
+    const r = await makePlaces(deps).tilesVenues(ids);
+    expect(r.pending).toEqual([]);
+    expect(r.venues).toHaveLength(8);
+    expect(requests.map((q) => q.length)).toEqual([8, 5, 2]); // each round asks only for what is still missing
+
+    // A service that never makes progress is given up on after one empty round (covered above: pendingRounds 5).
+  });
+
+  it('gives up after a few rounds even if it keeps trickling', async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => `1_${i}`);
+    const served = new Set<string>();
+    let calls = 0;
+    const deps: PlacesDeps = {
+      base: 'https://edge.example', now: () => 1, sleep: async () => {},
+      cache: { load: async () => [], save: async () => {} },
+      fetch: async (url) => {
+        calls++;
+        const asked = decodeURIComponent(new URL(url).searchParams.get('tiles') ?? '').split(',');
+        const tiles: Record<string, { venues: BeerVenue[]; fetchedAt: number }> = {};
+        for (const id of asked.filter((a) => !served.has(a)).slice(0, 1)) { served.add(id); tiles[id] = { venues: [], fetchedAt: 1 }; } // one square per request, forever
+        return new Response(JSON.stringify({ tiles }), { status: 200 });
+      },
+    };
+    const r = await makePlaces(deps).tilesVenues(ids);
+    expect(r.pending.length).toBeGreaterThan(0);
+    expect(calls).toBeLessThan(30); // bounded: the first round (3 chunks) + at most 4 retry rounds
+  });
+
   it('a Worker that does not answer is reported as failed, so the caller can ask OpenStreetMap', async () => {
     const { places, requests } = setup({ down: true });
     const r = await places.tilesVenues(['1_1', '1_2']);

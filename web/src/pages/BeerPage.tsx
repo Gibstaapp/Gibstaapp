@@ -4,6 +4,7 @@ import { snapTo, useRegion } from '../region.ts';
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
 import { api, STATIC } from '../api.ts';
 import { isMyReport, reportsEnabled } from '../reportsApi.ts';
+import { PLACES_MORE_EVENT } from '../placesApi.ts';
 import { haversine } from '../geo.ts';
 import Compass, { type CompassTarget } from '../compass/Compass.tsx';
 import { directionsUrl, useLocation } from '../compass/sensors.ts';
@@ -121,13 +122,22 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
     pref.set('gib.beer.open', openNow ? '1' : '0'); pref.set('gib.beer.miles', String(maxMiles));
   }, [kind, sort, view, openNow, maxMiles]);
 
+  // Several searches can be running at once (the home area first, then where the GPS says you are, then a filter change).
+  // Only the newest one may show its answer: a slow old one finishing last must not replace it.
+  const latestLoad = useRef(0);
   const load = useCallback(() => {
+    const mine = ++latestLoad.current;
     setError(null);
     api.beer.venues({ lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow, maxMiles, limit: 200 })
-      .then((r) => { setList(r.venues); setLoadingNote(r.loading); setIdx(0); })
-      .catch((e) => setError(String(e.message ?? e)));
+      .then((r) => { if (mine === latestLoad.current) { setList(r.venues); setLoadingNote(r.loading); setIdx(0); } })
+      .catch((e) => { if (mine === latestLoad.current) setError(String(e.message ?? e)); });
   }, [queryAt, kind, sort, openNow, maxMiles]);
   useEffect(load, [load]);
+  // More places arrived in the background (a new area's farther squares): search again, quietly.
+  useEffect(() => {
+    window.addEventListener(PLACES_MORE_EVENT, load);
+    return () => window.removeEventListener(PLACES_MORE_EVENT, load);
+  }, [load]);
   // Keep the detail sheet in sync after a report.
   const refreshDetail = useCallback(async (id: string) => {
     const r = await api.beer.venues({ lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow: false, maxMiles: 60, limit: 400 });

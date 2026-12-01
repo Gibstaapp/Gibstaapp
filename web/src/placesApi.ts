@@ -14,13 +14,16 @@ import { loadCachedTiles, saveCachedTiles, STALE_MS, type CachedTile } from './a
  */
 const BASE = ((import.meta.env.VITE_REPORTS_URL as string | undefined) ?? '').trim().replace(/\/+$/, '');
 export const edgeEnabled = BASE !== '';
+/** Fired on `window` when more places arrived in the background (the Beer page searches again). */
+export const PLACES_MORE_EVENT = 'gib-places-more';
 
 /** Squares per request (the Worker's limit). */
 export const CHUNK = 12;
 /** A cold square can take the Worker a while (it asks OpenStreetMap), so give it time. */
 const REQUEST_MS = 35_000;
-/** One more try for squares the Worker was still filling, after this long. */
-const RETRY_PENDING_MS = 4_000;
+/** Squares the Worker was still filling are asked for again after this long, up to MAX_RETRY_ROUNDS times (while it makes progress). */
+const RETRY_PENDING_MS = 3_000;
+const MAX_RETRY_ROUNDS = 4;
 
 export interface PlacesDeps {
   base: string;
@@ -109,11 +112,15 @@ export function makePlaces(deps: PlacesDeps) {
       remember(first.got);
       failed = !first.answered;
       pending = missing.filter((id) => !first.got.has(id));
-      if (pending.length && first.answered) {
+      // The Worker fills only a few new squares per request (and some may still be in progress for another phone), so keep
+      // asking for the rest while it makes progress. A round that brings nothing new ends it: no waiting on a stuck service.
+      for (let round = 0; round < MAX_RETRY_ROUNDS && pending.length && first.answered; round++) {
         await deps.sleep(RETRY_PENDING_MS);
-        const second = await fetchTiles(pending);
-        remember(second.got);
-        pending = pending.filter((id) => !second.got.has(id));
+        const next = await fetchTiles(pending);
+        remember(next.got);
+        const before = pending.length;
+        pending = pending.filter((id) => !next.got.has(id));
+        if (pending.length === before) break;
       }
     }
     // 3. Squares a week old: use them now, refresh them quietly.
