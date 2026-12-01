@@ -61,7 +61,9 @@ export function makePrices(deps: PricesDeps) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), REQUEST_MS);
     try {
-      const res = await deps.fetch(`${deps.base}/prices?tiles=${encodeURIComponent(tiles.join(','))}&near=${near.lat.toFixed(4)},${near.lng.toFixed(4)}`, { signal: ctl.signal });
+      // no-store: the loops ask with the identical address, and the browser's own cache would queue identical requests one
+      // behind another and answer the later ones with the first one's (stale) reply, so asking side by side would add nothing.
+      const res = await deps.fetch(`${deps.base}/prices?tiles=${encodeURIComponent(tiles.join(','))}&near=${near.lat.toFixed(4)},${near.lng.toFixed(4)}`, { signal: ctl.signal, cache: 'no-store' });
       if (!res.ok) return null;
       const body = await res.json() as { venues?: Record<string, unknown>; pending?: unknown; total?: unknown; checked?: unknown };
       let added = 0;
@@ -131,12 +133,25 @@ export function makePrices(deps: PricesDeps) {
   return { start, snapshot, idle };
 }
 
+/**
+ * Tell the page to search again, at most once per EMIT_EVERY_MS. Each search ranks every place and redraws the list, and
+ * results arrive in bursts from several loops: searching after every one would keep the phone busy redrawing instead of
+ * receiving the next results (measured: it made the whole lookup several times slower). The last announcement is never lost:
+ * it is only delayed.
+ */
+export const EMIT_EVERY_MS = 1500;
+let emitTimer: ReturnType<typeof setTimeout> | undefined;
+function emitSoon() {
+  if (typeof window === 'undefined' || emitTimer) return;
+  emitTimer = setTimeout(() => { emitTimer = undefined; window.dispatchEvent(new Event(PLACES_MORE_EVENT)); }, EMIT_EVERY_MS);
+}
+
 const real = makePrices({
   base: BASE,
   fetch: (url, init) => fetch(url, init),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   now: () => Date.now(),
-  emit: () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(PLACES_MORE_EVENT)); },
+  emit: emitSoon,
 });
 
 /** Start pricing the places around `near` (see makePrices.start). */

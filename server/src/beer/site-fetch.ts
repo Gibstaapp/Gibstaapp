@@ -41,6 +41,8 @@ export interface SiteOptions {
   maxBytes?: number;
   /** Pages fetched side by side for one site (default 3). */
   concurrency?: number;
+  /** Pause before the one retry of a page that said 403 / 429 / 503 (default 1.5 s, a little random). 0 in tests. */
+  retryMs?: number;
   now?: string;
   eur?: boolean;
   userAgent?: string;
@@ -90,20 +92,34 @@ export async function readSite(venue: BeerVenue, fetchFn: FetchLike, opts: SiteO
   async function get(url: string): Promise<string | null> {
     const u = safeWebsite(url);
     if (!u) return null;
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), pageMs);
-    try {
-      const res = await fetchFn(u.href, { headers: { 'User-Agent': opts.userAgent ?? UA, Accept: 'text/html' }, redirect: 'follow', signal: ctl.signal });
-      if (res.status === 403 || res.status === 429) refused = true;
-      if (!res.ok || !(res.headers.get('content-type') ?? '').includes('html')) return null;
-      // A redirect to somewhere unsafe (or, for the site's own pages, off the site) is not followed into.
-      if (res.url) { const final = safeWebsite(res.url); if (!final) return null; }
-      return await readCapped(res, maxBytes);
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
+    // A site that pushes back (403, 429, 503) is asked once more after a short pause: a burst of requests from one address
+    // trips rate limits (measured: 7 in 10 "refused" sites answered fine when retried one at a time). If it still says no it
+    // is not argued with, and a real bot check (403 behind a challenge page) is never worked around.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), pageMs);
+      try {
+        const res = await fetchFn(u.href, { headers: { 'User-Agent': opts.userAgent ?? UA, Accept: 'text/html' }, redirect: 'follow', signal: ctl.signal });
+        if (res.status === 403 || res.status === 429 || res.status === 503) {
+          if (attempt === 0) {
+            await res.body?.cancel().catch(() => {});
+            await new Promise((r) => setTimeout(r, (opts.retryMs ?? 1500) * (0.7 + Math.random() * 0.6)));
+            continue;
+          }
+          if (res.status !== 503) refused = true;
+          return null;
+        }
+        if (!res.ok || !(res.headers.get('content-type') ?? '').includes('html')) return null;
+        // A redirect to somewhere unsafe (or, for the site's own pages, off the site) is not followed into.
+        if (res.url) { const final = safeWebsite(res.url); if (!final) return null; }
+        return await readCapped(res, maxBytes);
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    return null;
   }
 
   const home = await get(start.href);

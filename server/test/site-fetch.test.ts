@@ -56,6 +56,29 @@ describe('reading one site with nothing but fetch (what the Worker does)', () =>
     expect((await readSite(venue(SITES[0]), async () => new Response('slow', { status: 429, headers: { 'content-type': 'text/html' } }))).status).toBe('refused');
   });
 
+  it('a site that pushes back once (a burst tripping its rate limit) is asked again and read', async () => {
+    for (const status of [403, 429, 503]) {
+      let calls = 0;
+      const flaky: FetchLike = async (url) => {
+        calls++;
+        if (calls === 1) return new Response('slow down', { status, headers: { 'content-type': 'text/html' } });
+        return fromFixtures(url);
+      };
+      const r = await readSite(venue(SITES[0]), flaky, { retryMs: 0 });
+      expect(r.status, `after a ${status}`).toBe('ok');
+      expect(r.prices.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('a site that keeps refusing is asked once more, then left alone (no bot-check is worked around)', async () => {
+    let calls = 0;
+    const r = await readSite(venue(SITES[0]), async () => { calls++; return new Response('Access denied', { status: 403, headers: { 'content-type': 'text/html' } }); }, { retryMs: 0 });
+    expect(r.status).toBe('refused');
+    expect(calls).toBe(2); // the homepage twice, nothing else
+    const unavailable = await readSite(venue(SITES[0]), async () => new Response('down', { status: 503, headers: { 'content-type': 'text/html' } }), { retryMs: 0 });
+    expect(unavailable.status).toBe('unreachable'); // a 503 is a site that is down, not one that refuses us
+  });
+
   it('gives up on a page that takes too long', async () => {
     const hang: FetchLike = (_url, init) => new Promise((_res, rej) => init?.signal?.addEventListener('abort', () => rej(new Error('aborted'))));
     const t0 = Date.now();

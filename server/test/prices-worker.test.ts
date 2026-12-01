@@ -177,7 +177,10 @@ describe('on-demand prices: sharing the work', () => {
     // Between them the four requests read 40 places... or at least far more than the 12 one request reads.
     const read = new Set(answers.flatMap((a) => Object.keys(a.venues)));
     expect(read.size).toBeGreaterThan(PRICE_LIMITS.readsPerRequest * 2);
-    // And no place was read twice (the leases kept them apart).
+    // And no place was read twice: not at the same moment (the leases), and not one after the other either (a request whose
+    // list was made before another one finished reading a place must notice the stored result and skip it).
+    const homepages = s.fetched.filter((u) => /^https:\/\/synth\d+\.example\.com\/$/.test(u));
+    expect(new Set(homepages).size).toBe(homepages.length);
     const perHost = [...s.state.maxByHost.values()];
     expect(Math.max(...perHost)).toBe(1);
     expect(rows(s, 'site_reads').length).toBe(read.size);
@@ -311,15 +314,15 @@ describe('on-demand prices: stale and failing sites', () => {
     expect(s.fetched.filter((u) => u.includes('synth1')).length).toBeGreaterThan(before); // a day later: tried again
   });
 
-  it('a site that turns visitors away is remembered for three days', async () => {
+  it('a site that turns visitors away is remembered for six hours (many "refusals" are only a burst tripping a rate limit)', async () => {
     const s = setup();
     s.addPlaces([synth(1)]);
     s.state.statusFor.set('synth1.example.com', 403);
     expect((await json(await s.call(T))).venues[synth(1).id].status).toBe('refused');
     const before = s.fetched.length;
-    await s.call(T, { now: NOW + 2 * DAY }); await s.settle();
+    await s.call(T, { now: NOW + 5 * HOUR }); await s.settle();
     expect(s.fetched.length).toBe(before);
-    await s.call(T, { now: NOW + 4 * DAY }); await s.settle();
+    await s.call(T, { now: NOW + 7 * HOUR }); await s.settle();
     expect(s.fetched.length).toBeGreaterThan(before);
   });
 

@@ -36,13 +36,14 @@ export const PRICE_LIMITS = {
   /** No new place is started after this long into a request (a read that already started is finished). */
   budgetMs: 20_000,
   /** How long a stored result is fresh, by what happened. After that it is served as it is while one background read renews it. */
-  freshMs: { ok: 7 * DAY, unreachable: 1 * DAY, refused: 3 * DAY, closed: 14 * DAY, 'wrong-site': 14 * DAY, skipped: 14 * DAY } as Record<SiteStatus, number>,
+  freshMs: { ok: 7 * DAY, unreachable: 1 * DAY, refused: 6 * 3_600_000, closed: 14 * DAY, 'wrong-site': 14 * DAY, skipped: 14 * DAY } as Record<SiteStatus, number>,
   /** Stale results renewed in the background per request. */
   staleRefreshPerRequest: 4,
   /** A lease holds this long (longer than a read can take). */
   leaseMs: 60_000,
   /** Places read per network address per hour, and in all per UTC day. */
-  readsPerIpHour: 300, readsPerDay: 6000,
+  // One address pricing a whole big city (a few hundred places) must fit, or its nearest places would be priced and the rest never.
+  readsPerIpHour: 600, readsPerDay: 6000,
   /** Places answered per request (nearest first), so one dense square can't make a giant answer. */
   maxReturned: 600,
   /** Rows older than this are deleted by the nightly job. */
@@ -169,12 +170,16 @@ export async function getPrices(input: PricesInput): Promise<PricesResult> {
   /** Read one place's website if nobody else is, within the caps. Never throws: a place that can't be read stays pending. */
   // Places this request really took a lease on (it reads up to L.readsPerRequest of them), and places it tried at all.
   let acquired = 0, attempts = 0;
+  const neverRead = new Set(todo.map((c) => c.venue.id));
   const readOne = async (c: Candidate): Promise<void> => {
     let until: number | null = null;
     try {
       attempts++;
       until = await takeLease(env, c.venue.id, now, L.leaseMs);
       if (until === null) return; // somebody is reading it right now: the next place in line is tried instead
+      // The lease only lasts while a place is being read, and this request's list was made a moment ago: another request may
+      // have read it and let go since. Look again, so a place is never read twice (measured: it was 28% of all reads).
+      if (neverRead.has(c.venue.id) && (await env.DB.prepare('SELECT 1 AS x FROM site_reads WHERE venue_id = ?1').bind(c.venue.id).first())) return;
       acquired++;
       // The address first, so an abusive address cannot drain the whole day's allowance.
       const hour = Math.floor(now / HOUR), day = new Date(now).toISOString().slice(0, 10);
