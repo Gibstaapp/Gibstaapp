@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasBeerEvidence, isNotBeer, keepEvidenced } from '../src/beer/not-beer.ts';
+import { dropNonBeerWebsitePrices, hasBeerEvidence, isNotBeer, keepEvidenced, unevidencedIds } from '../src/beer/not-beer.ts';
 import { withoutShadowed } from '../src/beer/rank.ts';
 import type { BeerPrice } from '@gib/shared';
 
@@ -73,5 +73,58 @@ describe('a restaurant page with a beer list vouches for its other prices', () =
     expect([...keepEvidenced(list)].map((x) => x.item).sort()).toEqual(['Corona', 'Bright Eyes', 'Heineken', 'Hazy IPA'].sort());
     const pass = [at('Plate Pass', 'Plate Pass $5 per month', '/plate-pass'), at('Perk', 'Perk $4 something', '/plate-pass')];
     expect(keepEvidenced(pass).size).toBe(0);
+  });
+});
+
+describe('the export filter matches prices by id, not by object (regression: all restaurant beer prices once vanished)', () => {
+  const row = (id: string, venueId: string, item: string, snippet: string) => ({ id, venueId, item, snippet, sourceUrl: '/menu', source: 'website', price: 8.5 });
+  const monarch = () => [
+    row('a', 'osm:node/1', 'Calidad', 'Calidad $8.50 Mexican Lager / 5% ABV'),
+    row('b', 'osm:node/1', 'Coronado Brewing Co. Nado', 'Coronado Brewing Co. Nado $8.50 Japanese Lager / 4.5%ABV'),
+    row('c', 'osm:node/1', 'Annual online dining credit', 'annual online dining credit $15 Plate Pass Platinum'),
+    row('d', 'osm:node/1', 'Only', 'only $3.75 per month with dining credit'),
+  ];
+  it('drops only what shows no beer, and the same answer comes from a fresh copy of the same rows', () => {
+    const isRestaurant = (v: string) => v === 'osm:node/1';
+    const first = unevidencedIds(monarch(), isRestaurant, () => true);
+    expect([...first].sort()).toEqual([]); // the commerce lines are already "not beer" and handled elsewhere, the beers stay
+    // a menu line with a bare name and a price: no evidence of its own, no beer list vouching for it
+    const plain = [row('x', 'osm:node/2', 'Chicken Wrap', 'Chicken Wrap $12 avocado'), row('y', 'osm:node/2', 'Soup', 'Soup $9 tomato')];
+    const dropped = unevidencedIds(plain, () => true, () => true);
+    expect([...dropped].sort()).toEqual(['x', 'y']);
+    // the prices read again later are different objects with the same ids: the filter must still give the same ids
+    const again = plain.map((p) => ({ ...p }));
+    expect(again.filter((p) => dropped.has(p.id)).map((p) => p.id)).toEqual(['x', 'y']);
+  });
+  it('a restaurant whose beers show evidence keeps every one of them (nothing dropped for a copy)', () => {
+    const rows = monarch().filter((r) => r.id === 'a' || r.id === 'b');
+    const drop = unevidencedIds(rows, () => true, () => true);
+    expect(rows.map((p) => ({ ...p })).filter((p) => !drop.has(p.id)).map((p) => p.id)).toEqual(['a', 'b']);
+  });
+  it('bars are not touched at all', () => {
+    expect(unevidencedIds([row('z', 'osm:node/3', 'Chicken Wrap', 'Chicken Wrap $12')], () => false, () => true).size).toBe(0);
+  });
+});
+
+describe('dropNonBeerWebsitePrices: the whole export filter in one pass', () => {
+  const mk = (id: string, venueId: string, item: string, snippet: string, extra: object = {}) => ({ id, venueId, item, snippet, sourceUrl: '/m', source: 'website', price: 8.5, ...extra });
+  // rows as the database hands them back: JSON copies, every call a new set of objects
+  const fromDb = () => JSON.parse(JSON.stringify([
+    mk('1', 'monarch', 'Calidad', 'Calidad $8.50 Mexican Lager / 5% ABV'),
+    mk('2', 'monarch', 'Calidad Mexican Lager', 'Calidad Mexican Lager $7.00', { kind: 'happy_hour' }),
+    mk('3', 'monarch', 'Chips', 'Chips $19', { category: 'food' }),
+    mk('4', 'plates', 'Annual online dining credit', 'annual online dining credit $15 Plate Pass'),
+    mk('5', 'plates', 'Chicken Wrap', 'Chicken Wrap $12 avocado'),
+    mk('6', 'bar', 'Chicken Wrap', 'Chicken Wrap $12'),
+    mk('7', 'monarch', 'Reported', 'x', { source: 'user' }),
+  ]));
+  const isBeer = (p: any) => p.category !== 'food';
+  const rest = (v: string) => v === 'monarch' || v === 'plates';
+  it('keeps a restaurant\'s evidenced beers (every call on a fresh copy), drops commerce lines and bare menu items, leaves bars and other sources alone', () => {
+    for (let i = 0; i < 2; i++) {
+      const r = dropNonBeerWebsitePrices(fromDb(), rest, isBeer);
+      expect(r.kept.map((p: any) => p.id)).toEqual(['1', '2', '3', '6', '7']);
+      expect(r).toMatchObject({ considered: 5, notBeer: 1, noEvidence: 1 });
+    }
   });
 });

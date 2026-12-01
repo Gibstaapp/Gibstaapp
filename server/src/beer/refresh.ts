@@ -259,7 +259,8 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
     // changed menu must not wait its turn); only restaurants with nothing to show rotate.
     const shown = new Set([...beerRepo.prices().filter((x) => x.source === 'website').map((x) => x.venueId), ...beerRepo.happyHours().filter((x) => x.source === 'website').map((x) => x.venueId)]);
     // A deep sweep reads every restaurant at once.
-    const skipRest = new Set(deepCrawl() ? [] : rest.filter((v, i) => i >= MAX_RESTAURANTS || (v.source === 'osm' && !shown.has(v.id) && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
+    // READ_ALL_RESTAURANTS=1 (the workflow's "all restaurants" box) reads every one this run, e.g. after a filter bug lost their prices.
+    const skipRest = new Set(deepCrawl() || process.env.READ_ALL_RESTAURANTS === '1' ? [] : rest.filter((v, i) => i >= MAX_RESTAURANTS || (v.source === 'osm' && !shown.has(v.id) && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
     inUse = inUse.filter((v) => !skipRest.has(v.id));
     statuses.push({ source: placesSrc, ok: !osmFail, stores: inUse.length, products: 0, error: osmFail, finishedAt: at() });
 
