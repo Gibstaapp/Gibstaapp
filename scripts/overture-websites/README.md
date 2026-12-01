@@ -51,8 +51,23 @@ Websites in the hints come from Overture Maps Foundation places data, licensed C
 Apache-2.0 / CC0). See https://docs.overturemaps.org/attribution/ . The file's `license` field says so too.
 Places themselves still come from OpenStreetMap (© OpenStreetMap contributors, ODbL).
 
+## Overture-only places: `places.ts`
+
+`npx tsx places.ts` writes `server/overture-places.json`: bars, breweries and liquor stores Overture lists around the launch
+cities (`--area lat,lng,miles` adds another). `applySeed()` adds the ones OpenStreetMap does not list (`mergeOverture`,
+`server/src/beer/overture.ts`) as places with `source: 'overture'`, and drops each one as soon as OpenStreetMap lists it too.
+
+A place is only used when it passes the gate (`gatePlace`): status `open`, confidence of at least 0.8, a kind that sells beer
+(no wineries, pizza chains, smoothie or salad "bars"), and evidence it exists: its own website, or three independent datasets
+listing it. The website is read like any hinted one: the daily crawl drops the place when its homepage does not name it
+(`looksLikeVenue`) or says it closed for good. `places-probe.ts` counts what Overture would add around a city, and compares
+confidence for places that match OpenStreetMap (they exist) with the Overture-only ones.
+
+Run it by hand after a new Overture release (about monthly), then commit the file. Check `git diff --stat` first: a release that
+changes thousands of places deserves a look.
+
 ## Not done on purpose
 
-- Overture-only places (not on OpenStreetMap) are not added.
+- Overture-only places are only added for the launch cities in the daily data, not on demand in any city (the Worker can't run DuckDB).
 - Places Overture marks permanently closed are not removed from the app: a wrong "closed" would delete a real bar.
 - Greek places match poorly (names are written in Greek on one side and in Latin letters on the other).

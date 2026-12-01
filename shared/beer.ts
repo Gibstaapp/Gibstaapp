@@ -16,7 +16,8 @@ export interface BeerVenue {
   websiteSource?: 'overture';
   phone?: string;
   openingHours?: string;    // OpenStreetMap opening_hours syntax, e.g. "Mo-Fr 11:00-02:00; Sa,Su 10:00-02:00"
-  source: 'osm' | 'seed' | 'user';
+  /** 'overture' = listed by Overture Maps and not by OpenStreetMap (server/overture-places.json, gated in server/src/beer/overture.ts). */
+  source: 'osm' | 'seed' | 'user' | 'overture';
 }
 
 export type BeerPriceKind = 'regular' | 'happy_hour' | 'special';

@@ -8,6 +8,7 @@ import { haversineMiles } from '../pricing/engine.ts';
 import { fetchOsmVenues } from './osm.ts';
 import { crawlVenueSites, deepCrawl } from './websites.ts';
 import { applyWebsiteHints, type HintsFile, type WebsiteHint } from './hints.ts';
+import { mergeOverture, type Gated } from './overture.ts';
 import { inGreece } from '../hours.ts';
 
 /**
@@ -93,13 +94,29 @@ export function loadHints(file = HINTS_FILE): WebsiteHint[] {
   }
 }
 
-/** Hand-entered places and prices, and the hinted websites. Run after every OpenStreetMap load (which overwrites places). */
+/** overture-places.json: places Overture Maps lists and OpenStreetMap does not, already gated (scripts/overture-websites/places.ts). */
+export const OVERTURE_FILE = resolve(here, '../../overture-places.json');
+export function loadOverturePlaces(file = OVERTURE_FILE): Gated[] {
+  if (!existsSync(file)) return [];
+  try {
+    return (JSON.parse(readFileSync(file, 'utf8')) as { places?: Gated[] }).places ?? [];
+  } catch (e) {
+    console.warn(`[beer overture] couldn't read ${file}: ${(e as Error).message}`);
+    return [];
+  }
+}
+
+/** Hand-entered places and prices, the hinted websites and the Overture-only places. Run after every OpenStreetMap load (which overwrites places). */
 export function applySeed() {
   const seed = loadSeed(beerRepo.venues());
   beerRepo.upsertVenues(seed.venues);
   beerRepo.replaceFromSource(['seed', 'team'], seed.prices, seed.happyHours);
   const hinted = applyWebsiteHints(beerRepo.venues(), loadHints());
   if (hinted.length) beerRepo.upsertVenues(hinted);
+  // Overture-only places: added unless OpenStreetMap lists the same place; dropped as soon as it does.
+  const over = mergeOverture(beerRepo.venues(), loadOverturePlaces());
+  if (over.add.length) beerRepo.upsertVenues(over.add);
+  if (over.remove.length) beerRepo.removeVenues(over.remove);
 }
 
 const inArea = (a: BeerArea, v: { lat: number; lng: number }) => haversineMiles(a.lat, a.lng, v.lat, v.lng) <= a.miles;

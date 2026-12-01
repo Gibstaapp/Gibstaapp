@@ -147,7 +147,12 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (CLOSED_FOR_GOOD.test((renderedHome?.text ?? htmlToText(home)).slice(0, 4000))) { closedIds.push(v.id); continue; }
       // A website we only know from a match with Overture Maps must be about this place: its page names it.
       // (Otherwise another place's prices would end up here. Skipped like a site that didn't load: nothing is wiped.)
-      if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, renderedHome?.text ?? htmlToText(home))) { wrongSite++; continue; }
+      if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, renderedHome?.text ?? htmlToText(home))) {
+        wrongSite++;
+        // A place only Overture knows, whose website doesn't even name it: nothing shows it exists, so it is not shown.
+        if (v.source === 'overture') closedIds.push(v.id);
+        continue;
+      }
       const pages: [string, string, string?][] = [[v.website!, home, renderedHome?.text]];
       // Every tab of the site's menu bar.
       // Fetched side by side; on a JavaScript-built site at most 3 tabs are opened in the browser.
