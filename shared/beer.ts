@@ -84,6 +84,8 @@ export interface BeerQuery {
   kind?: BeerVenueKind | 'all';
   openNow?: boolean;
   pricedOnly?: boolean;
+  /** Only places we know any price or happy hour for (not only one that applies right now, which is pricedOnly). */
+  withPrices?: boolean;
   sort?: BeerSort;
   maxMiles?: number;
   limit?: number;

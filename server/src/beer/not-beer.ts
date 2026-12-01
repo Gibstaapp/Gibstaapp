@@ -18,7 +18,7 @@ const WINE_COLOUR = /^(?:red|white|ros[eé]|orange)$/i;
 const FREE_AT_END = /(?<!gluten[- ])\bfree\s*(?:\d+\s?ml)?\s*$/i;
 const GREEK_OTHER = /χωρις(?!\s+γλουτ)|ανευ|αναψυκτικ|νερο\b|νερο\s|χυμο|καφε/;
 // A name that only says how it's served ("12 Oz Can", "To Go", "Ginger Can"): what it is comes from the lines before.
-const CONTAINER_ONLY = /^(?:(?:\d+(?:\.\d+)?\s*(?:oz|ml|l)\.?|oz|bottled?|bottles?|cans?|canned|large|small|regular|glass|cold|ice|to go|ginger|bot)\s*)+$/i;
+const CONTAINER_ONLY = /^(?:(?:\d+(?:\.\d+)?\s*(?:oz|ml|l)\.?|oz|bottled?|bottles?|cans?|canned|large|small|regular|glass|cold|ice|to go|ginger|bot|six[- ]?packs?|\d+[- ]?(?:packs?|pks?))\s*)+$/i;
 const SOFT_CONTEXT = /\b(?:soda|soft drinks?|coke|cola|pepsi|sprite|dr\.? ?pepper|lemonade|iced tea|juice|water|fountain|snapple|jarritos|fanta|limca|beverages?|drink)\b/i;
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');

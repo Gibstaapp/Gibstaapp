@@ -9,7 +9,7 @@ import { haversine } from '../geo.ts';
 import Compass, { type CompassTarget } from '../compass/Compass.tsx';
 import { directionsUrl, useLocation } from '../compass/sensors.ts';
 import RefreshBar from '../components/RefreshBar.tsx';
-import { ACCENT, CardLink, Chips, EmptyState, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, Segmented, VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
+import { ACCENT, CardLink, Chips, EmptyState, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
 
 const KINDS: readonly (readonly [BeerVenueKind | 'all', string])[] = [['all', 'All'], ['bar', '🍻 Bars'], ['brewery', '🏭 Breweries'], ['restaurant', '🍔 Restaurants'], ['store', '🏪 Stores']];
 const SORTS: readonly (readonly [BeerSort, string])[] = [['best', 'Best'], ['cheapest', 'Cheapest'], ['closest', 'Closest']];
@@ -90,6 +90,10 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   const [kind, setKind] = useState<BeerVenueKind | 'all'>(() => (pref.get('gib.beer.kind') as BeerVenueKind) || 'all');
   const [sort, setSort] = useState<BeerSort>(() => (pref.get('gib.beer.sort') as BeerSort) || 'best');
   const [openNow, setOpenNow] = useState(() => pref.get('gib.beer.open') !== '0');
+  // Show only places we know a price for (most bars have none online); off = every place.
+  const [withPrices, setWithPrices] = useState(() => pref.get('gib.beer.priced') !== '0');
+  // Nothing in this area has a price yet: every place is shown instead of an empty list, and the page says so.
+  const [showingAll, setShowingAll] = useState(false);
   const region = useRegion();
   const choices = distanceChoices(region.units, DISTANCES_MI, DISTANCES_KM);
   const [maxMiles, setMaxMiles] = useState(() => snapTo(Number(pref.get('gib.beer.miles')) || 10, choices));
@@ -120,7 +124,8 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   useEffect(() => {
     pref.set('gib.beer.kind', kind); pref.set('gib.beer.sort', sort); pref.set('gib.beer.view', view);
     pref.set('gib.beer.open', openNow ? '1' : '0'); pref.set('gib.beer.miles', String(maxMiles));
-  }, [kind, sort, view, openNow, maxMiles]);
+    pref.set('gib.beer.priced', withPrices ? '1' : '0');
+  }, [kind, sort, view, openNow, maxMiles, withPrices]);
 
   // Several searches can be running at once (the home area first, then where the GPS says you are, then a filter change).
   // Only the newest one may show its answer: a slow old one finishing last must not replace it.
@@ -128,10 +133,19 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   const load = useCallback(() => {
     const mine = ++latestLoad.current;
     setError(null);
-    api.beer.venues({ lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow, maxMiles, limit: 200 })
-      .then((r) => { if (mine === latestLoad.current) { setList(r.venues); setLoadingNote(r.loading); setIdx(0); } })
+    const q = { lat: queryAt.lat, lng: queryAt.lng, kind, sort, openNow, maxMiles, limit: 200 };
+    api.beer.venues({ ...q, withPrices })
+      .then(async (r) => {
+        // Nothing priced here (a new area): show every place rather than an empty list.
+        let shown = r, all = false;
+        if (withPrices && r.venues.length === 0) {
+          const every = await api.beer.venues(q);
+          if (every.venues.length) { shown = { venues: every.venues, loading: every.loading ?? r.loading }; all = true; }
+        }
+        if (mine === latestLoad.current) { setList(shown.venues); setLoadingNote(shown.loading); setShowingAll(all); setIdx(0); }
+      })
       .catch((e) => { if (mine === latestLoad.current) setError(String(e.message ?? e)); });
-  }, [queryAt, kind, sort, openNow, maxMiles]);
+  }, [queryAt, kind, sort, openNow, maxMiles, withPrices]);
   useEffect(load, [load]);
   // More places arrived in the background (a new area's farther squares): search again, quietly.
   useEffect(() => {
@@ -183,12 +197,14 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
           <Segmented items={SORTS} value={sort} onChange={setSort} />
           <MilesSelect value={maxMiles} choices={choices} onChange={setMaxMiles} />
           <OpenNowToggle value={openNow} onChange={setOpenNow} />
+          <PricedToggle value={withPrices} onChange={setWithPrices} />
           <div className="flex-1" />
           <Segmented items={VIEWS} value={view} onChange={setView} />
         </div>
       </header>
 
       {loadingNote && <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">{loadingNote}</div>}
+      {showingAll && <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">No prices known around here yet, so every place is shown. Saw a price? Tap a place, then "Report a price".</div>}
       {error && <p className="m-4 p-3 rounded-lg bg-red-950 text-red-200 text-sm">{error}</p>}
       {!list && !error && <p className="p-6 text-zinc-400">Finding beer near you…</p>}
       {list && list.length === 0 && !loadingNote && (

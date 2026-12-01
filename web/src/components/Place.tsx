@@ -115,6 +115,14 @@ export function OpenNowToggle({ value, onChange }: { value: boolean; onChange: (
   );
 }
 
+export function PricedToggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-1 text-zinc-300">
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> With prices
+    </label>
+  );
+}
+
 export type PlaceView = 'list' | 'map' | 'compass';
 export const VIEWS: readonly (readonly [PlaceView, string])[] = [['list', 'List'], ['map', 'Map'], ['compass', 'Compass']];
 
