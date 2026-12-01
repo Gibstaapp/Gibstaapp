@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  *
  * - Android Chrome / the Android app: `deviceorientationabsolute` gives a north-referenced alpha.
  * - iPhone Safari: `webkitCompassHeading`, but only after the user taps a button
- *   (DeviceOrientationEvent.requestPermission) and only on https.
+ *   (DeviceOrientationEvent.requestPermission) and only on https. It can need asking again after a reload,
+ *   so a remembered "yes" that brings no readings shows the button again.
  * - Desktop / no sensor: heading stays null and the arrow is drawn north-up.
  *
  * Both need a secure page (https or localhost). The public trycloudflare link is https.
@@ -34,6 +35,8 @@ export function useHeading(): { state: HeadingState; requestPermission: () => Pr
   const iosPermission = typeof (window as any).DeviceOrientationEvent?.requestPermission === 'function';
   const [granted, setGranted] = useState(!iosPermission || localStorage.getItem('gib.compassOk') === '1');
   const [state, setState] = useState<HeadingState>(granted ? { status: 'waiting' } : { status: 'needs-permission' });
+  // Times the button has been tapped since the page opened; each tap starts listening afresh.
+  const [taps, setTaps] = useState(0);
   const smooth = useRef<number | null>(null);
 
   useEffect(() => {
@@ -57,18 +60,22 @@ export function useHeading(): { state: HeadingState; requestPermission: () => Pr
     };
     window.addEventListener('deviceorientationabsolute' as any, onAbsolute);
     window.addEventListener('deviceorientation', onRelative);
-    const t = setTimeout(() => { if (!got) setState({ status: 'unavailable', reason: 'No compass sensor found (normal on a computer).' }); }, 3000);
+    const t = setTimeout(() => {
+      if (got) return;
+      if (iosPermission && taps === 0) setState({ status: 'needs-permission' });
+      else setState({ status: 'unavailable', reason: iosPermission ? 'No compass readings. Allow Motion & Orientation access in Safari, then reload.' : 'No compass sensor found (normal on a computer).' });
+    }, 3000);
     return () => {
       clearTimeout(t);
       window.removeEventListener('deviceorientationabsolute' as any, onAbsolute);
       window.removeEventListener('deviceorientation', onRelative);
     };
-  }, [granted]);
+  }, [granted, taps, iosPermission]);
 
   const requestPermission = useCallback(async () => {
     try {
       const r = await (window as any).DeviceOrientationEvent.requestPermission();
-      if (r === 'granted') { localStorage.setItem('gib.compassOk', '1'); setGranted(true); setState({ status: 'waiting' }); }
+      if (r === 'granted') { localStorage.setItem('gib.compassOk', '1'); setGranted(true); setTaps((n) => n + 1); setState({ status: 'waiting' }); }
       else setState({ status: 'unavailable', reason: 'Compass permission was denied. Allow Motion & Orientation in Safari settings.' });
     } catch (e) {
       setState({ status: 'unavailable', reason: String((e as Error).message ?? e) });
