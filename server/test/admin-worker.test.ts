@@ -5,6 +5,7 @@ import { handle, purge, type Env } from '../../worker/src/index.ts';
 import { applySchema, d1FromSqlite } from '../../worker/src/d1-node.ts';
 import { ADMIN_LIMITS, cleanHappyHour, cleanPrice } from '../../worker/src/admin.ts';
 import { tileId } from '../../shared/tiles.ts';
+import { READER_VERSION } from '../src/beer/site-fetch.ts';
 
 // The admin side of the background browser layer (worker/src/admin.ts) against an in-memory SQLite standing in for D1.
 const NOW = Date.UTC(2026, 10, 30, 20, 0);
@@ -30,7 +31,7 @@ function setup(adminKey: string | null = KEY) {
   /** A stored website read of a place. */
   const read = (v: BeerVenue, o: { needsBrowser?: boolean; status?: string; fetchedAt?: number; prices?: BeerPrice[]; hh?: HappyHour[] } = {}) =>
     sqlite.prepare('INSERT OR REPLACE INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(v.id, tileOf(v), JSON.stringify({ prices: o.prices ?? [], happyHours: o.hh ?? [] }), o.status ?? 'ok', o.needsBrowser === false ? 0 : 1, o.fetchedAt ?? NOW - DAY);
+      .run(v.id, tileOf(v), JSON.stringify({ v: READER_VERSION, prices: o.prices ?? [], happyHours: o.hh ?? [] }), o.status ?? 'ok', o.needsBrowser === false ? 0 : 1, o.fetchedAt ?? NOW - DAY);
   const demand = (tile: string, at: number) => sqlite.prepare('INSERT OR REPLACE INTO site_demand (tile, requested_at, requests) VALUES (?, ?, 1)').run(tile, at);
   const browserRead = (v: BeerVenue, at: number) => sqlite.prepare('INSERT OR REPLACE INTO site_browser (venue_id, read_at) VALUES (?, ?)').run(v.id, at);
   const call = (path: string, o: { method?: string; key?: string | null; body?: unknown; raw?: string; origin?: string; headers?: Record<string, string> } = {}) =>
@@ -287,7 +288,7 @@ describe('admin: POST /admin/ingest', () => {
     const s = setup();
     const v = venue(1); s.place(v); s.read(v, { prices: [price(v)] });
     expect(await j(await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [], happyHours: [] } }) }))).toEqual({ accepted: 1, dropped: 0 });
-    expect(JSON.parse(s.table('site_reads')[0].json)).toEqual({ prices: [], happyHours: [] });
+    expect(JSON.parse(s.table('site_reads')[0].json)).toEqual({ v: READER_VERSION, prices: [], happyHours: [] });
   });
 
   describe('size and shape', () => {

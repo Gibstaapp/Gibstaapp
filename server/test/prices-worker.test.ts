@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { READER_VERSION } from '../src/beer/site-fetch.ts';
 import { describe, expect, it } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import type { BeerVenue } from '@gib/shared';
@@ -264,6 +265,23 @@ describe('on-demand prices: budgets', () => {
 });
 
 describe('on-demand prices: stale and failing sites', () => {
+  it('a recent result read by older parsing rules is renewed too, so a parser fix reaches places already read', async () => {
+    const s = setup();
+    s.addPlaces([synth(1)]);
+    const recent = (v?: number) => JSON.stringify({ ...(v ? { v } : {}), prices: [{ id: 'web:osm:node/1001:reg:Old:5', venueId: synth(1).id, item: 'Old Lager', price: 5, kind: 'regular', source: 'website', reportedAt: 'x' }], happyHours: [] });
+    const put = (json: string) => s.sqlite.prepare('INSERT OR REPLACE INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?, ?, ?, ?, ?, ?)').run(synth(1).id, T, json, 'ok', 0, NOW - 1000);
+    put(recent()); // no version = read before versions existed
+    const body = await json(await s.call(T));
+    expect(body.venues[synth(1).id].prices[0].item).toBe('Old Lager'); // still served at once
+    await s.settle();
+    expect(s.fetched.length).toBeGreaterThan(0); // and read again
+    expect(JSON.parse(rows(s, 'site_reads')[0].json).v).toBe(READER_VERSION);
+    const before = s.fetched.length;
+    put(recent(READER_VERSION)); // current version and recent: left alone
+    await s.call(T); await s.settle();
+    expect(s.fetched.length).toBe(before);
+  });
+
   it('a result past its date is served at once, and one background read renews it', async () => {
     const s = setup();
     s.addPlaces([synth(1)]);
