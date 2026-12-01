@@ -6,7 +6,7 @@ import type { SearchArea, SourceAdapter, SourceResult } from './sources/types.ts
 import { sampleAdapter } from './sources/sample.ts';
 import { rankItems } from './pricing/engine.ts';
 import { sanitize } from './sanitize.ts';
-import { hasVerifiedCityTax } from './pricing/taxes.ts';
+import { cityTaxVerified } from './pricing/taxes.ts';
 
 export const ADAPTERS: SourceAdapter[] = [sampleAdapter];
 
@@ -17,7 +17,8 @@ export function registerAdapter(a: SourceAdapter) {
 /** Cities with a weed side, each with its own daily refresh. 'us' = San Diego (then New York, Los Angeles, San Francisco). */
 export type WeedRegion = WeedCityId;
 export const WEED_REGIONS: WeedRegion[] = WEED_CITY_ORDER;
-const DEFAULT_ZIP: Record<WeedRegion, string> = { us: DEFAULT_PROFILE.homeZip, nyc: WEED_CITIES.nyc.defaultZip, la: WEED_CITIES.la.defaultZip, sf: WEED_CITIES.sf.defaultZip, mammoth: WEED_CITIES.mammoth.defaultZip };
+const DEFAULT_ZIP = Object.fromEntries(WEED_CITY_ORDER.map((id) => [id, WEED_CITIES[id].defaultZip])) as Record<WeedRegion, string>;
+DEFAULT_ZIP.us = DEFAULT_PROFILE.homeZip;
 
 /** Where a city's refresh looks. San Diego uses your saved home when it's in San Diego (as before). */
 export function weedArea(region: WeedRegion): SearchArea {
@@ -44,7 +45,16 @@ export function untrusted(r: Pick<SourceResult, 'stores' | 'products'>, storesBe
  * with San Diego's rates).
  */
 export const inRegion = (region: WeedRegion) => (s: Pick<Store, 'lat' | 'lng'> & { city?: string }) =>
-  weedRegionAt(s) === region && (region === 'us' || region === 'nyc' || hasVerifiedCityTax(s.city ?? ''));
+  weedRegionAt(s) === region && cityTaxVerified(region, s.city ?? '');
+
+/**
+ * Washington has no legal retail delivery (the Liquor and Cannabis Board's published position is that home delivery
+ * of adult-use cannabis is not authorized: https://content.govdelivery.com/accounts/WALCB/bulletins/27df9f1), so a
+ * Seattle list is pickup only: delivery options are dropped, and a listing that only delivers is not a shop.
+ */
+export function washingtonStores(stores: Store[]): Store[] {
+  return stores.filter((s) => s.pickup).map((s) => (s.delivery.length ? { ...s, delivery: [] } : s));
+}
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise((res, rej) => {
@@ -115,6 +125,12 @@ function refreshWeedRegion(region: WeedRegion): Promise<RefreshStatus> {
 
     const merged0 = mergeResults(results);
     const merged = { ...merged0, ...sanitize(merged0.products, merged0.deals) };
+    if (region === 'seattle') {
+      merged.stores = washingtonStores(merged.stores);
+      const ids = new Set(merged.stores.map((s) => s.id));
+      merged.products = merged.products.filter((p) => ids.has(p.storeId));
+      merged.deals = merged.deals.filter((d) => ids.has(d.storeId));
+    }
     // Replace this city's catalog; the other city's stores, products and deals stay exactly as they were.
     const otherIds = new Set(allStores.filter((s) => !mine(s)).map((s) => s.id));
     repo.replaceCatalog(

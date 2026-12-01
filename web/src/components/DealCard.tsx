@@ -34,8 +34,10 @@ export default function DealCard({ item, rank, onVisited, onPointMe, oldSince }:
   const taxLabel = tax.included
     ? 'Taxes included'
     : `+${$(tax.total)} tax est.`;
-  const ny = taxStateAt(s) === 'NY';
+  const state = taxStateAt(s);
+  const ny = state === 'NY';
   const taxTitle = tax.included ? 'Shelf price already includes all taxes'
+    : state === 'WA' ? `WA 37% excise is already in the shelf price · Sales tax ${$(tax.sales)}`
     : ny ? `NY state 9% ${$(tax.excise)} · Local 4% ${$(tax.local)} · no sales tax` : `Local ${$(tax.local)} · CA excise ${$(tax.excise)} · Sales ${$(tax.sales)}`;
 
   return (

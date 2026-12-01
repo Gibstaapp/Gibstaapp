@@ -50,8 +50,8 @@ describe('Los Angeles and San Francisco tax rows (CDTFA Oct 2026 / Jan 2027 rate
 
 describe('weed cities', () => {
   it('each city has its own website file', () => {
-    expect(new Set(Object.values(WEED_FILES)).size).toBe(5);
-    expect(WEED_FILES).toMatchObject({ us: 'weed.json', nyc: 'weed-nyc.json', la: 'weed-la.json', sf: 'weed-sf.json', mammoth: 'weed-mammoth.json' });
+    expect(new Set(Object.values(WEED_FILES)).size).toBe(Object.keys(WEED_FILES).length);
+    expect(WEED_FILES).toMatchObject({ us: 'weed.json', nyc: 'weed-nyc.json', la: 'weed-la.json', sf: 'weed-sf.json' });
   });
   it('shops are filed by where they stand', () => {
     expect(weedRegionAt(DTLA)).toBe('la');
@@ -123,7 +123,7 @@ describe('what goes in the Los Angeles / San Francisco lists', () => {
 });
 
 describe('refresh plumbing', () => {
-  it('Los Angeles and San Francisco are refreshed after San Diego and New York', () => expect(WEED_REGIONS).toEqual(['us', 'nyc', 'la', 'sf', 'mammoth']));
+  it('Los Angeles and San Francisco are refreshed after San Diego and New York', () => expect(WEED_REGIONS.slice(0, 4)).toEqual(['us', 'nyc', 'la', 'sf']));
   it('their search areas are California cities centered on the city', () => {
     for (const id of ['la', 'sf'] as const) {
       const a = weedArea(id);

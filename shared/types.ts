@@ -194,7 +194,7 @@ export interface PricedItem {
 export interface SourceStatus {
   source: SourceId | 'osm' | 'bar-websites' | 'athens-places' | 'athens-menus' | 'nyc-places' | 'nyc-bar-websites';
   /** Which city's refresh this line belongs to (weed sources run once per city). Missing = San Diego. */
-  region?: 'us' | 'nyc' | 'europe' | 'la' | 'sf' | 'mammoth';
+  region?: 'us' | 'nyc' | 'europe' | 'la' | 'sf' | 'seattle' | 'mammoth';
   ok: boolean;
   stores: number;
   products: number;

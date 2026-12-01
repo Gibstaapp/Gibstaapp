@@ -9,7 +9,7 @@ import { config } from './config.ts';
 import { DATA_DIR, repo } from './db.ts';
 import { query, profileFor, type PersonalProfile } from './catalog.ts';
 import { timingSafeEqual } from 'node:crypto';
-import { isRefreshing, refreshAll } from './refresh.ts';
+import { isRefreshing, refreshAll, WEED_REGIONS, type WeedRegion } from './refresh.ts';
 import { effectiveStore } from './pricing/engine.ts';
 import { CITY_TAXES, CA_EXCISE_RATE, DEFAULT_CITY_TAX } from './pricing/taxes.ts';
 import { sendMorningDigest } from './notify.ts';
@@ -119,7 +119,7 @@ const REFRESH_MIN_GAP_MS = 30 * 60_000;
 // Weed refresh button: just the city you're looking at (San Diego / New York); no city = both.
 app.post('/api/refresh', async (req) => {
   const r = (req.body as { region?: string } | undefined)?.region;
-  const region = r === 'us' || r === 'nyc' || r === 'la' || r === 'sf' || r === 'mammoth' ? r : undefined;
+  const region = (WEED_REGIONS as string[]).includes(r ?? '') ? (r as WeedRegion) : undefined;
   const st = repo.refreshStatus();
   const last = st.sources.filter((s) => !region || (s.region ?? 'us') === region).map((s) => s.finishedAt).sort().pop() ?? st.lastRefreshAt;
   const age = last ? Date.now() - new Date(last).getTime() : Infinity;
