@@ -3,7 +3,7 @@ import { htmlToText } from './extract.ts';
 import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
 import { anyTraceOfVenue, looksLikeVenue } from './hints.ts';
-import { addressKey, addressOnPage, pageHours } from './text-hours.ts';
+import { addressKey, addressOnPage, pageAddressKeys, pageHours } from './text-hours.ts';
 // (dropSharedHours is defined below the imports)
 
 /**
@@ -129,7 +129,7 @@ class Renderer {
   async close() { const r = await this.ctx; await r?.close(); }
 }
 
-export interface CrawlResult { prices: BeerPrice[]; happyHours: HappyHour[]; sitesTried: number; sitesWithInfo: number; /** venues whose website loaded, or that we don't read (their old website prices should go) */ readIds: string[]; /** places whose own homepage says they've closed for good */ closedIds: string[]; /** opening hours each place's own site publishes (opening_hours text), by venue id */ hours: Record<string, string>; /** hours the site showed but that were refused (one block shared by several places), by venue id */ rejectedHours?: Record<string, string> }
+export interface CrawlResult { prices: BeerPrice[]; happyHours: HappyHour[]; sitesTried: number; sitesWithInfo: number; /** venues whose website loaded, or that we don't read (their old website prices should go) */ readIds: string[]; /** places whose own homepage says they've closed for good */ closedIds: string[]; /** opening hours each place's own site publishes (opening_hours text), by venue id */ hours: Record<string, string>; /** hours the site showed but that were refused (one block shared by several places), by venue id */ rejectedHours?: Record<string, string>; /** places whose hours page prints their own address and no other, by venue id */ addrOk?: Record<string, boolean> }
 
 
 /**
@@ -300,11 +300,14 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   }
   const sharedDropped = dropSharedHours(targets, hours, hoursText, rejectedHours);
   if (sharedDropped) log(`${sharedDropped} site hours dropped: one site serves several places with the same hours and its page doesn't print this place's address`);
+  // Proof kept with the hours: the page they came from prints this place's own address and no other (see withoutUnprovenSharedHours).
+  const addrOk: Record<string, boolean> = {};
+  for (const v of targets) { const t = hoursText.get(v.id); if (hours[v.id] && t && addressOnPage(t, v.address) && pageAddressKeys(t).size <= 1) addrOk[v.id] = true; }
   const beerCount = prices.filter(isBeerPrice).length;
   log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}, ${unreachable} didn't answer`);
   const turnedAway = targets.filter((v) => refused.has(v.website!));
   if (turnedAway.length) log(`${turnedAway.length} websites refuse automated visits (their menus need entering by hand), e.g. ${turnedAway.slice(0, 8).map((v) => v.name).join(', ')}`);
   if (closedIds.length) log(`${closedIds.length} places say on their website that they've closed for good`);
   if (wrongSite) log(`${wrongSite} matched websites skipped: the page doesn't mention the place's name`);
-  return { prices, happyHours, sitesTried: targets.length, sitesWithInfo: withInfo, readIds, closedIds, hours, rejectedHours };
+  return { prices, happyHours, sitesTried: targets.length, sitesWithInfo: withInfo, readIds, closedIds, hours, rejectedHours, addrOk };
 }

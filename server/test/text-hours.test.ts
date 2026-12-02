@@ -355,3 +355,27 @@ describe('same address spelled two ways is one address (Harland, Finn MacCool\'s
 describe('anyTraceOfVenue with www', () => {
   it('www.lostabbey.com for Lostabbeychurch', () => { expect(anyTraceOfVenue('Lostabbeychurch', 'Tasting room', 'http://www.lostabbey.com')).toBe(true); });
 });
+
+import { withoutUnprovenSharedHours, pageAddressKeys } from '../src/beer/text-hours.ts';
+describe('export-time check of shared site hours (Mr. B\'s, Pocket Bar)', () => {
+  const week = 'Mo 12:00-23:00; Tu 12:00-23:00; We 12:00-23:00; Th 12:00-23:00; Fr 12:00-24:00';
+  const v = (id: string, address: string, extra: object = {}) => ({ id, address, website: 'https://x.com/', openingHours: week, hoursFrom: 'site' as const, ...extra });
+  it('keeps the one with page evidence, drops the stale sister copy without it', () => {
+    const r = withoutUnprovenSharedHours([v('a', '455 West 48th St', { hoursAddrOk: true }), v('b', '462 West 49th St')]);
+    expect(r.dropped).toBe(1);
+    expect(r.venues.find((x) => x.id === 'a')!.openingHours).toBe(week);
+    expect(r.venues.find((x) => x.id === 'b')!.openingHours).toBeUndefined();
+  });
+  it('keeps both when both have evidence', () => {
+    expect(withoutUnprovenSharedHours([v('a', '455 West 48th St', { hoursAddrOk: true }), v('b', '462 West 49th St', { hoursAddrOk: true })]).dropped).toBe(0);
+  });
+  it('never touches the map\'s own hours (no hoursFrom), a lone place, or one address spelled twice', () => {
+    expect(withoutUnprovenSharedHours([v('a', '1 A St', { hoursFrom: undefined }), v('b', '2 B St', { hoursFrom: undefined })]).dropped).toBe(0);
+    expect(withoutUnprovenSharedHours([v('a', '1 A St')]).dropped).toBe(0);
+    expect(withoutUnprovenSharedHours([v('a', '4112 Napier St'), v('b', '4112 Napier Street, San Diego')]).dropped).toBe(0);
+  });
+  it('pageAddressKeys counts distinct addresses', () => {
+    expect(pageAddressKeys('Find us at 455 West 48th Street and 462 West 49th Street').size).toBe(2);
+    expect(pageAddressKeys('455 West 48th St | 455 West 48th Street').size).toBe(1);
+  });
+});

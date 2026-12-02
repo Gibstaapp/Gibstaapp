@@ -18,6 +18,8 @@ export interface BeerVenue {
   openingHours?: string;    // OpenStreetMap opening_hours syntax, e.g. "Mo-Fr 11:00-02:00; Sa,Su 10:00-02:00"
   /** 'site' = `openingHours` was read from the place's own website (the crawl set it); missing = the map's own. Only 'site' hours may be cleared by the crawl. */
   hoursFrom?: 'site';
+  /** The crawl saw the hours page print this place's own address and no other: proof the hours are this branch's (see withoutUnprovenSharedHours). */
+  hoursAddrOk?: boolean;
   /** 'overture' = listed by Overture Maps and not by OpenStreetMap (server/overture-places.json, gated in server/src/beer/overture.ts). */
   source: 'osm' | 'seed' | 'user' | 'overture';
 }

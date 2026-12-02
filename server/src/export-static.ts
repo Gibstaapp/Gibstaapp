@@ -19,6 +19,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { TILE_DIR, TILE_INDEX, tileFile, tileId, type TileIndex } from '../../shared/tiles.ts';
+import { withoutUnprovenSharedHours } from './beer/text-hours.ts';
 import { resolve } from 'node:path';
 import { REGIONS, WEED_CITIES, WEED_FILES, isBeerPrice, keepGood, regionAt, weedRegionAt, type RegionId, type WeedCityId, type BeerPrice, type BeerVenue, type Deal, type HappyHour, type Product, type RefreshStatus, type Store } from '@gib/shared';
 import { beerRepo, repo, DEFAULT_PROFILE } from './db.ts';
@@ -187,7 +188,9 @@ for (const h of allHh) infoCount.set(h.venueId, (infoCount.get(h.venueId) ?? 0) 
 const twins = collapseTwins(beerRepo.venues(), (id) => infoCount.get(id) ?? 0);
 const follow = (id: string) => twins.moved.get(id) ?? id;
 if (twins.moved.size) console.log(`[export] ${twins.moved.size} places listed twice are shown once`);
-const beerVenues = twins.venues.filter((v) => v.kind !== 'restaurant' || beerInfo.has(follow(v.id)) || beerInfo.has(v.id));
+const proven = withoutUnprovenSharedHours(twins.venues);
+if (proven.dropped) console.log(`[export] ${proven.dropped} site hours not published: a site gives several places identical hours and no page proves them`);
+const beerVenues = proven.venues.filter((v) => v.kind !== 'restaurant' || beerInfo.has(follow(v.id)) || beerInfo.has(v.id));
 const kept = new Set(beerVenues.map((v) => v.id));
 const foodCount = new Map<string, number>();
 const beer: BeerSnapshot = {

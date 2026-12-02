@@ -267,3 +267,30 @@ export function hoursNextToAddress(text: string, address: string): string | null
   if (next) rest = rest.slice(0, next.index);
   return extractTextHours(`Hours ${rest}`, true);
 }
+
+/** The distinct street addresses (number + street words) a page prints. */
+export function pageAddressKeys(text: string): Set<string> {
+  return new Set([...text.replace(/\s+/g, ' ').matchAll(STREET_ADDRESS)].map((m) => `${m[1]} ${streetWords(m[2]).join(' ')}`));
+}
+
+/**
+ * The published list's own check, run at export so it covers every stored copy, not only the places read in this crawl: places whose
+ * hours came from a site (`hoursFrom: 'site'`), that share one page and the very same hours with another place at a different
+ * address, keep those hours only when the crawl recorded page evidence (`hoursAddrOk`: the page prints their own address and no other).
+ * The rest lose the hours (the map's own come back at the next map read). Returns the places to publish and how many lost hours.
+ */
+export function withoutUnprovenSharedHours<T extends { id: string; website?: string; address?: string; openingHours?: string; hoursFrom?: 'site'; hoursAddrOk?: boolean }>(venues: T[]): { venues: T[]; dropped: number } {
+  const page = (u?: string) => { try { if (!u) return ''; const x = new URL(u); return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, ''); } catch { return ''; } };
+  const groups = new Map<string, T[]>();
+  for (const v of venues) {
+    if (v.hoursFrom !== 'site' || !v.openingHours || !page(v.website)) continue;
+    const k = `${page(v.website)}|${v.openingHours}`;
+    groups.set(k, [...(groups.get(k) ?? []), v]);
+  }
+  const drop = new Set<string>();
+  for (const g of groups.values()) {
+    if (new Set(g.filter((v) => v.address).map((v) => addressKey(v.address))).size < 2) continue;
+    for (const v of g) if (!v.hoursAddrOk) drop.add(v.id);
+  }
+  return { venues: venues.map((v) => { if (!drop.has(v.id)) return v; const { openingHours: _h, hoursFrom: _f, hoursAddrOk: _a, ...rest } = v; return rest as T; }), dropped: drop.size };
+}
