@@ -157,7 +157,27 @@ export function rankItems(
   const featured = q.mode === 'pickup' ? findCloserPicks(out) : [];
   const rest = out.filter((i) => !featured.includes(i));
   const ranked = [...featured, ...rest];
-  return q.limit ? ranked.slice(0, q.limit) : ranked;
+  return q.limit ? capKeepingStores(ranked, q.limit) : ranked;
+}
+
+/**
+ * The first `limit` items, but no shop may vanish just because cheaper shops filled every slot (March and Ash flower
+ * at $1.6/g sat at about the 35th shop, so a plain cut at 200 items never showed it). Each shop keeps its best few
+ * items first (3, fewer when there are more shops than that fits), the rest of the slots go to the cheapest overall,
+ * and the order stays cheapest-first.
+ */
+export function capKeepingStores<T extends { store: { id: string } }>(ranked: T[], limit: number): T[] {
+  if (ranked.length <= limit) return ranked;
+  const stores = new Set(ranked.map((i) => i.store.id)).size;
+  const each = Math.max(1, Math.min(3, Math.floor(limit / Math.max(1, stores))));
+  const taken = new Map<string, number>();
+  const keep = new Set<number>();
+  ranked.forEach((it, idx) => {
+    const n = taken.get(it.store.id) ?? 0;
+    if (n < each && keep.size < limit) { taken.set(it.store.id, n + 1); keep.add(idx); }
+  });
+  for (let idx = 0; idx < ranked.length && keep.size < limit; idx++) keep.add(idx);
+  return ranked.filter((_, idx) => keep.has(idx));
 }
 
 export const DELIVERY_MAX_MILES = 60;
