@@ -233,7 +233,7 @@ export function LoadBar({ accent, label, progress }: { accent: Accent; label: st
   // Real steps when the search reports them; before that (finding your position) and for work with no steps, a slowing guess that stays under 12%/94%.
   const best = useRef(0);
   let value = progress ?? (real ?? guessedProgress(seconds, 8) * (real === null && label.startsWith('Finding where') ? 0.12 : 1));
-  value = Math.max(best.current, Math.min(0.99, value)); best.current = value; progress = value;
+  value = Math.max(best.current, 0.02, Math.min(0.99, value)); best.current = value; progress = value;
   return (
     <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300" role="status" aria-live="polite">
       <div className="flex items-baseline justify-between gap-3"><span>{label}</span><span className="tabular-nums text-xs text-zinc-400">{Math.round(progress * 100)}%</span></div>

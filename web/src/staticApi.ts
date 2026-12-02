@@ -38,10 +38,15 @@ const save = (key: string, v: unknown) => localStorage.setItem(key, JSON.stringi
 const weedP = new Map<string, Promise<WeedSnapshot>>();
 let indexP: Promise<TileIndex<RefreshStatus>> | null = null;
 const tileP = new Map<string, Promise<BeerTile | null>>();
-const getJson = async <T>(name: string): Promise<T> => {
+const getJson = async <T>(name: string, onBytes?: (n: number) => void): Promise<T> => {
   const r = await fetch(`${BASE}data/${name}`, { cache: 'no-cache' });
   if (!r.ok) throw new Error(`Couldn't load today's data (${r.status}). Try again in a minute.`);
-  return r.json() as Promise<T>;
+  if (!onBytes || !r.body) return r.json() as Promise<T>;
+  // Read the body piece by piece so a big file moves the loading bar as it arrives.
+  const reader = r.body.getReader(); const parts: Uint8Array[] = []; let n = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; onBytes(n); }
+  const all = new Uint8Array(n); let at = 0; for (const x of parts) { all.set(x, at); at += x.length; }
+  return JSON.parse(new TextDecoder().decode(all)) as T;
 };
 /** Weed data for your city only (weed.json = San Diego, weed-nyc.json = New York, weed-la.json, weed-sf.json). */
 const weed = () => {
@@ -53,7 +58,7 @@ const weed = () => {
 /** Which map squares have data, and the freshness line. A few KB: the phone reads this first. */
 const beerIndex = () => (indexP ??= getJson<TileIndex<RefreshStatus>>(TILE_INDEX).catch((e) => { indexP = null; throw e; }));
 /** One square, downloaded once per visit. A square that fails to load is skipped (and tried again next time). */
-const loadTile = (id: string) => tileP.get(id) ?? tileP.set(id, getJson<BeerTile>(tileFile(id)).catch(() => { tileP.delete(id); return null; })).get(id)!;
+const loadTile = (id: string, onBytes?: (n: number) => void) => tileP.get(id) ?? tileP.set(id, getJson<BeerTile>(tileFile(id), onBytes).catch(() => { tileP.delete(id); return null; })).get(id)!;
 // Back after a while: forget today's downloads and tell the pages to load again (an unchanged file costs a tiny check).
 // Places saved from the map stay. Offline, what is on screen stays as it is.
 if (typeof document !== 'undefined') {
@@ -229,7 +234,7 @@ export const staticApi = {
       try {
       const hoursReady = ensureHoursLibrary(); // its own file, downloads beside the places; must be here before ranking
       const idx = await beerIndex();
-      loadProgress.to(0.25);
+      loadProgress.part('index', 1);
       const lat = Number.isFinite(q.lat) ? q.lat : located().lat, lng = Number.isFinite(q.lng) ? q.lng : located().lng;
       // The squares around you that exist in the daily data (nearest first), read in parallel.
       const dist = (id: string) => { const b = tileBounds(id); return haversineMiles(lat, lng, (b.south + b.north) / 2, (b.west + b.east) / 2); };
@@ -238,13 +243,20 @@ export const staticApi = {
       // Other people's reports for the squares around you (only when shared reports are switched on; never holds up the search).
       const around = tilesForCircle(lat, lng, Math.min(q.maxMiles ?? 10, 25)).sort((a, b) => dist(a) - dist(b)).slice(0, MAX_TILES);
       const [tiles, loading, shared] = await Promise.all([
-        (() => { let done = 0; return Promise.all(wanted.map((id) => loadTile(id).then((t) => { loadProgress.to(0.25 + 0.55 * (++done / wanted.length)); return t; }))); })(),
+        (() => {
+          // Bytes, not squares: one big square (Midtown Manhattan) is most of the wait. Squares already downloaded count as done.
+          const size = (id: string) => idx.sizes?.[id] ?? 150_000;
+          const total = wanted.reduce((n, id) => n + (tileP.has(id) ? 0 : size(id)), 0) || 1;
+          const got = new Map<string, number>();
+          const move = () => loadProgress.part('tiles', ([...got.values()].reduce((a, b) => a + b, 0) / total));
+          return Promise.all(wanted.map((id) => loadTile(id, tileP.has(id) ? undefined : (n) => { got.set(id, Math.min(n, size(id))); move(); }).then((t) => { got.set(id, size(id)); move(); return t; })));
+        })(),
         // Places come from OpenStreetMap only when your search reaches outside what the daily data covers.
-        ensureArea(idx.venues > 0 ? idx.areas : [], lat, lng, q.maxMiles ?? 10), // an empty daily file = load places in the browser
-        reportsEnabled ? fetchNearbyReports(around) : Promise.resolve([] as BeerPrice[]),
+        ensureArea(idx.venues > 0 ? idx.areas : [], lat, lng, q.maxMiles ?? 10).then((x) => { loadProgress.part('area', 1); return x; }), // an empty daily file = load places in the browser
+        (reportsEnabled ? fetchNearbyReports(around) : Promise.resolve([] as BeerPrice[])).then((x) => { loadProgress.part('reports', 1); return x; }),
       ]);
-      loadProgress.to(0.85);
-      await hoursReady.catch(() => {}); // if it cannot load, unusual hours show as unknown rather than open or closed
+      await hoursReady.catch(() => {});
+      loadProgress.part('hours', 1); // if it cannot load, unusual hours show as unknown rather than open or closed
       const have = tiles.filter((t): t is BeerTile => !!t);
       const byId = new Map(have.flatMap((t) => t.venues).map((v) => [v.id, v]));
       for (const a of areas) for (const v of a.venues) if (!byId.has(v.id)) byId.set(v.id, v);

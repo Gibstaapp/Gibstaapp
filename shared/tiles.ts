@@ -51,6 +51,8 @@ export interface TileIndex<S = unknown> {
   builtAt: string;
   /** Every square that has a file (squares with no place in them have none). */
   tiles: string[];
+  /** Size of each square's file in bytes (as the phone reads it, after unzipping), so a loading bar can follow real bytes. Older files have none. */
+  sizes?: Record<string, number>;
   /** Circles whose places are all in the data. Search inside one and no map server is needed; outside, OpenStreetMap fills in. */
   areas: { lat: number; lng: number; miles: number }[];
   venues: number;
