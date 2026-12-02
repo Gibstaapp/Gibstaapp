@@ -70,7 +70,7 @@ export function isNotBeer(item: string, snippet = ''): boolean {
   if (SPIRIT_BRAND.test(name) || NO_ALCOHOL_NAME.test(name)) return true;
   // A size line or a heading read as an item name ("12 oz can", "(16 oz can) 7.1 ABV Queens, NY", "Draft Beer Price", "IPA and Golden Ale flavors"):
   // the real beer is on the next line, so this price has no beer to belong to.
-  if (/^\(?\s*\d+(?:\.\d+)?\s*(?:oz|ounce|ml|cl)\s*(?:cans?|bottles?|btls?|draft|draught)\b/i.test(name) ||/\b(?:prices?|flavou?rs?)\s*$/i.test(name)) return true;
+  if (/^\(?\s*\d+(?:\.\d+)?\s*(?:oz|ounce|ml|cl)\s*(?:cans?|bottles?|btls?|draft|draught)\b/i.test(name) || /^(?:(?:draft|draught|regular|sale|beer)\s+)*prices?:?$/i.test(name) || /\bflavou?rs?\s*$/i.test(name)) return true;
   // A vintage year on a name that says no beer style is a wine ("Nero d'Avola Sicilia 2020").
   if (VINTAGE.test(name) && !BEER_STYLE.test(name)) return true;
   if (WINE_COLOUR.test(name) || NEVER.test(name) || FREE_AT_END.test(name) || GREEK_OTHER.test(plain(name))) return true;
