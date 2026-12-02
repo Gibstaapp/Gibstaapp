@@ -108,6 +108,7 @@ Two developers each work with their own Claude Code on this repo. Use a branch +
 - **Night window** (`alcoholOpenState`, `server/src/beer/alcohol-hours.ts`): no-sale hours also close places with unknown hours. Tests: `alcohol-hours.test.ts`. Don't loosen without checking "Open now" at 2:45 AM in San Diego.
 - **Not beer** (`not-beer.ts`): audit of live data found 0 false rejections. Add words; don't remove. Check any change against real prices (`isNotBeer` over `data/beer.json`).
 - **"$N off" is a discount** (`parsePrices`, `offRe` in `extract.ts`). Keep.
+- **Weed list shows every shop** (`capKeepingStores`, `pricing/engine.ts`): the 200-item cap keeps each shop's best 3 items first, then the cheapest overall. A plain `slice(0, 200)` hid 36 of 53 shops (March and Ash) in the flower list. Keep it if you touch `limit`. Test: `cap-stores.test.ts`.
 - **Hours parsing** (`text-hours.ts`, `site-hours.ts`) and **happy-hour days** (`parseDays`): fixed from real pages; run `npm run audit` before and after edits.
 - **Compass** (`web/src/compass/`): works, don't touch.
 - **Loading bar** (`loadProgress.ts`): weighted parts, no jumps; keep monotonic.
