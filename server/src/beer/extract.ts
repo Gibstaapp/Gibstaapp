@@ -61,7 +61,7 @@ export function parseTimeRange(text: string): { start: string; end: string } | n
 }
 
 /** parseTimeRange, plus where in the text the range ends (so days can be read from before it only). */
-function timeRangeAt(text: string): { start: string; end: string; endsAt: number } | null {
+function timeRangeAt(text: string): { start: string; end: string; endsAt: number; from: number } | null {
   const re = /(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*(?:-|–|—|to|until|til|'til|till)\s*(?:(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?|(close|closing))/i;
   const m = re.exec(text);
   if (!m) return null;
@@ -76,7 +76,7 @@ function timeRangeAt(text: string): { start: string; end: string; endsAt: number
   // Sanity: happy hours start between 10am and 11pm (or late-night reverse happy hours)
   const sh = +start.slice(0, 2);
   if (sh < 10 && sh > 2) return null;
-  return { start, end, endsAt: m.index + m[0].length };
+  return { start, end, endsAt: m.index + m[0].length, from: m.index };
 }
 
 /**
@@ -268,13 +268,20 @@ export function extractHappyHour(pageText: string): { windows: FoundWindow[]; pr
     if (stop) after = after.slice(0, m[0].length + 2 + stop.index);
     // "Wednesday December 2nd  HAPPY HOUR ... 12:00 PM - 10:00 PM": an entry in an events calendar for one date, not a weekly window.
     if (new RegExp(String.raw`\b${DAY}\W+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?\W{0,6}$`, 'i').test(text.slice(Math.max(0, at - 40), at))) continue;
-    const tr = timeRangeAt(after);
+    let tr = timeRangeAt(after);
+    // "Happy Hour Sunday-Thursday! Live DJ Fridays and Saturdays 9pm-2am": a sentence or an event sits between the words and the time,
+    // so the time belongs to the event, not to the happy hour (U31 showed a 9 PM - 2 AM happy hour). No time is better than a wrong one.
+    if (tr && /[!?]|\.\s|\b(?:live|dj|djs|music|trivia|karaoke|bingo|bands?|events?|comedy|open mic|doors)\b/i.test(after.slice(m[0].length, tr.from))) tr = null;
     const time = tr ? { start: tr.start, end: tr.end } : null;
     // Days: up to the end of the time range first ("Happy Hour Mon-Fri 3-6pm"), then just before the words ("Monday Happy Hour |
     // 4-6PM": the next heading's day, "Tuesday", comes after the time and is not this window's), then after the time ("3-6pm Mon-Fri").
     const beforeTime = tr ? after.slice(0, tr.endsAt) : after;
     const afterTime = tr ? after.slice(tr.endsAt).split(/happy\s*hour/i)[0].slice(0, 40) : '';
-    const days = parseDays(beforeTime) ?? parseDays(text.slice(Math.max(0, at - 40), at)) ?? (tr ? parseDays(afterTime) : null) ?? []; // [] = days not listed
+    // The days just before the words belong to this window only when they head it ("Monday Happy Hour | 4-6PM"). After a time or "Closed"
+    // they close an opening-hours table ("5pm - close  Sunday to Wednesday | Closed  Happy Hour 5-7pm"): those are other days, not these.
+    const pre = text.slice(Math.max(0, at - 40), at);
+    const preDays = /\d\s*(?:a\.?m\.?|p\.?m\.?)\s*[•|·]|\bclosed?\b|\bhours?\b/i.test(pre) ? null : parseDays(pre);
+    const days = parseDays(beforeTime) ?? preDays ?? (tr ? parseDays(afterTime) : null) ?? []; // [] = days not listed
     if (time && !windows.some((w) => w.start === time.start && w.end === time.end && w.days.join() === days.join())) {
       windows.push({ ...time, days, text: squish(chunk) });
     }

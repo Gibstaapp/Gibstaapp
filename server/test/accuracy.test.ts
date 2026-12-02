@@ -385,3 +385,22 @@ describe('weekly line-up pages: the day is a heading above the price', () => {
     expect(found(['Monday', 'a', 'b', 'c', 'd', 'e', '$5 drafts'].join('\n'))).toEqual([]);
   });
 });
+
+describe('happy-hour days and times seen wrong in a sample of the live data', () => {
+  it('days that close an opening-hours table are not the happy hour\'s days (Ms. Yoo was shown on its closed days)', () => {
+    const w = extractHappyHour('Opening Hours Thursday | 5:00pm – midnight Friday & Saturday | 5:00pm – close Sunday to Wednesday | Closed Happy Hour 5:00pm - 7:00pm Special Days Closed').windows;
+    expect(w).toHaveLength(1);
+    expect(w[0]).toMatchObject({ start: '17:00', end: '19:00', days: [] });
+  });
+  it('days after the time still count when the happy hour lists them there (Belltown Pub: Sunday to Thursday)', () => {
+    const w = extractHappyHour('HOURS OF OPERATION: 11:00am – 2:00am • Monday – Friday 9:00am – 2:00am • Saturday and Sunday HAPPY HOURS: 4:00pm – 6:30pm & 10:00pm – 1:00am • Sunday – Thursday 4:00pm – 6:30pm • Friday & Saturday').windows;
+    expect(w[0]).toMatchObject({ start: '16:00', end: '18:30', days: [0, 1, 2, 3, 4] });
+  });
+  it('a time that belongs to a nearby event is not the happy hour\'s time (U31: Live DJ Fridays and Saturdays 9pm-2am)', () => {
+    expect(extractHappyHour('u31sd Happy Hour Sunday-Thursday! Live DJ Fridays and Saturdays 9pm-2am Rack em up and let the games begin').windows).toEqual([]);
+  });
+  it('headings still work: "Monday Happy Hour | 4-6PM" and "Happy Hour Mon-Fri 3-6pm"', () => {
+    expect(extractHappyHour('Monday Happy Hour | 4-6PM $5 drafts').windows[0]).toMatchObject({ days: [1], start: '16:00', end: '18:00' });
+    expect(extractHappyHour('Happy Hour Mon-Fri 3-6pm $5 drafts').windows[0]).toMatchObject({ days: [1, 2, 3, 4, 5], start: '15:00', end: '18:00' });
+  });
+});

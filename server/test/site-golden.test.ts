@@ -49,7 +49,7 @@ describe('the website crawler on four real bars (recorded pages)', () => {
     const got = await crawlFromFixtures();
     const earls = got.prices.filter((p: { venueId: string; category?: string }) => p.venueId === 'osm:node/9001' && p.category !== 'food');
     expect(earls.length).toBeGreaterThanOrEqual(15);
-    expect(got.happyHours.some((h: { venueId: string }) => h.venueId === 'osm:node/9001')).toBe(true);
+    expect(got.happyHours.some((h: { venueId: string }) => h.venueId === 'osm:node/9001')).toBe(false); // was a bogus 1 PM - 12 AM window read off the opening hours
   });
 });
 

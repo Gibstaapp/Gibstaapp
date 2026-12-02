@@ -38,3 +38,8 @@ describe('cocktails and offer lines seen in the first overnight run', () => {
   it.each(['Mink Julep', 'Bottomless Bloody Marys*', 'BEACHCOMBER —', 'VOLCANO —', 'Make it a Pitcher for'])('%s is not a beer', (n) => { expect(isNotBeer(n)).toBe(true); });
   it.each(['Hazy IPA', 'Mint Julep Sour Ale', 'Pilsner - 16oz', 'Bloody Mary Gose'])('%s stays a beer', (n) => { expect(isNotBeer(n)).toBe(false); });
 });
+
+describe('sparkling wine, rosé, juice and cocktails found in a sample of the live data (the accented "é" and plurals broke \b)', () => {
+  it.each(['Brotte 2025 Tavel Rosé / Southern Rhône', 'Wycliffe Brut, France', 'Cava Brut', 'Brut', 'Opera Prima Brut CA', 'Mouillard Crémant de Bourgogne Brut 2024', 'Berlucchi 61 Franciacorta Extra Brut', 'JUICES', 'Mojitos', 'Gin & Lychee', 'German Gilabert Rosé Cava', 'Kendall Jackson Brut Cuvee'])('%s is not a beer', (n) => { expect(isNotBeer(n)).toBe(true); });
+  it.each(['Brut IPA', 'Rum Barrel Porter', 'Kronenbourg 1664 Blanc', 'Alhambra Reserva 1925', 'Ginger Wheat Ale', 'Rosé Gose', 'Guinness Stout'])('%s stays a beer', (n) => { expect(isNotBeer(n)).toBe(false); });
+});
