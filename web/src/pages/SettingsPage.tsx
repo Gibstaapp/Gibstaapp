@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { UserProfile } from '@gib/shared';
 import { api, serverUrl, STATIC, type StoreRow } from '../api.ts';
 import ProfileForm from '../components/ProfileForm.tsx';
+import { AgeAndPrivacy } from '../components/PrivacyNote.tsx';
 
 const randomTopic = () => `gibstaapp-${crypto.getRandomValues(new Uint32Array(2)).join('').slice(0, 14)}`;
 
@@ -102,6 +103,7 @@ export default function SettingsPage({ profile, onProfile, onChangeServer, accen
         <p className="text-sm text-zinc-400 mt-2">Server: <span className="font-mono text-xs">{serverUrl() || location.origin}</span></p>
         <button onClick={onChangeServer} className="mt-2 rounded-lg bg-zinc-800 px-3 py-2 text-xs">Change server address</button>
       </section>}
+      <AgeAndPrivacy className="pt-2" />
     </div>
   );
 }
