@@ -13,7 +13,7 @@ import { ensureHoursLibrary } from '../../server/src/hours.ts';
 import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
 import { AREAS, WEED_FILES, localRules, regionOf, reportCategory, reportProblem, type WeedCityId } from '@gib/shared';
 import { getHere, NEW_PLACE_EVENT } from './here.ts';
-import { loadCachedAreas, saveCachedArea } from './areaCache.ts';
+import { loadCachedAreas, rememberSeenTiles, saveCachedArea } from './areaCache.ts';
 import { edgeEnabled, firstTiles, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
 import { collapseTwins, withoutOvertureTwins } from '../../server/src/beer/overture.ts';
 import { pricingEnabled, pricingSnapshot, startPricing } from './pricesApi.ts';
@@ -269,6 +269,7 @@ export const staticApi = {
       await hoursReady.catch(() => {});
       loadProgress.part('hours', 1); // if it cannot load, unusual hours show as unknown rather than open or closed
       const have = tiles.filter((t): t is BeerTile => !!t);
+      rememberSeenTiles(wanted.flatMap((id, i) => (tiles[i] ? [{ id, places: tiles[i]!.venues.length }] : [])));
       const byId = new Map(have.flatMap((t) => t.venues).map((v) => [v.id, v]));
       for (const a of areas) for (const v of a.venues) if (!byId.has(v.id)) byId.set(v.id, v);
       for (const v of edgeById.values()) if (!byId.has(v.id)) byId.set(v.id, v);

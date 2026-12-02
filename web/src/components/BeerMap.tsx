@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup, Rectangle, useMap, useMapEvents } from 'react-leaflet';
 import { fmtDistance, type RankedVenue } from '@gib/shared';
 import { tileBounds } from '../../../shared/tiles.ts';
-import { listCachedTiles, STALE_MS } from '../areaCache.ts';
+import { listAllSeenTiles, SEEN_EVENT, STALE_MS } from '../areaCache.ts';
 import { PLACES_MORE_EVENT } from '../placesApi.ts';
 import { haversine } from '../geo.ts';
 import { OpenBadge, openText } from './Place.tsx';
@@ -46,10 +46,11 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
   const searched = `${searchedAt.lat.toFixed(2)},${searchedAt.lng.toFixed(2)}`;
   useEffect(() => {
     let live = true;
-    const read = () => { listCachedTiles().then((t) => { if (live) setSaved(t); }); };
+    const read = () => { listAllSeenTiles().then((t) => { if (live) setSaved(t); }); };
     read();
     window.addEventListener(PLACES_MORE_EVENT, read);
-    return () => { live = false; window.removeEventListener(PLACES_MORE_EVENT, read); };
+    window.addEventListener(SEEN_EVENT, read);
+    return () => { live = false; window.removeEventListener(PLACES_MORE_EVENT, read); window.removeEventListener(SEEN_EVENT, read); };
   }, [searched]);
   const [detent, setDetent] = useState<Detent>('peek');
   const [flyTo, setFlyTo] = useState<{ lat: number; lng: number; n: number } | null>(null);

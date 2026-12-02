@@ -125,3 +125,26 @@ export async function saveCachedTiles(rows: CachedTile[]): Promise<void> {
     } catch { resolve(); }
   });
 }
+
+// Squares of the daily data (San Diego, New York, Athens...) you have opened. They are read from the site's own files, not saved in the
+// database above, so the map's "saved squares" overlay would not know them after a reload. This small list (ids and counts only) fills that in.
+const SEEN_KEY = 'gib.seenTiles';
+/** Fired after new squares are remembered, so an open map redraws its saved squares. */
+export const SEEN_EVENT = 'gib-seen-tiles';
+type Seen = Record<string, { at: number; places: number }>;
+const readSeen = (): Seen => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Seen; } catch { return {}; } };
+export function rememberSeenTiles(rows: { id: string; places: number }[], now = Date.now()): void {
+  try {
+    const seen = readSeen();
+    for (const r of rows) seen[r.id] = { at: now, places: r.places };
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+    window.dispatchEvent(new Event(SEEN_EVENT));
+  } catch { /* private mode / full: the overlay just shows fewer squares */ }
+}
+/** Everything this phone has looked at: the saved squares plus the daily-data squares seen. */
+export async function listAllSeenTiles(now = Date.now()): Promise<{ id: string; ageMs: number; places: number }[]> {
+  const saved = await listCachedTiles(now);
+  const have = new Set(saved.map((t) => t.id));
+  const seen = Object.entries(readSeen()).filter(([id, s]) => !have.has(id) && now - s.at < MAX_AGE_MS).map(([id, s]) => ({ id, ageMs: now - s.at, places: s.places }));
+  return [...saved, ...seen];
+}
