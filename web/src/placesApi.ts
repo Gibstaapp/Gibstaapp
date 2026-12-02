@@ -44,6 +44,18 @@ export interface PlacesResult {
   fromNetwork: boolean;
 }
 
+/** The nearest squares, answered as soon as there is something to show. See firstTiles. */
+export interface FirstResult extends PlacesResult {
+  /** Squares still being asked for. */
+  loading: string[];
+  /** Resolves when every one of these squares has been answered or given up on. */
+  done: Promise<void>;
+}
+/** A square that could not be got is not asked for again this soon: the searches that follow must not wait for it again. */
+export const GIVE_UP_MS = 60_000;
+/** ...but it is still asked for quietly this many more times, so it appears without anybody having to search again. */
+const LATE_TRIES = 3;
+
 interface Tile { venues: BeerVenue[]; fetchedAt: number }
 const validVenue = (v: unknown): v is BeerVenue => !!v && typeof v === 'object' && typeof (v as BeerVenue).id === 'string' && Number.isFinite((v as BeerVenue).lat) && Number.isFinite((v as BeerVenue).lng) && typeof (v as BeerVenue).name === 'string';
 
@@ -129,7 +141,81 @@ export function makePlaces(deps: PlacesDeps) {
     return { venues: wanted.flatMap((id) => memory.get(id)?.venues ?? []), pending, failed, fromNetwork };
   }
 
-  return { tilesVenues };
+  /** One request job per square, shared by every search that wants it. */
+  const jobs = new Map<string, Promise<PlacesResult>>();
+  const gaveUp = new Map<string, { at: number; result: PlacesResult }>();
+  const announced = new WeakSet<Promise<PlacesResult>>();
+
+  function oneTile(id: string): Promise<PlacesResult> {
+    const running = jobs.get(id);
+    if (running) return running;
+    const old = gaveUp.get(id);
+    if (old && !memory.has(id) && deps.now() - old.at < GIVE_UP_MS) return Promise.resolve(old.result);
+    const job = tilesVenues([id])
+      .catch((): PlacesResult => ({ venues: [], pending: [id], failed: true, fromNetwork: true }))
+      .then((r) => { if (r.pending.length) gaveUp.set(id, { at: deps.now(), result: r }); else gaveUp.delete(id); return r; })
+      .finally(() => jobs.delete(id));
+    jobs.set(id, job);
+    return job;
+  }
+
+  const late = new Set<string>();
+  /** Keep asking, behind the page, for a square the Worker was still filling. */
+  async function tryLater(id: string, onMore: () => void): Promise<void> {
+    if (late.has(id)) return;
+    late.add(id);
+    try {
+      for (let i = 0; i < LATE_TRIES; i++) {
+        await deps.sleep(RETRY_PENDING_MS);
+        const r = await tilesVenues([id]);
+        if (r.failed) return;
+        if (!r.pending.length) { gaveUp.delete(id); onMore(); return; }
+        gaveUp.set(id, { at: deps.now(), result: r });
+      }
+    } catch { /* the next search asks again */ } finally { late.delete(id); }
+  }
+
+  /**
+   * The nearest squares, each asked for on its own: resolves as soon as ONE of them has places (or all have answered), so a
+   * new area shows something without waiting for its slowest square. `onMore` is called when a square that was still
+   * loading at that moment is answered, so the page can search again.
+   */
+  async function firstTiles(ids: string[], onMore: () => void): Promise<FirstResult> {
+    const wanted = [...new Set(ids)];
+    const got = new Map<string, PlacesResult>();
+    // Squares this phone already has are answered before any waiting. Left to race the others they would be counted as
+    // "still loading", announce themselves a moment later, and start a search that does the same again, forever.
+    const saved = await deps.cache.load(wanted.filter((id) => !memory.has(id))).catch(() => [] as CachedTile[]);
+    for (const t of saved) memory.set(t.id, { venues: t.venues, fetchedAt: t.fetchedAt });
+    await Promise.all(wanted.filter((id) => memory.has(id)).map(async (id) => { got.set(id, await tilesVenues([id])); }));
+    const asked = wanted.filter((id) => !got.has(id)).map((id) => ({ id, job: oneTile(id) }));
+    let ready!: () => void;
+    const first = new Promise<void>((resolve) => { ready = resolve; });
+    const done = Promise.all(asked.map(({ id, job }) => job.then((r) => {
+      got.set(id, r);
+      if (r.venues.length) ready();
+      if (r.pending.length && !r.failed) void tryLater(id, onMore);
+    }))).then(() => {});
+    if ([...got.values()].some((r) => r.venues.length)) ready();
+    await Promise.race([first, done]);
+    const loading: string[] = [];
+    for (const { id, job } of asked) {
+      if (got.has(id)) continue;
+      loading.push(id);
+      if (!announced.has(job)) { announced.add(job); void job.then(() => onMore()); }
+    }
+    const have = wanted.flatMap((id) => got.get(id) ?? []);
+    return {
+      venues: have.flatMap((r) => r.venues),
+      pending: have.flatMap((r) => r.pending),
+      failed: !loading.length && have.length > 0 && have.every((r) => r.failed),
+      fromNetwork: loading.length > 0 || have.some((r) => r.fromNetwork),
+      loading,
+      done,
+    };
+  }
+
+  return { tilesVenues, firstTiles };
 }
 
 const real = makePlaces({
@@ -142,3 +228,4 @@ const real = makePlaces({
 
 /** Places in these map squares: from this phone, else from the edge cache. See PlacesResult. */
 export const tilesVenues = real.tilesVenues;
+export const firstTiles = real.firstTiles;
