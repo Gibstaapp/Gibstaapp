@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractTextHours, hoursNextToAddress, pageHours } from '../src/beer/text-hours.ts';
+import { addressConflict, extractTextHours, hoursNextToAddress, pageHours } from '../src/beer/text-hours.ts';
 
 // Real page text from live sites (Dec 1 2026): bars that print their hours as plain words.
 describe('plain-text hours blocks', () => {
@@ -189,5 +189,62 @@ describe('a happy-hour line is not opening hours (Whistle Stop)', () => {
   it('but a week of hours that follows a happy-hour line with its own times is still read (Majorette)', () => {
     expect(extractTextHours('KITCHEN OPEN OPEN - 9PM HAPPY HOUR TUESDAY - FRIDAY 3PM - 5PM MONDAY: CLOSED TUESDAY-THURSDAY : 3PM – 11PM FRIDAY–SATURDAY: 3PM – 12AM SUNDAY: 1PM - 9PM Get Directions'))
       .toBe('Tu 15:00-23:00; We 15:00-23:00; Th 15:00-23:00; Fr 15:00-24:00; Sa 15:00-24:00; Su 13:00-21:00');
+  });
+});
+
+// A site's hours replace the map's, so hours from a page about another address must never be used (found Dec 2 on real pages).
+describe('hours from a page about another address are dropped', () => {
+  const kennedys = '<html><body>El Centro 1239 Adams Ave. El Centro, CA 92243 Hours Sunday to Wednesday, 8 am to 8 pm Thursday to Saturday, 8 am to 8:30 pm Yuma 380 E 16th St. Yuma, AZ 85364 Hours Monday to Sunday, 9 am to 7 pm</body></html>';
+  it('Kennedy\'s Karne in Escondido is not El Centro or Yuma', () => {
+    expect(pageHours(kennedys, { address: '1760 East Valley Parkway, Escondido' })).toBeNull();
+  });
+  it('but the El Centro store gets its own hours', () => {
+    expect(pageHours(kennedys, { address: '1239 Adams Avenue' })).toBe('Mo 08:00-20:00; Tu 08:00-20:00; We 08:00-20:00; Th 08:00-20:30; Fr 08:00-20:30; Sa 08:00-20:30; Su 08:00-20:00');
+  });
+  const crafted = '<html><body>Hours Business Hours Mon - Fri 5:30 AM - 10:00 PM Sat 6:00 AM - 10:00 PM Sun 6:00 AM - 9:00 PM Delivery Hours Mon - Sat 7:00 AM - 8:00 PM Contact Us (760) 489-2665 615 West El Norte Parkway, Escondido, CA 92026</body></html>';
+  it('a footer naming another branch rejects the hours (Crafted Selections @ Bancroft)', () => {
+    expect(pageHours(crafted, { address: '3504 Bancroft Dr' })).toBeNull();
+  });
+  it('the branch the footer names keeps them', () => {
+    expect(pageHours(crafted, { address: '615 W El Norte Pkwy' })).toBe('Mo 05:30-22:00; Tu 05:30-22:00; We 05:30-22:00; Th 05:30-22:00; Fr 05:30-22:00; Sa 06:00-22:00; Su 06:00-21:00');
+  });
+  it('a page that prints no street address is not judged', () => {
+    expect(pageHours('<html><body>Hours Monday-Thursday 4:00 PM - 9:00 PM Friday 4:00 PM - 10:00 PM Saturday 11:30 AM - 10:00 PM Sunday 11:30 AM - 9:00 PM</body></html>', { address: '3504 Bancroft Dr' })).not.toBeNull();
+  });
+  it('a place with no street number on a page that lists two addresses is ambiguous', () => {
+    expect(addressConflict('A 100 Main St and B 200 Oak Ave', 'Escondido')).toBe(true);
+    expect(addressConflict('Only 100 Main St', 'Escondido')).toBe(false);
+  });
+  it('"East Valley Parkway" matches "1760 E Valley Pkwy"', () => {
+    expect(addressConflict('Visit 1760 E Valley Pkwy today', '1760 East Valley Parkway, Escondido')).toBe(false);
+  });
+  it('opening times are not street addresses', () => {
+    expect(addressConflict('Open 11 am to 9 pm Place your order Mon 10 am Dr', '3504 Bancroft Dr')).toBe(false);
+  });
+});
+
+describe('addressConflict: same street, wrong house number in the map data (Beach Shack)', () => {
+  const page = 'Hotel del Coronado 1500 Orange Ave. Beach Shack at 1277 R.H. Dana Place Hours Fri & Sat, 11am - 6pm';
+  it('accepts a single address on the place\'s street', () => {
+    expect(addressConflict(page, '12 RH Dana Pl')).toBe(false);
+  });
+  it('rejects when the page has several addresses on the street and none is ours', () => {
+    expect(addressConflict('A 1234 Main St and B 5600 Main St', '800 Main St')).toBe(true);
+    expect(addressConflict('A 1234 Main St and B 5600 Main St', '5600 Main St')).toBe(false);
+  });
+});
+
+describe('addressConflict: the same address spelled differently is not a conflict (audit, Dec 2)', () => {
+  it.each([
+    ['1108 NW 52nd St and 6704 NE 181st St', '1108 Northwest 52nd Street, Seattle'],
+    ['Visit us at 2830 NW Market St', '2830 Northwest Market Street, Seattle'],
+    ['14679 NE 95th St', '14679 Northeast 95th Street, Redmond'],
+    ['Find us: 258 Third Avenue', '258 3rd Avenue'],
+  ])('%s vs %s', (text, address) => { expect(addressConflict(text, address)).toBe(false); });
+  it('one address written two ways is still one address', () => {
+    expect(addressConflict('3815 30th St ... 3815 30th Street', undefined)).toBe(false);
+  });
+  it('another branch\'s address still conflicts (Uli\'s at Pike Place vs Rainier Ave)', () => {
+    expect(addressConflict('Uli\'s Famous Sausage 843 Rainier Ave S', '1511 Pike Place, Seattle')).toBe(true);
   });
 });

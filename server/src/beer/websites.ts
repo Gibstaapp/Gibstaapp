@@ -150,7 +150,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         if (!front) { unreachable++; continue; }
         if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, htmlToText(front), v.website)) { wrongSite++; continue; }
         const shop: [string, string][] = [[v.website!, front]];
-        const more = siteLinks(front, v.website!, 80, 2).filter((u) => /contact|location|hours|visit|find-?us|about|store-?info/i.test(u)).slice(0, 2);
+        const more = siteLinks(front, v.website!, 80, 2).filter((u) => /contact|location|hours|visit|find-?us|about|store-?info/i.test(u) && !otherCityPage(u, regionAt(v).id, v.website, v)).slice(0, 2);
         for (const u of more) { const h = await get(u); if (h) shop.push([u, h]); }
         const storeHours = shop.map(([, h]) => pageHours(h, v)).find((h) => !!h);
         if (storeHours) hours[v.id] = storeHours;

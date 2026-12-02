@@ -171,10 +171,42 @@ export function extractTextHours(text: string, strict7 = false): string | null {
   return null;
 }
 
-/** The hours a page publishes: structured markup first, then a clearly written hours block. */
+const STREET_SUFFIX = String.raw`(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Hwy|Highway|Pkwy|Parkway|Pl|Place|Ct|Court|Cir|Circle|Ter|Terrace|Trl|Trail)`;
+// "1239 Adams Ave", "380 E 16th St", "615 West El Norte Parkway": number, up to four name words, a street suffix.
+const STREET_ADDRESS = new RegExp(String.raw`\b(\d{2,6})\s+((?!(?:am|pm|a\.m|p\.m)\b)(?:\d+(?:st|nd|rd|th)|[A-Za-z][A-Za-z0-9.'’]*)(?:\s+[A-Za-z0-9][A-Za-z0-9.'’]*){0,3}?)\s+${STREET_SUFFIX}\b`, 'gi');
+const DIRECTION = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest']);
+const SUFFIX_WORD = new RegExp(String.raw`^${STREET_SUFFIX}$`, 'i');
+const ORDINAL: Record<string, string> = { first: '1st', second: '2nd', third: '3rd', fourth: '4th', fifth: '5th', sixth: '6th', seventh: '7th', eighth: '8th', ninth: '9th', tenth: '10th' };
+/** The street's own name words ("1108 Northwest 52nd Street" and "1108 NW 52nd St" -> 52nd; "Third" = "3rd"), without directions and suffixes. */
+const streetWords = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => ORDINAL[w] ?? w).filter((w) => !DIRECTION.has(w) && !SUFFIX_WORD.test(w));
+
+/**
+ * True when this page's hours cannot be this place's: the page prints street addresses and none of them is the place's own
+ * (a chain's site showing El Centro and Yuma for the Escondido store; a shop's footer naming another branch). A place with no street
+ * number can't be matched, so a page listing two or more different addresses is ambiguous for it. A page that prints no address at all
+ * is not judged. Wrong hours replace the map's hours (applySiteHours), so this is checked for every source of hours.
+ */
+export function addressConflict(text: string, address?: string): boolean {
+  const flat = text.replace(/\s+/g, ' ');
+  const found = [...flat.matchAll(STREET_ADDRESS)];
+  if (!found.length) return false;
+  const mine = address && /^\s*(\d{1,6})\s+(.+)/.exec(address);
+  const word = mine ? streetWords(mine[2]).find((w) => w.length >= 3) : undefined;
+  // (the same address spelled twice, "30th St" and "30th Street", is one address)
+  if (!mine || !word) return new Set(found.map((m) => `${m[1]} ${streetWords(m[2]).join(' ')}`)).size >= 2;
+  // The place's street has to be on the page. The house number may differ when the page names that street only once (a stored
+  // "12 RH Dana Pl" for a page saying "1277 R.H. Dana Place"); a page with several addresses on that street must have ours.
+  const onStreet = found.filter((m) => streetWords(m[2]).includes(word));
+  if (!onStreet.length) return true;
+  return !(onStreet.some((m) => m[1] === mine[1]) || new Set(onStreet.map((m) => m[1])).size === 1);
+}
+
+/** The hours a page publishes: structured markup first, then a clearly written hours block. Nothing when the page is about another address. */
 export function pageHours(html: string, venue?: { address?: string }): string | null {
   const text = htmlToText(html);
-  return extractSiteHours(html) ?? extractTextHours(text) ?? (venue?.address ? hoursNextToAddress(text, venue.address) : null);
+  const got = extractSiteHours(html) ?? extractTextHours(text) ?? (venue?.address ? hoursNextToAddress(text, venue.address) : null);
+  if (got && venue && addressConflict(text, venue.address)) return null;
+  return got;
 }
 
 /**
