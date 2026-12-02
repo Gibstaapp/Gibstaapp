@@ -289,6 +289,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
 
       {list && list.length > 0 && view === 'compass' && (
         <Compass fix={fix} target={target} side="beer" locationError={locError} onRetryLocation={retry}
+          afterCheckIn={current && current.prices.length === 0 ? <QuickPrice key={current.venue.id} venue={current.venue} onDone={async () => { await refreshDetail(current.venue.id); setDetail(null); }} /> : undefined}
           position={`${idx + 1} of ${list.length}`}
           onPrev={idx > 0 ? () => setIdx(idx - 1) : undefined}
           onNext={idx < list.length - 1 ? () => setIdx(idx + 1) : undefined} />

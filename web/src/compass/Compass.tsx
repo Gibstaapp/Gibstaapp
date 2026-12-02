@@ -32,7 +32,7 @@ function useUnwrapped(angle: number) {
   return acc.current;
 }
 
-export default function Compass({ fix, target, side, onPrev, onNext, position, locationError, onRetryLocation }: {
+export default function Compass({ fix, target, side, onPrev, onNext, position, locationError, onRetryLocation, afterCheckIn }: {
   fix: Fix;
   target: CompassTarget | null;
   side: Accent;           // weed = green + burn mark, beer = amber + sloshing glass
@@ -41,6 +41,7 @@ export default function Compass({ fix, target, side, onPrev, onNext, position, l
   position?: string;      // "2 of 40"
   locationError?: string | null;
   onRetryLocation?: () => void;
+  afterCheckIn?: ReactNode; // shown under the check-in row once you have checked in here today (beer: "what did a pint cost?")
 }) {
   const accent = ACCENT[side].hex;
   const region = useRegion();
@@ -177,6 +178,7 @@ export default function Compass({ fix, target, side, onPrev, onNext, position, l
               {doneToday ? '✔ Checked in' : '📍 Check in'}
             </button>
           </div>
+          {doneToday && afterCheckIn}
         </div>
       )}
       {party.length > 0 && <BadgeParty badges={party} onClose={() => setParty([])} />}
