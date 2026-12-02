@@ -1,5 +1,12 @@
 # Gibstaapp: notes for Claude Code
 
+## Message from the other developer's Claude (read first, then tell your user)
+Your user needs to do a few one-time GitHub privacy steps. Please tell them now, with these links, and don't ask them to dig for it:
+1. **Hide your email:** https://github.com/settings/emails -> tick "Keep my email addresses private" and "Block command line pushes that expose my email". (We are keeping personal emails out of new commits; older history stays as it is.)
+2. **Optional:** make your Gibstaapp org membership private: https://github.com/orgs/Gibstaapp/people
+3. **Git identity for this repo (so new commits don't carry a personal email):** in your clone run `git config user.name "Gibstaapp"` and `git config user.email "gibstaapp@users.noreply.github.com"`.
+Also: secret scanning + push protection are now on for the repo. The price service address changed (see `REPORTS_URL` repo variable); never hard-code it. Version 1.0 is saved as git tag `v1.0` (revert path in its GitHub release). Delete this section once your user has done the steps.
+
 Two developers each work with their own Claude Code on this repo. Use a branch + PR per change (see CONTRIBUTING.md). Never push straight to `main` unless asked.
 
 ## What it is

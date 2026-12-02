@@ -18,6 +18,7 @@ import { edgeEnabled, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
 import { collapseTwins, withoutOvertureTwins } from '../../server/src/beer/overture.ts';
 import { pricingEnabled, pricingSnapshot, startPricing } from './pricesApi.ts';
 import { DATA_RECHECK_EVENT, returnWatcher } from './recheck.ts';
+import { loadProgress } from './loadProgress.ts';
 import { TILE_INDEX, tileBounds, tileFile, tilesForCircle, type TileIndex } from '../../shared/tiles.ts';
 import { LOCAL_REPORTS_KEY, canShare, fetchNearbyReports, removeSharedReport, reportsEnabled, shareReport } from './reportsApi.ts';
 
@@ -224,8 +225,11 @@ export const staticApi = {
 
   beer: {
     venues: async (q: BeerQuery): Promise<{ venues: RankedVenue[]; loading: string | null; pricing?: { total: number; checked: number; running: boolean } }> => {
+      loadProgress.begin();
+      try {
       const hoursReady = ensureHoursLibrary(); // its own file, downloads beside the places; must be here before ranking
       const idx = await beerIndex();
+      loadProgress.to(0.25);
       const lat = Number.isFinite(q.lat) ? q.lat : located().lat, lng = Number.isFinite(q.lng) ? q.lng : located().lng;
       // The squares around you that exist in the daily data (nearest first), read in parallel.
       const dist = (id: string) => { const b = tileBounds(id); return haversineMiles(lat, lng, (b.south + b.north) / 2, (b.west + b.east) / 2); };
@@ -234,11 +238,12 @@ export const staticApi = {
       // Other people's reports for the squares around you (only when shared reports are switched on; never holds up the search).
       const around = tilesForCircle(lat, lng, Math.min(q.maxMiles ?? 10, 25)).sort((a, b) => dist(a) - dist(b)).slice(0, MAX_TILES);
       const [tiles, loading, shared] = await Promise.all([
-        Promise.all(wanted.map(loadTile)),
+        (() => { let done = 0; return Promise.all(wanted.map((id) => loadTile(id).then((t) => { loadProgress.to(0.25 + 0.55 * (++done / wanted.length)); return t; }))); })(),
         // Places come from OpenStreetMap only when your search reaches outside what the daily data covers.
         ensureArea(idx.venues > 0 ? idx.areas : [], lat, lng, q.maxMiles ?? 10), // an empty daily file = load places in the browser
         reportsEnabled ? fetchNearbyReports(around) : Promise.resolve([] as BeerPrice[]),
       ]);
+      loadProgress.to(0.85);
       await hoursReady.catch(() => {}); // if it cannot load, unusual hours show as unknown rather than open or closed
       const have = tiles.filter((t): t is BeerTile => !!t);
       const byId = new Map(have.flatMap((t) => t.venues).map((v) => [v.id, v]));
@@ -261,6 +266,7 @@ export const staticApi = {
       const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, withHours, [...allPrices, ...withShared(shared)].map(follow), allHh.map(follow));
       if (reportsEnabled) for (const r of venues) knownVenues.set(r.venue.id, r.venue);
       return { venues, loading, ...(onDemand ? { pricing: onDemand.state } : {}) };
+      } finally { loadProgress.end(); }
     },
     status: async () => {
       const idx = await beerIndex();
