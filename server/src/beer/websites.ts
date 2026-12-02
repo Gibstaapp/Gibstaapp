@@ -227,7 +227,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (!pdfFailed && !tabsFailed) readIds.push(v.id);
       // Pages -> prices and happy hours: one shared step (site-docs.ts), also used by the Worker that prices new areas.
       const read = readDocs(v, docs, { eur, deep, now });
-      const siteHours = pages.map(([, h]) => pageHours(h)).find((h) => !!h);
+      const siteHours = pages.map(([, h]) => pageHours(h, v)).find((h) => !!h);
       if (siteHours) hours[v.id] = siteHours;
       prices.push(...read.prices);
       happyHours.push(...read.happyHours);

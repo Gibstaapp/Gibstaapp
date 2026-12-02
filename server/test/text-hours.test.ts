@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractTextHours, pageHours } from '../src/beer/text-hours.ts';
+import { extractTextHours, hoursNextToAddress, pageHours } from '../src/beer/text-hours.ts';
 
 // Real page text from live sites (Dec 1 2026): bars that print their hours as plain words.
 describe('plain-text hours blocks', () => {
@@ -127,5 +127,16 @@ describe('menu words are not other places (The Bonnie)', () => {
   it('two real places with their own hours still return nothing', () => {
     const t = 'Ocean Beach Hours Mon-Fri 11am-9pm Sat 10am-10pm Sun 10am-8pm Encinitas Hours Mon-Fri 12pm-8pm Sat 11am-9pm Sun 11am-7pm';
     expect(extractTextHours(t)).toBeNull();
+  });
+});
+
+describe('several locations on one site: the block next to this place\'s own address (Holy Mountain)', () => {
+  const page = 'Interbay Brewery + Taproom 21+ Only 1421 Elliott Ave W Seattle, WA 98119 Get Directions Monday 2pm – 9pm Tuesday 2pm – 9pm Wednesday 2pm – 9pm Thursday 2pm – 9pm Friday 12pm – 10pm Saturday 12pm – 10pm Sunday 12pm – 9pm Phinney Taproom Now Open! 7011 Greenwood Ave N Seattle, WA 98103 Get Directions Monday 4pm – 9pm Tuesday 2pm – 9pm Wednesday 2pm – 9pm Thursday 2pm – 9pm Friday 2pm – 10pm Saturday 12pm – 10pm Sunday 12pm – 9pm';
+  it('each location gets its own hours', () => {
+    expect(hoursNextToAddress(page, '7011 Greenwood Avenue North')).toBe('Mo 16:00-21:00; Tu 14:00-21:00; We 14:00-21:00; Th 14:00-21:00; Fr 14:00-22:00; Sa 12:00-22:00; Su 12:00-21:00');
+    expect(hoursNextToAddress(page, '1421 Elliott Avenue West')).toBe('Mo 14:00-21:00; Tu 14:00-21:00; We 14:00-21:00; Th 14:00-21:00; Fr 12:00-22:00; Sa 12:00-22:00; Su 12:00-21:00');
+  });
+  it('an address that is not on the page gives nothing', () => {
+    expect(hoursNextToAddress(page, '999 Nowhere Street')).toBeNull();
   });
 });

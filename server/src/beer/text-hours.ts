@@ -159,6 +159,24 @@ export function extractTextHours(text: string, strict7 = false): string | null {
 }
 
 /** The hours a page publishes: structured markup first, then a clearly written hours block. */
-export function pageHours(html: string): string | null {
-  return extractSiteHours(html) ?? extractTextHours(htmlToText(html));
+export function pageHours(html: string, venue?: { address?: string }): string | null {
+  const text = htmlToText(html);
+  return extractSiteHours(html) ?? extractTextHours(text) ?? (venue?.address ? hoursNextToAddress(text, venue.address) : null);
+}
+
+/**
+ * A site with several locations ("Interbay ... 1421 Elliott Ave W ... Monday 2pm-9pm ...  Phinney ... 7011 Greenwood Ave N ... Monday 4pm-9pm ...")
+ * is ambiguous on its own, but the block right after this place's own street address is its hours. Needs all seven days (strict) and
+ * stops at the next street address.
+ */
+export function hoursNextToAddress(text: string, address: string): string | null {
+  const a = /^\s*(\d{1,6})\s+(?:[NSEW]\.?\s+)?([A-Za-z0-9']{3,})/.exec(address);
+  if (!a) return null;
+  const flat = text.replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+  const hit = new RegExp(String.raw`\b${a[1]}\s+(?:[NSEW]\.?\s+)?${a[2]}`, 'i').exec(flat);
+  if (!hit) return null;
+  let rest = flat.slice(hit.index + hit[0].length, hit.index + hit[0].length + 700);
+  const next = /\b\d{2,5}\s+(?:[NSEW]\.?\s+)?[A-Z][a-z]+\s+(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Way|Dr|Drive|Pl|Place|Ln|Lane|Hwy)\b/.exec(rest);
+  if (next) rest = rest.slice(0, next.index);
+  return extractTextHours(`Hours ${rest}`, true);
 }
