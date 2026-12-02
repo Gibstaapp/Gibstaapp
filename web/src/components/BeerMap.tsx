@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, CircleMarker, Popup, Rectangle, useMap, useMap
 import { fmtDistance, type RankedVenue } from '@gib/shared';
 import { tileBounds } from '../../../shared/tiles.ts';
 import { listCachedTiles, STALE_MS } from '../areaCache.ts';
+import { PLACES_MORE_EVENT } from '../placesApi.ts';
 import { haversine } from '../geo.ts';
 import { OpenBadge, openText } from './Place.tsx';
 import { money, venueOpen } from '../beerFormat.ts';
@@ -40,7 +41,16 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
   // Map squares saved on this phone (areas you have searched), shown as faint boxes so zooming out shows where you have already looked.
   // Green = saved within a week; amber = older (still used at once, refreshed in the background).
   const [saved, setSaved] = useState<{ id: string; ageMs: number; places: number }[]>([]);
-  useEffect(() => { let live = true; listCachedTiles().then((t) => { if (live) setSaved(t); }); return () => { live = false; }; }, [list]);
+  // Read when the map opens, after a search from here (new squares get saved), and when more places arrive: never on a filter change
+  // (that would re-read every saved square's places each time).
+  const searched = `${searchedAt.lat.toFixed(2)},${searchedAt.lng.toFixed(2)}`;
+  useEffect(() => {
+    let live = true;
+    const read = () => { listCachedTiles().then((t) => { if (live) setSaved(t); }); };
+    read();
+    window.addEventListener(PLACES_MORE_EVENT, read);
+    return () => { live = false; window.removeEventListener(PLACES_MORE_EVENT, read); };
+  }, [searched]);
   const [detent, setDetent] = useState<Detent>('peek');
   const [flyTo, setFlyTo] = useState<{ lat: number; lng: number; n: number } | null>(null);
   const drag = useRef<number | null>(null);
