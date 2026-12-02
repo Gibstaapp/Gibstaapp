@@ -48,3 +48,8 @@ describe('spirits, champagne, vintage wine and alcohol-free items found by the 6
   it.each(['Hair of The Wolf whiskey shot', 'Chandon bottle', 'Heinken 00', "Nero D'avola Sicilia 2020", 'White Lotus Makgeolli', 'Jameson Caskmates IPA Edition', 'Fix Anef', 'Moët & Chandon'])('%s is not a beer', (n) => { expect(isNotBeer(n)).toBe(true); });
   it.each(['Bourbon Barrel Stout', 'Whiskey Barrel Aged Porter', '2023 Imperial Stout', 'Guinness 0.0 Pint'.replace('0.0 ', ''), 'Heineken', 'Founders KBS 2022 Stout'])('%s stays a beer', (n) => { expect(isNotBeer(n)).toBe(false); });
 });
+
+describe('size lines and headings read as item names (60-price audit)', () => {
+  it.each(['12 oz can', '(16 oz can) 7.1 ABV Queens, NY', 'Draft Beer Price', 'IPA and Golden Ale flavors', '16 oz bottle'])('%s is not a beer', (n) => { expect(isNotBeer(n)).toBe(true); });
+  it.each(['Brooklyn Lager Price', 'Peroni Price', '12oz PBR', '16oz Hazy IPA', '12 oz Pilsner', 'Pilsner - 16oz', 'Drafts', 'Stone IPA'])('%s stays a beer', (n) => { expect(isNotBeer(n)).toBe(false); });
+});
