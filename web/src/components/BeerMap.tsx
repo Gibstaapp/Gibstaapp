@@ -27,7 +27,7 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
     return `hsl(${45 - t * 40} 95% ${55 - t * 10}%)`;
   };
   return (
-    <div className="relative h-[calc(100vh-14rem)] m-3 rounded-2xl overflow-hidden border border-zinc-800">
+    <div className="relative isolate h-[calc(100vh-14rem)] m-3 rounded-2xl overflow-hidden border border-zinc-800">
       {moved && !busy && center && (
         <button className="absolute top-3 left-1/2 z-[1000] -translate-x-1/2 rounded-full bg-amber-400 px-4 py-2 text-sm font-semibold text-black shadow-lg" onClick={() => onSearchHere(center)}>
           🔍 Search this area
