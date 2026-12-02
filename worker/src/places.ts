@@ -82,7 +82,7 @@ async function defaultFetchTile(tile: string): Promise<BeerVenue[]> {
 }
 
 // ---- edge cache ----
-const edgeKey = (tile: string) => `https://places-cache.invalid/tile/${tile}`;
+const edgeKey = (tile: string) => `https://places-cache.invalid/v2/tile/${tile}`;
 async function readEdge(cache: CacheLike | null, tile: string): Promise<PlaceTile | null> {
   try {
     const hit = await cache?.match(edgeKey(tile));

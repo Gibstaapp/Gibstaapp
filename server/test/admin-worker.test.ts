@@ -612,7 +612,7 @@ describe('/admin/places drops the data centre\'s cached copy of a square it stor
       const v = venue(7);
       const out = await s.call('/admin/places', { body: { tiles: { [tileOf(v)]: [{ id: v.id, name: v.name, kind: v.kind, lat: v.lat, lng: v.lng, source: 'osm' }] } } });
       expect(await out.json()).toMatchObject({ stored: 1 });
-      expect(deleted).toEqual([`https://places-cache.invalid/tile/${tileOf(v)}`]);
+      expect(deleted).toEqual([`https://places-cache.invalid/v2/tile/${tileOf(v)}`]);
     } finally { delete (globalThis as any).caches; }
   });
 });
