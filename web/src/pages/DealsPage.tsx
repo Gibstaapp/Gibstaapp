@@ -8,7 +8,7 @@ import DealCard from '../components/DealCard.tsx';
 import RefreshBar from '../components/RefreshBar.tsx';
 import MapView from '../components/MapView.tsx';
 import { snapTo, useRegion } from '../region.ts';
-import { ACCENT, Chips, EmptyState, MilesSelect, OpenNowToggle, Segmented, VIEWS, pref, type PlaceView } from '../components/Place.tsx';
+import { ACCENT, Chips, EmptyState, FilterRow, MilesSelect, OpenNowToggle, Segmented, SelectPill, TogglePill, VIEWS, pref, type PlaceView } from '../components/Place.tsx';
 
 const DISTANCES_MI = [5, 10, 15, 20, 30, 50], DISTANCES_KM = [5, 10, 20, 30, 50, 80];
 const CATEGORY_CHIPS = CATEGORIES.map((c) => [c.id, c.label] as const);
@@ -87,16 +87,16 @@ export default function DealsPage({ profile, onProfile, top }: { profile: UserPr
           <RefreshBar onRefreshed={load} statusFn={statusFn} refreshFn={refreshFn} />
         </div>
         <Chips accent="weed" items={CATEGORY_CHIPS} value={category} onChange={setCategory} />
-        <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-sm">
-          <Segmented items={MODES} value={mode} onChange={setMode} />
+        <div className="px-4 pb-2"><Segmented block items={VIEWS} value={view} onChange={(v) => { setCompassStore(undefined); setView(v); }} /></div>
+        <FilterRow>
+          <SelectPill label="Pickup or delivery" value={mode} options={MODES} onChange={setMode} />
           {mode === 'pickup' && <MilesSelect value={maxMiles} choices={choices} onChange={setMaxMiles} />}
-          <OpenNowToggle value={openNow} onChange={setOpenNow} />
-          <label className="flex items-center gap-1 text-zinc-300">
-            <input type="checkbox" checked={onePerStore} onChange={(e) => setOnePerStore(e.target.checked)} /> 1 per store
-          </label>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search brand / strain"
-            className="flex-1 min-w-[8rem] bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1" />
-          <Segmented items={VIEWS} value={view} onChange={(v) => { setCompassStore(undefined); setView(v); }} />
+          <OpenNowToggle accent="weed" value={openNow} onChange={setOpenNow} />
+          <TogglePill accent="weed" value={onePerStore} onChange={setOnePerStore}>1 per store</TogglePill>
+        </FilterRow>
+        <div className="px-4 pb-2">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search brand / strain" aria-label="Search brand or strain"
+            className="w-full h-9 bg-zinc-900 border border-zinc-700 rounded-full px-4 text-base" />
         </div>
       </header>
 

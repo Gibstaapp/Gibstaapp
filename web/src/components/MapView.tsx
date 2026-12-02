@@ -20,7 +20,7 @@ export default function MapView({ items, profile }: { items: PricedItem[]; profi
   };
 
   return (
-    <div className="isolate h-[calc(100vh-13rem)] m-3 rounded-2xl overflow-hidden border border-zinc-800">
+    <div className="isolate h-[calc(100dvh-16rem-env(safe-area-inset-bottom))] m-3 rounded-2xl overflow-hidden border border-zinc-800">
       <MapContainer center={[profile.lat, profile.lng]} zoom={11} className="h-full w-full">
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
