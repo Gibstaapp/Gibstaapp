@@ -602,3 +602,17 @@ describe('admin: storing map squares the PC fetched (seeding)', () => {
     expect((await s.call('/admin/places', { key: 'wrong', body: { tiles: {} } })).status).toBe(403);
   });
 });
+
+describe('/admin/places drops the data centre\'s cached copy of a square it stores (Mammoth showed 8 places for a day)', () => {
+  it('deletes the edge-cache entry of every stored square', async () => {
+    const deleted: string[] = [];
+    (globalThis as any).caches = { default: { match: async () => undefined, put: async () => {}, delete: async (k: string) => { deleted.push(k); return true; } } };
+    try {
+      const s = setup();
+      const v = venue(7);
+      const out = await s.call('/admin/places', { body: { tiles: { [tileOf(v)]: [{ id: v.id, name: v.name, kind: v.kind, lat: v.lat, lng: v.lng, source: 'osm' }] } } });
+      expect(await out.json()).toMatchObject({ stored: 1 });
+      expect(deleted).toEqual([`https://places-cache.invalid/tile/${tileOf(v)}`]);
+    } finally { delete (globalThis as any).caches; }
+  });
+});
