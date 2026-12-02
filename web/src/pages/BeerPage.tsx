@@ -160,6 +160,10 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   // Several searches can be running at once (the home area first, then where the GPS says you are, then a filter change).
   // Only the newest one may show its answer: a slow old one finishing last must not replace it.
   const latestLoad = useRef(0);
+  const searching = useRef(false), searchAgain = useRef(false);
+  const moreRef = useRef(() => {});
+  const idxRef = useRef(0);
+  idxRef.current = idx;
   // The place on screen, so a recheck keeps the compass pointing at it.
   const shownId = useRef<string | undefined>(undefined);
   const keepId = useRef<string | undefined>(undefined);
@@ -168,6 +172,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   const load = useCallback(() => {
     if (!located) return;
     const mine = ++latestLoad.current;
+    searching.current = true;
     setError(null);
     // Moved to another area: the old area's places would be wrong while the new ones load, so say we're looking.
     // A new area picked on the map keeps the map and its markers on screen while it loads; only moving yourself clears them.
@@ -197,14 +202,27 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
           setIdx(Math.max(0, shown.venues.findIndex((x) => x.venue.id === keepId.current))); keepId.current = undefined;
         }
       })
-      .catch((e) => { if (mine === latestLoad.current) { setError(String(e.message ?? e)); setSearchingArea(false); } });
+      .catch((e) => { if (mine === latestLoad.current) { setError(String(e.message ?? e)); setSearchingArea(false); } })
+      .finally(() => {
+        if (mine !== latestLoad.current) return; // a newer search took over
+        searching.current = false;
+        if (searchAgain.current) { searchAgain.current = false; moreRef.current(); }
+      });
   }, [at, area, kind, sort, openNow, maxMiles, withPrices, located, drink]);
   useEffect(load, [load]);
-  // More places arrived in the background (a new area's farther squares): search again, quietly.
-  useEffect(() => {
-    window.addEventListener(PLACES_MORE_EVENT, load);
-    return () => window.removeEventListener(PLACES_MORE_EVENT, load);
+  // More places arrived in the background (a new area's farther squares): search again, quietly. A search still running is
+  // left to finish first: while prices trickle in these come every second or two, and starting over each time would mean no
+  // search ever got to show its list.
+  const more = useCallback(() => {
+    if (searching.current) { searchAgain.current = true; return; }
+    if (idxRef.current > 0) keepId.current = shownId.current; // stay on the place you stepped to
+    load();
   }, [load]);
+  moreRef.current = more;
+  useEffect(() => {
+    window.addEventListener(PLACES_MORE_EVENT, more);
+    return () => window.removeEventListener(PLACES_MORE_EVENT, more);
+  }, [more]);
   // Back after a while: newer prices may be out.
   useEffect(() => {
     const again = () => { keepId.current = shownId.current; load(); };
@@ -218,6 +236,16 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
     setList((cur) => cur?.map((x) => r.venues.find((y) => y.venue.id === x.venue.id) ?? x) ?? null);
     setDetail(r.venues.find((x) => x.venue.id === id) ?? null);
   }, [at, area, kind, sort, maxMiles, drink]);
+
+  // A first visit to a new area can be slow: after a while, say why.
+  const waiting = located && !list && !error;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!waiting) return;
+    const t = setTimeout(() => setSlow(true), 10_000);
+    return () => clearTimeout(t);
+  }, [waiting, at]);
 
   const pointAt = (venueId: string) => {
     const i = list?.findIndex((x) => x.venue.id === venueId) ?? -1;
@@ -265,7 +293,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       </header>
 
       {!located && !error && <LoadBar accent="beer" label="Finding where you are…" />}
-      {located && !list && !error && <LoadBar accent="beer" label={area ? 'Finding beer in this area…' : 'Finding beer near you…'} />}
+      {waiting && <LoadBar accent="beer" label={slow ? 'Still looking. The first visit to a new area can take a couple of minutes…' : area ? 'Finding beer in this area…' : 'Finding beer near you…'} />}
       {searchingArea && list && <LoadBar accent="beer" label="Searching this area…" />}
       {area && (
         <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300">

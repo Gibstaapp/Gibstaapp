@@ -14,7 +14,7 @@ import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
 import { AREAS, WEED_FILES, localRules, regionOf, reportCategory, reportProblem, type WeedCityId } from '@gib/shared';
 import { getHere, NEW_PLACE_EVENT } from './here.ts';
 import { loadCachedAreas, saveCachedArea } from './areaCache.ts';
-import { edgeEnabled, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
+import { edgeEnabled, firstTiles, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
 import { collapseTwins, withoutOvertureTwins } from '../../server/src/beer/overture.ts';
 import { pricingEnabled, pricingSnapshot, startPricing } from './pricesApi.ts';
 import { DATA_RECHECK_EVENT, returnWatcher } from './recheck.ts';
@@ -125,27 +125,38 @@ const edgeById = new Map<string, BeerVenue>();
 /** Most map squares asked for per search (about 15 miles around you), and how many of the nearest are waited for. */
 const MAX_EDGE_TILES = 16;
 const EDGE_FIRST = 3;
+/** Where the latest search was, so the follow-up work of an older one is dropped. */
+let latestEdge = '';
 /** Places around you from the edge cache. null = the edge isn't answering: the caller asks OpenStreetMap itself. */
 async function ensureEdge(lat: number, lng: number, wantMiles: number): Promise<{ note: string | null } | null> {
   const dist = (id: string) => { const b = tileBounds(id); return haversineMiles(lat, lng, (b.south + b.north) / 2, (b.west + b.east) / 2); };
   const ids = tilesForCircle(lat, lng, Math.min(wantMiles, 15)).sort((a, b) => dist(a) - dist(b)).slice(0, MAX_EDGE_TILES);
-  // The squares nearest you are waited for (the Worker fills this many new squares in one go); the rest load in the background
-  // and the list refreshes when they arrive, so a brand-new city shows its nearest places quickly instead of after everything.
-  const r = await tilesVenues(ids.slice(0, EDGE_FIRST));
+  // The nearest squares are asked for one by one and the search goes ahead with the first that has places; the others, and
+  // then the farther ones, load in the background and the list refreshes when they arrive. So a brand-new city shows
+  // something quickly instead of after its slowest square.
+  const more = () => { window.dispatchEvent(new Event(PLACES_MORE_EVENT)); }; // BeerPage listens and searches again
+  const r = await firstTiles(ids.slice(0, EDGE_FIRST), more);
   if (r.failed) return null;
   for (const v of r.venues) edgeById.set(v.id, v);
-  // Places nobody has read yet (a new city): the Worker opens their websites and sends back prices as it goes (nearest first).
-  startPricing(ids, { lat, lng });
+  const mine = `${lat.toFixed(3)},${lng.toFixed(3)}`;
+  latestEdge = mine;
   const rest = ids.slice(EDGE_FIRST);
-  if (rest.length) {
-    void tilesVenues(rest).then((more) => {
+  // After the nearest ones: read prices, and fetch the farther squares (not at the same time as the nearest, which matter most).
+  const after = () => {
+    // Places nobody has read yet (a new city): the Worker opens their websites and sends back prices as it goes (nearest first).
+    startPricing(ids, { lat, lng });
+    if (!rest.length) return;
+    void tilesVenues(rest).then((found) => {
       // Only say so when something NEW arrived. (Squares already in memory come back at once; announcing those would start a
       // search that checks them again and announces again, forever.)
       let added = 0;
-      for (const v of more.venues) if (!edgeById.has(v.id)) { edgeById.set(v.id, v); added++; }
-      if (added) window.dispatchEvent(new Event(PLACES_MORE_EVENT)); // BeerPage listens and searches again
+      for (const v of found.venues) if (!edgeById.has(v.id)) { edgeById.set(v.id, v); added++; }
+      if (added) more();
     }).catch(() => {});
-  }
+  };
+  if (!r.loading.length) after();
+  else void r.done.then(() => { if (latestEdge === mine) after(); }); // not for a place you have since left
+  if (r.loading.length) return { note: 'Showing the nearest places found so far. Loading more…' };
   if (r.pending.length) return { note: 'Some places here are still loading. Check back in a minute.' };
   return { note: r.fromNetwork ? NEW_AREA_NOTE : null }; // nothing to say when it all came from this phone
 }

@@ -172,3 +172,116 @@ describe('places from the edge cache', () => {
     expect(await makePlaces(deps).tilesVenues(['1_1'])).toMatchObject({ failed: true });
   });
 });
+
+describe('the nearest squares', () => {
+  /** A Worker where each square is answered only when the test says so. */
+  function held() {
+    const requests: string[] = [];
+    const release = new Map<string, (venues: BeerVenue[] | null) => void>();
+    const now = 1_700_000_000_000;
+    const places = makePlaces({
+      base: 'https://edge.example', now: () => now, sleep: async () => {},
+      cache: { load: async () => [], save: async () => {} },
+      fetch: (url) => new Promise<Response>((resolve) => {
+        const id = decodeURIComponent(new URL(url).searchParams.get('tiles') ?? '');
+        requests.push(id);
+        release.set(id, (venues) => resolve(new Response(JSON.stringify(venues ? { tiles: { [id]: { venues, fetchedAt: now } }, pending: [] } : { tiles: {}, pending: [id] }), { status: 200 })));
+      }),
+    });
+    const answer = async (id: string, venues: BeerVenue[] | null) => { release.get(id)!(venues); release.delete(id); await tick(); };
+    return { places, requests, answer };
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 5));
+
+  it('answers as soon as one square has places, and says when each later one arrives', async () => {
+    const w = held();
+    let more = 0;
+    const first = w.places.firstTiles(['1_1', '1_2'], () => { more++; });
+    await tick();
+    expect(w.requests).toEqual(['1_1', '1_2']); // one request per square
+    await w.answer('1_2', [venue('osm:node/2')]);
+    const r = await first;
+    expect(r).toMatchObject({ loading: ['1_1'], pending: [], failed: false, fromNetwork: true });
+    expect(r.venues.map((v) => v.id)).toEqual(['osm:node/2']);
+    expect(more).toBe(0);
+    await w.answer('1_1', [venue('osm:node/1')]);
+    await r.done;
+    expect(more).toBe(1);
+  });
+
+  it('an empty square is not enough to answer with', async () => {
+    const w = held();
+    let answered = false;
+    const first = w.places.firstTiles(['1_1', '1_2'], () => {}).then((r) => { answered = true; return r; });
+    await tick();
+    await w.answer('1_1', []);
+    expect(answered).toBe(false);
+    await w.answer('1_2', [venue('osm:node/2')]);
+    expect((await first).loading).toEqual([]);
+  });
+
+  it('searches made while a square is loading share its request and announce it once', async () => {
+    const w = held();
+    let more = 0;
+    const a = w.places.firstTiles(['1_1', '1_2'], () => { more++; });
+    await tick();
+    await w.answer('1_1', [venue('osm:node/1')]);
+    await a;
+    const b = await w.places.firstTiles(['1_1', '1_2'], () => { more++; });
+    expect(b.loading).toEqual(['1_2']);
+    expect(w.requests).toEqual(['1_1', '1_2']);
+    await w.answer('1_2', [venue('osm:node/2')]);
+    expect(more).toBe(1);
+  });
+
+  it('a square that could not be got is not waited for again for a minute', async () => {
+    const w = held();
+    let more = 0;
+    const a = w.places.firstTiles(['1_1', '1_2'], () => { more++; });
+    await tick();
+    await w.answer('1_1', [venue('osm:node/1')]);
+    await a;
+    await w.answer('1_2', null); // still being filled...
+    await w.answer('1_2', null); // ...and again on the retry
+    expect(w.requests).toHaveLength(4); // the quiet follow-up has started
+    const b = await w.places.firstTiles(['1_1', '1_2'], () => {});
+    expect(b).toMatchObject({ loading: [], pending: ['1_2'] });
+    expect(w.requests).toHaveLength(4); // answered at once, no extra request
+    more = 0;
+    await w.answer('1_2', [venue('osm:node/2')]); // the follow-up gets it
+    await tick();
+    expect(more).toBe(1);
+    const c = await w.places.firstTiles(['1_1', '1_2'], () => {});
+    expect(c).toMatchObject({ loading: [], pending: [] });
+    expect(c.venues).toHaveLength(2);
+  });
+
+  it('the quiet follow-up stops after a few tries', async () => {
+    const stuck = setup({ pendingRounds: 50 });
+    await stuck.places.firstTiles(['1_1'], () => {});
+    await tick();
+    expect(stuck.requests.length).toBeLessThanOrEqual(8); // first ask and retry, then three follow-ups
+    const after = stuck.requests.length;
+    await tick();
+    expect(stuck.requests.length).toBe(after);
+  });
+
+  it('squares the phone already has are never reported as loading', async () => {
+    const { places, requests } = setup({ tiles: { '1_1': [venue('osm:node/1')], '1_2': [venue('osm:node/2')] } });
+    await places.tilesVenues(['1_1', '1_2']);
+    let more = 0;
+    const r = await places.firstTiles(['1_1', '1_2'], () => { more++; });
+    await tick();
+    expect(r).toMatchObject({ loading: [], pending: [], fromNetwork: false });
+    expect(r.venues).toHaveLength(2);
+    expect(more).toBe(0);
+    expect(requests).toHaveLength(1);
+  });
+
+  it('a server that does not answer is reported as failed', async () => {
+    const down = setup({ down: true });
+    const r = await down.places.firstTiles(['1_1', '1_2'], () => {});
+    expect(r).toMatchObject({ failed: true, loading: [], venues: [] });
+  });
+});
+
