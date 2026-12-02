@@ -12,6 +12,9 @@ const OTHER_DRINK = /\b(?:water|waters|sparkling|spring bottle|poland spring|pel
 // Wine, cocktail and juice words that OTHER_DRINK misses because \b does not work next to accented letters ("Rosé /") or plurals ("Juices",
 // "Mojitos"), and sparkling-wine words (brut, cava, crémant...). Letter-aware boundaries, so "Gin" never matches inside "Virgin" or "Ginger".
 const WINE_EXTRA = /(?<![\p{L}\p{N}])(?:brut|cava|cr[eé]mants?|franciacorta|cuv[eé]e|spumante|espumante|ros[eé]s?|juices?|mojitos?|gin|rum|scotch|sekt|tavel|bandol|txakolina|vermentino|albari[nñ]o|gr[uü]ner)(?![\p{L}\p{N}])/iu;
+const SPIRIT_BRAND = /(?<![\p{L}\p{N}])(?:jameson|chandon|mo[eë]t|makgeolli|makkoli|cognac|champagne|whisk(?:e)?y(?!\s+(?:barrel|aged|cask|ale|stout|porter))|bourbon(?!\s+(?:barrel|aged|cask|ale|stout|porter)))(?![\p{L}\p{N}])/iu;
+const NO_ALCOHOL_NAME = /(?<![\p{L}\p{N}.,])00(?![\p{L}\p{N}.,])|(?<![\p{L}])(?:anef|ανεφ)/iu;
+const VINTAGE = /(?<![\p{L}\p{N}])(?:19[5-9]\d|20[0-3]\d)(?![\p{L}\p{N}%])/u;
 const BEER_STYLE =/\b(?:beers?|ipas?|dipa|neipa|lagers?|pils(?:ner|ener)?|stouts?|porters?|ales?|saison|gose|kölsch|kolsch|hefe(?:weizen)?|weiss(?:bier)?|witbier|bock|dunkel|helles|tripel|dubbel|lambic|m[aä]rzen|radler|shandy)\b/i;
 // A list of ingredients ("Kale, spinach, ginger, lemon") is a juice or a dish, not a beer's name.
 const INGREDIENTS = /^[^,$%\d]+(?:,[^,$%\d]+){2,}$/;
@@ -63,6 +66,10 @@ const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,
 export function isNotBeer(item: string, snippet = ''): boolean {
   const name = item.trim();
   if (((name.match(/\p{L}/gu)?.length ?? 0) < 2 && !NUMBER_BEER.test(name)) || SIZE_AND_ABV.test(name) || isDish(name)) return true;
+  // Spirits, champagne and rice wine even when "IPA" is in the name ("Jameson Caskmates IPA Edition"); "00" and "anef" (Greek: without) mean alcohol-free.
+  if (SPIRIT_BRAND.test(name) || NO_ALCOHOL_NAME.test(name)) return true;
+  // A vintage year on a name that says no beer style is a wine ("Nero d'Avola Sicilia 2020").
+  if (VINTAGE.test(name) && !BEER_STYLE.test(name)) return true;
   if (WINE_COLOUR.test(name) || NEVER.test(name) || FREE_AT_END.test(name) || GREEK_OTHER.test(plain(name))) return true;
   if ((OTHER_DRINK.test(name) || INGREDIENTS.test(name) || WINE_EXTRA.test(name)) && !BEER_STYLE.test(name)) return true;
   if (NA_MARK.test(name) || ABV_NAME.test(name)) return true;

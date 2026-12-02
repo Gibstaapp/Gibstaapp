@@ -43,3 +43,8 @@ describe('sparkling wine, rosé, juice and cocktails found in a sample of the li
   it.each(['Brotte 2025 Tavel Rosé / Southern Rhône', 'Wycliffe Brut, France', 'Cava Brut', 'Brut', 'Opera Prima Brut CA', 'Mouillard Crémant de Bourgogne Brut 2024', 'Berlucchi 61 Franciacorta Extra Brut', 'JUICES', 'Mojitos', 'Gin & Lychee', 'German Gilabert Rosé Cava', 'Kendall Jackson Brut Cuvee'])('%s is not a beer', (n) => { expect(isNotBeer(n)).toBe(true); });
   it.each(['Brut IPA', 'Rum Barrel Porter', 'Kronenbourg 1664 Blanc', 'Alhambra Reserva 1925', 'Ginger Wheat Ale', 'Rosé Gose', 'Guinness Stout'])('%s stays a beer', (n) => { expect(isNotBeer(n)).toBe(false); });
 });
+
+describe('spirits, champagne, vintage wine and alcohol-free items found by the 60-price audit', () => {
+  it.each(['Hair of The Wolf whiskey shot', 'Chandon bottle', 'Heinken 00', "Nero D'avola Sicilia 2020", 'White Lotus Makgeolli', 'Jameson Caskmates IPA Edition', 'Fix Anef', 'Moët & Chandon'])('%s is not a beer', (n) => { expect(isNotBeer(n)).toBe(true); });
+  it.each(['Bourbon Barrel Stout', 'Whiskey Barrel Aged Porter', '2023 Imperial Stout', 'Guinness 0.0 Pint'.replace('0.0 ', ''), 'Heineken', 'Founders KBS 2022 Stout'])('%s stays a beer', (n) => { expect(isNotBeer(n)).toBe(false); });
+});
