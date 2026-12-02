@@ -183,7 +183,9 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
         const looking = !!r.pricing?.running;
         let shown = r, all = false;
         // Also when only a few places are priced (a small town: Mammoth showed one place at 9 PM): the rest are shown after them.
-        if (withPrices && (r.venues.length < 5 || looking)) {
+        // Or when few are priced close by (Point Loma: a handful of priced places downtown made the neighbourhood look empty).
+        const priceNearby = r.venues.filter((x) => x.distanceMiles <= 2).length;
+        if (withPrices && (r.venues.length < 5 || priceNearby < 5 || looking)) {
           const every = await api.beer.venues(q);
           if (every.venues.length > r.venues.length) { shown ={ ...every, loading: every.loading ?? r.loading }; all = true; }
         }

@@ -16,9 +16,10 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
   list: RankedVenue[]; fix: { lat: number; lng: number }; searchedAt: { lat: number; lng: number }; picked: boolean; busy: boolean;
   onPick: (r: RankedVenue) => void; onSearchHere: (c: { lat: number; lng: number }) => void; onBack: () => void;
 }) {
-  // Where the map is looking now; the button shows once it has moved away from the spot the places were searched around.
+  // Where the map is looking now: "Search here" always shows, and searches the middle of the map as it is now.
   const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
-  const moved = !!center && haversine(center.lat, center.lng, searchedAt.lat, searchedAt.lng) > 0.5;
+  const here = center ?? searchedAt;
+  const moved = haversine(here.lat, here.lng, searchedAt.lat, searchedAt.lng) > 0.5;
   const prices = list.filter((r) => r.best).map((r) => r.best!.price);
   const min = Math.min(...prices), max = Math.max(...prices);
   const color = (r: RankedVenue) => {
@@ -28,12 +29,9 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
   };
   return (
     <div className="relative isolate h-[calc(100vh-14rem)] m-3 rounded-2xl overflow-hidden border border-zinc-800">
-      {moved && !busy && center && (
-        <button className="absolute top-3 left-1/2 z-[1000] -translate-x-1/2 rounded-full bg-amber-400 px-4 py-2 text-sm font-semibold text-black shadow-lg" onClick={() => onSearchHere(center)}>
-          🔍 Search this area
-        </button>
-      )}
-      {busy && <div className="absolute top-3 left-1/2 z-[1000] -translate-x-1/2 rounded-full bg-zinc-900/90 px-4 py-2 text-sm text-zinc-200 shadow-lg">Searching…</div>}
+      <button disabled={busy} className={`absolute top-2 left-1/2 z-[1000] -translate-x-1/2 rounded-full px-3 py-1 text-xs font-semibold shadow-md ${moved ? 'bg-amber-400 text-black' : 'bg-zinc-900/85 text-zinc-100 border border-zinc-600'}`} onClick={() => onSearchHere(here)}>
+        {busy ? 'Searching…' : '🔍 Search here'}
+      </button>
       {picked && <button className="absolute bottom-3 left-3 z-[1000] rounded-full border border-zinc-700 bg-zinc-900/90 px-3 py-1.5 text-xs text-zinc-200" onClick={onBack}>📍 Back to my location</button>}
       <MapContainer center={[searchedAt.lat, searchedAt.lng]} zoom={13} className="h-full w-full">
         <MapWatcher onMove={setCenter} />
