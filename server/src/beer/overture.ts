@@ -153,3 +153,18 @@ export function fillFromStored(fresh: BeerVenue[], stored: BeerVenue[]): BeerVen
     return out;
   });
 }
+
+/**
+ * When two listings of one place are shown as one (`collapseTwins`), both were read from the same website, so the survivor ends up with
+ * every price and happy hour twice. Keep one of each: same place, item, price, kind, days, times, size and currency.
+ */
+export function dedupeSame<T extends { venueId: string }>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    const x = r as unknown as Record<string, unknown>;
+    const k = JSON.stringify([r.venueId, String(x.item ?? '').toLowerCase(), x.price, x.kind, x.category, x.days, x.start, x.end, x.size, x.currency, x.addOn, x.withBeer]);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
