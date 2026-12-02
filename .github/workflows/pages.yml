@@ -2,7 +2,7 @@
 #
 # - Every morning: fresh weed prices (Jane, Weedmaps, Eaze; Dutchie blocks GitHub) + beer places/happy hours,
 #   then publish the site with that data.
-# - Andy's PC pushes its own data to the `data` branch after its 7 AM refresh. An hourly quick run merges it in
+# - The owner's PC pushes its own data to the `data` branch after its 7 AM refresh. An hourly quick run merges it in
 #   (newest good data per source wins), so sources that block GitHub (Dutchie) still show up.
 # - On every push to main: publish the new code right away, reusing the latest data
 #   (so code changes go live in ~2 minutes without waiting for a full price refresh).

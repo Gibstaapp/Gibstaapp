@@ -445,3 +445,16 @@ describe('Leucadian: "HAPPY HOUR MON-FRI | OPEN-6PM" and an "ALL DAY - EVERYDAY"
     expect(extractHappyHour('Happy hour daily 4-6pm $5 wells').windows[0]).toMatchObject({ start: '16:00', end: '18:00' });
   });
 });
+
+describe('"open" as a start time (follow-ups to the Leucadian fix)', () => {
+  const page = 'HAPPY HOUR MON-FRI | OPEN-6PM $5 | WELLS DISCOUNTS ON SELECT DRAFTS';
+  it('keeps the site\'s own words as the snippet', () => {
+    const w = extractHappyHour(page, { openTime: '11:00' }).windows[0];
+    expect(w.text).toContain('OPEN-6PM');
+    expect(w.text).not.toContain('11:00am');
+  });
+  it('"happy hour daily, open until 2am" is opening hours, not a happy-hour window', () => {
+    expect(extractHappyHour('Happy hour daily, open until 2am', { openTime: '11:00' }).windows).toEqual([]);
+    expect(extractHappyHour('Happy hour: open until 9pm Mon-Fri $4 drafts', { openTime: '11:00' }).windows[0]).toMatchObject({ start: '11:00', end: '21:00' });
+  });
+});

@@ -97,7 +97,7 @@ You get a random `https://….trycloudflare.com` address that works from any pho
 
 - The address **changes whenever the tunnel restarts**, for example when the PC reboots. The current one is in Settings → Share with friends.
 - If an ntfy topic is set, the new link is pushed to you.
-- Right now the live link runs on Andy's PC, so the PC has to be on and awake.
+- Right now the live link runs on the owner's PC, so the PC has to be on and awake.
 
 ## How the compass works on the web
 
@@ -139,7 +139,7 @@ Most bars don't post prices online, so a lot of places show "No price yet". That
 - **iPhone app.** The website already works on iPhone through the https link (Safari → Share → **Add to Home Screen**).
   A real App Store app means adding a Capacitor iOS target, which needs a Mac + Xcode + an Apple Developer account ($99/yr).
 - **Permanent link.** A named Cloudflare tunnel with our own domain (~$10/yr), instead of the random quick-tunnel URL.
-- **Cloud hosting,** so the app doesn't depend on Andy's PC being on.
+- **Cloud hosting,** so the app doesn't depend on the owner's PC being on.
 - **Better beer data:**
   - Partner with bars: we visit, confirm their deals, and list them as ✔ Verified (`team` source). That could be a selling point for the bars too.
   - A form where bar owners submit their own happy hours and prices.
