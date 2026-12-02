@@ -345,6 +345,7 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
         <section>
           <h3 className="font-semibold mb-1">Prices we know</h3>
           {r.prices.length === 0 && <p className="text-sm text-zinc-500">None yet. Be the first to add one.</p>}
+          {r.prices.length === 0 && !reporting && <QuickPrice venue={v} onDone={onChanged} />}
           <ul className="space-y-2">
             {r.prices.map((p) => (
               <li key={p.id} className={`rounded-xl border p-2.5 text-sm ${r.best?.id === p.id ? 'border-amber-500/70 bg-amber-500/10' : 'border-zinc-800 bg-zinc-900'}`}>
@@ -411,6 +412,38 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
           {v.websiteSource === 'overture' && v.source !== 'overture' ? ' Website found through Overture Maps.' : ''}
         </p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * One field for a place with no price yet: "What does a pint cost here?" Saved as a regular draft-beer price (the full form below
+ * is for sizes, happy hours and other drinks). Shown only when the currency is known: fixed by the place, or the one this phone chose.
+ */
+function QuickPrice({ venue, onDone }: { venue: { id: string; lat: number; lng: number }; onDone: () => void }) {
+  const fixed = fixedCurrencyAt(venue);
+  const last = pref.get('gib.currency');
+  const currency = fixed ?? (isCurrency(last) ? last : undefined);
+  const [price, setPrice] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!currency) return null;
+  const save = async () => {
+    setErr(null); setBusy(true);
+    try {
+      await api.beer.report({ venueId: venue.id, item: 'Draft beer', price: Number(price), currency, kind: 'regular', note: '', size: 'pint' });
+      setPrice(''); onDone();
+    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-2.5 space-y-1.5">
+      <p className="text-sm font-semibold text-amber-200">What does a pint cost here?</p>
+      <div className="flex gap-2">
+        <input className="w-24 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-2 text-sm" inputMode="decimal" aria-label="Price of a pint" placeholder={CURRENCY_SYMBOL[currency]}
+          value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter' && price) save(); }} />
+        <button onClick={save} disabled={!price || busy} className="flex-1 rounded-lg bg-amber-500 text-black font-semibold py-2 text-sm disabled:opacity-50">Save price</button>
+      </div>
+      {err && <p className="text-xs text-red-400">{err}</p>}
     </div>
   );
 }
