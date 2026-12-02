@@ -82,6 +82,8 @@ export function dedupePrices(ps: BeerPrice[]): BeerPrice[] {
 }
 
 export function priceAppliesNow(p: BeerPrice, now: Date): boolean {
+  // A happy hour whose hours are not known cannot be claimed to be on right now (it would show as "happy hour" at every hour).
+  if (p.kind === 'happy_hour' && (!p.start || !p.end)) return false;
   if (p.kind === 'regular' && !p.start) return p.days?.length ? windowActive(p, now) : true;
   return windowActive(p, now);
 }

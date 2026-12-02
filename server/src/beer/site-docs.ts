@@ -1,5 +1,5 @@
 import { isBeerPrice, type BeerPrice, type HappyHour } from '@gib/shared';
-import { extractEuroHappyHour, extractHappyHour, extractSpecials, findTimedBlocks, parseBareBeerPrices, parseDays, parseEuroPrices, parseFoodPrices, parseMenuSections, parseOtherDrinks, parsePrices, type FoundFood } from './extract.ts';
+import { extractEuroHappyHour, extractHappyHour, openingTimeOf, extractSpecials, findTimedBlocks, parseBareBeerPrices, parseDays, parseEuroPrices, parseFoodPrices, parseMenuSections, parseOtherDrinks, parsePrices, type FoundFood } from './extract.ts';
 
 /**
  * Turn the text of a place's web pages into beer prices, food prices and happy hours. Pure and browser-safe (no node:
@@ -51,9 +51,10 @@ const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch 
 export const looksLikeMenu = (url: string, text: string): boolean =>
   /menu|drink|beer|tap|κατ[αά]λογ|μεν[οού]|ποτ[αά]|μπ[υύ]ρ/iu.test(safeDecode(url)) || /\bon tap\b|draft list|beer list|craft beer|κατάλογος|μπύρες|βαρέλι/iu.test(text);
 
-export function readDocs(v: { id: string }, docs: SiteDoc[], opts: { eur: boolean; deep: boolean; now: string }): DocsResult {
+export function readDocs(v: { id: string; openingHours?: string }, docs: SiteDoc[], opts: { eur: boolean; deep: boolean; now: string }): DocsResult {
   const { eur, deep, now } = opts;
-  const hhOf = eur ? extractEuroHappyHour : extractHappyHour;
+  const openTime = openingTimeOf(v.openingHours);
+  const hhOf = eur ? extractEuroHappyHour : (t: string) => extractHappyHour(t, { openTime });
   const menuPrices = (text: string) => (eur ? parseEuroPrices(text, false) : parsePrices(text, false));
   const tag = eur ? { currency: 'EUR' as const } : {};
   const prices: BeerPrice[] = [];

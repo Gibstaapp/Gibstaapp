@@ -253,9 +253,24 @@ export function parsePrices(text: string, happyHour: boolean): FoundPrice[] {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const squish = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** Find happy-hour windows (and the beer prices near them) in a page's text. */
-export function extractHappyHour(pageText: string): { windows: FoundWindow[]; prices: FoundPrice[]; food: FoundFood[] } {
-  const text = squish(pageText);
+/** The time a place opens, from its opening_hours text ("Mo-Fr 11:00-01:00" -> "11:00"), preferring a weekday. */
+export function openingTimeOf(openingHours?: string): string | undefined {
+  if (!openingHours) return undefined;
+  const m = /(?:Mo|Tu|We|Th|Fr)[^;]*?(\d{1,2}):(\d{2})\s*-/.exec(openingHours) ?? /(\d{1,2}):(\d{2})\s*-/.exec(openingHours);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : undefined;
+}
+
+/** "MON-FRI | OPEN-6PM": the place's own opening time stands in for the word "open". Without one, such a window is not read at all. */
+function withOpenTime(text: string, openTime?: string): string {
+  if (!openTime) return text;
+  const [h, m] = openTime.split(':').map(Number);
+  const spelled = `${h % 12 || 12}:${String(m).padStart(2, '0')}${h >= 12 ? 'pm' : 'am'}`;
+  return text.replace(/\b(?:when we open|open(?:s|ing)?)(?=\s*(?:-|–|—|to|until|til|till)\s*\d)/gi, spelled);
+}
+
+/** Find happy-hour windows (and the beer prices near them) in a page's text. `openTime` ("11:00") reads "open-6pm". */
+export function extractHappyHour(pageText: string, opts: { openTime?: string } = {}): { windows: FoundWindow[]; prices: FoundPrice[]; food: FoundFood[] } {
+  const text = squish(withOpenTime(pageText, opts.openTime));
   const windows: FoundWindow[] = [];
   const prices: FoundPrice[] = [];
   const food: FoundFood[] = [];
@@ -290,7 +305,12 @@ export function extractHappyHour(pageText: string): { windows: FoundWindow[]; pr
     if (time && !windows.some((w) => w.start === time.start && w.end === time.end && w.days.join() === days.join())) {
       windows.push({ ...time, days, text: squish(chunk) });
     }
-    for (const p of parsePrices(text.slice(at, at + 400), true)) {
+    // Prices after a heading that says they are not special ("ALL DAY - EVERYDAY  PBR $5.50 ...", "Regular prices") are not happy-hour prices
+    // (Hamms $5.50 showed as a happy-hour price at every hour).
+    const block = text.slice(at, at + 400);
+    const notSpecial = /\ball\s*day\s*[,&-–—]*\s*every\s?day\b|\bevery\s?day\s+(?:prices?|menu|low)\b|\b(?:regular|everyday|normal)\s+(?:prices?|menu)\b|\bdaily\s+prices?\b|\byear[- ]round\b/i.exec(block.slice(m[0].length + 10));
+    const hhBlock = notSpecial ? block.slice(0, m[0].length + 10 + notSpecial.index) : block;
+    for (const p of parsePrices(hhBlock, true)) {
       if (!prices.some((x) => x.price === p.price && x.item === p.item)) prices.push(p);
     }
     // Food only up to the next time range: "... Food Specials  Mussel Up Monday 5PM-9PM | $1.25 Oysters" is another special.

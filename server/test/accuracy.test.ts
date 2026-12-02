@@ -431,3 +431,17 @@ describe('times written with a single letter ("4p-6p")', () => {
     expect(parseTimeRange('2 pints - 4 pints')).toBeNull();
   });
 });
+
+describe('Leucadian: "HAPPY HOUR MON-FRI | OPEN-6PM" and an "ALL DAY - EVERYDAY" price list', () => {
+  const page = 'HAPPY HOUR HAPPY HOUR MON-FRI | OPEN-6PM $5 | WELLS DISCOUNTS ON SELECT DRAFTS ALL DAY - EVERYDAY ALL DAY - EVERYDAY PBR (16oz) - $5.50 ROLLING ROCK - $4.50 HIGH LIFE - $5.00 HAMMS TALL BOYS $5.50 1542 N Coast Hwy 101';
+  it('reads "open-6pm" from the place\'s own opening time, and not at all without one', () => {
+    expect(extractHappyHour(page, { openTime: '11:00' }).windows[0]).toMatchObject({ start: '11:00', end: '18:00', days: [1, 2, 3, 4, 5] });
+    expect(extractHappyHour(page).windows).toEqual([]);
+  });
+  it('the everyday list under "ALL DAY - EVERYDAY" is not a happy-hour price', () => {
+    expect(extractHappyHour(page, { openTime: '11:00' }).prices).toEqual([]);
+  });
+  it('a happy hour written "daily 4-6pm" still works', () => {
+    expect(extractHappyHour('Happy hour daily 4-6pm $5 wells').windows[0]).toMatchObject({ start: '16:00', end: '18:00' });
+  });
+});
