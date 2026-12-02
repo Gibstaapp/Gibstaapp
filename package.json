@@ -16,6 +16,7 @@
     "seed:demand": "tsx scripts/browser-crawl/seed-demand.ts",
     "crawl:loop": "tsx scripts/browser-crawl/loop.ts",
     "overnight": "tsx scripts/browser-crawl/overnight.ts",
+    "audit": "tsx scripts/audit/audit.mts",
     "apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
     "autostart": "powershell -ExecutionPolicy Bypass -File scripts/install-autostart.ps1"
   }
