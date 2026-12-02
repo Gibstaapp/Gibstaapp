@@ -60,6 +60,13 @@ const COMMERCE_TEXT = /\b(?:per (?:month|year)|billed (?:monthly|annually|every)
 // A name that is only a word of an offer ("Only", "From", "Save"): the real name was lost.
 const OFFER_WORD = /^(?:only|just|from|save|get|add|plus|each|starting|now|was|reg)\W*$/i;
 
+// Soft drinks, bottled water and wine that were read as beer prices (found by the audit of live data: "Orange Crush Can $1.84", "Polland Spring $2",
+// "Stella Rosa $2", "Matua Sauv Blanc / New Zealand 68 15 19"). A beer style in the name still wins.
+const SODA_WATER_WINE = /(?<![\p{L}\p{N}])(?:(?:orange|grape|strawberry|cherry|pineapple|diet|cream)\s+crush|brisk|fresca|squirt|mug root|a&w|barq'?s|dr\.?\s?br\w*|pol+an?d\s+spring|arrowhead|dasani|aquafina|smartwater|gatorade|powerade|vitaminwater|lipton|stella rosa|sauv(?:ignon)?\.?\s+blanc|chenin|riesling|chardonnay|merlot|cabernet|pinot\s+(?:grigio|gris|noir)|malbec|zinfandel|tempranillo|syrah|shiraz|prosecco|moscato|lambrusco|sangiovese|montepulciano|barbera|nebbiolo|gew[uü]rztraminer|viognier|grenache)(?![\p{L}\p{N}])/iu;
+// Not a drink at all: snacks, fees, event names ("Chips $2", "Corkage per can $2", "Aero Club Annual Beer Pong Tournament"), or a name that is only a generic word.
+const EVENT_OR_FEE = /\b(?:tournament|beer pong|corkage|cover charge|admission|tickets?|beer of the month)\b/i;
+const NOT_A_DRINK = /(?:\b(?:chips|corkage|tournament|pong|tickets?|cover charge|admission|popcorn|pretzels?|peanuts|fries|wings|nachos|beer of the month)\b|^(?:take|per bottle|per can|can drinks?|canned drinks?|drinks?|beverages?|sodas?|ice)\W*$)/i;
+
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 /** True when an item listed as beer is really something else. `snippet` = the text it was read from. */
@@ -76,6 +83,8 @@ export function isNotBeer(item: string, snippet = ''): boolean {
   if (WINE_COLOUR.test(name) || NEVER.test(name) || FREE_AT_END.test(name) || GREEK_OTHER.test(plain(name))) return true;
   if ((OTHER_DRINK.test(name) || INGREDIENTS.test(name) || WINE_EXTRA.test(name)) && !BEER_STYLE.test(name)) return true;
   if (NA_MARK.test(name) || ABV_NAME.test(name)) return true;
+  if (EVENT_OR_FEE.test(name)) return true; // even when the name says "beer" ("Annual Beer Pong Tournament")
+  if ((SODA_WATER_WINE.test(name) || NOT_A_DRINK.test(name)) && !BEER_STYLE.test(name)) return true;
   if (OFFER_WORD.test(name) || ((COMMERCE.test(name) || COMMERCE_TEXT.test(snippet.slice(0, 160))) && !BEER_STYLE.test(name))) return true;
   if (!BEER_STYLE.test(name) && (COCKTAIL_NAME.test(name) || CUT_OFF.test(name) || UPSELL.test(name))) return true;
   // The words right after this item's own price, up to the next price: a description made of spirits, cream, espresso...

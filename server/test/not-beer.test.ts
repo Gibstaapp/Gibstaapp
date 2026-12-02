@@ -53,3 +53,13 @@ describe('size lines and headings read as item names (60-price audit)', () => {
   it.each(['12 oz can', '(16 oz can) 7.1 ABV Queens, NY', 'Draft Beer Price', 'IPA and Golden Ale flavors', '16 oz bottle'])('%s is not a beer', (n) => { expect(isNotBeer(n)).toBe(true); });
   it.each(['Brooklyn Lager Price', 'Peroni Price', '12oz PBR', '16oz Hazy IPA', '12 oz Pilsner', 'Pilsner - 16oz', 'Drafts', 'Stone IPA'])('%s stays a beer', (n) => { expect(isNotBeer(n)).toBe(false); });
 });
+
+describe('items found in live data that were not beer (audit of 2 Dec 2026)', () => {
+  it.each(['Polland Spring', 'Orange Crush Can', 'Grape Crush Can', 'Brisk Can', 'Dr Br. Cream Can', 'Stella Rosa', 'Matua Sauv Blanc / New Zealand 68 15 19',
+    'Can Drinks', 'Take', 'Chips', 'Corkage per can', 'Per bottle', 'Arrowhead 20oz Plastic Bottle', 'Aero Club Annual Beer Pong Tournament', 'Beer of the Month get'])('%s is not beer', (n) => {
+    expect(isNotBeer(n)).toBe(true);
+  });
+  it.each(['KCBC Vicious Crush', 'Arizona Wilderness Refuge IPA', 'Draft Beer', 'Pint', 'Miller Lite', 'Chardonnay Barrel Aged Ale', 'Crush Hazy IPA', 'Stella Artois'])('%s stays beer', (n) => {
+    expect(isNotBeer(n)).toBe(false);
+  });
+});
