@@ -3,7 +3,29 @@ import { htmlToText } from './extract.ts';
 import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
 import { anyTraceOfVenue, looksLikeVenue } from './hints.ts';
-import { pageHours } from './text-hours.ts';
+import { addressOnPage, pageHours } from './text-hours.ts';
+
+/**
+ * A site that serves several of our places and gives them all the same hours is showing one block that may be another branch's
+ * (Duck Foot's two locations, North Park Beer Co's three). Those hours are kept only where the page printed the place's own address.
+ * Removes them from `hours` in place and returns how many went.
+ */
+export function dropSharedHours(venues: { id: string; website?: string; address?: string }[], hours: Record<string, string>, addressSeen: Set<string>): number {
+  const host = (u?: string) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
+  const groups = new Map<string, { id: string; address?: string }[]>();
+  for (const v of venues) {
+    if (!hours[v.id]) continue;
+    const key = `${host(v.website)}|${hours[v.id]}`;
+    if (!host(v.website)) continue;
+    groups.set(key, [...(groups.get(key) ?? []), v]);
+  }
+  let dropped = 0;
+  for (const group of groups.values()) {
+    if (new Set(group.map((v) => (v.address ?? v.id).toLowerCase())).size < 2) continue; // one place listed twice is not a chain
+    for (const v of group) if (!addressSeen.has(v.id)) { delete hours[v.id]; dropped++; }
+  }
+  return dropped;
+}
 import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, siteLinks } from './site-links.ts';
 // These live in site-links.ts (browser-safe); re-exported so existing imports of them from here keep working.
 export { CLOSED_FOR_GOOD, builtByScript, menuHostLinks, siteLinks };
@@ -132,6 +154,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   // Sites we skip on purpose count as read (nothing found), so stale prices from them are cleared.
   const readIds: string[] = venues.filter((v) => v.website && !targets.includes(v)).map((v) => v.id);
   const closedIds: string[] = [];
+  const addressSeen = new Set<string>(); // places whose hours page prints their own street address
   const now = new Date().toISOString();
   let i = 0;
 
@@ -152,8 +175,9 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         const shop: [string, string][] = [[v.website!, front]];
         const more = siteLinks(front, v.website!, 80, 2).filter((u) => /contact|location|hours|visit|find-?us|about|store-?info/i.test(u) && !otherCityPage(u, regionAt(v).id, v.website, v)).slice(0, 2);
         for (const u of more) { const h = await get(u); if (h) shop.push([u, h]); }
-        const storeHours = shop.map(([, h]) => pageHours(h, v)).find((h) => !!h);
-        if (storeHours) hours[v.id] = storeHours;
+        const storePage = shop.find(([, h]) => pageHours(h, v));
+        const storeHours = storePage ? pageHours(storePage[1], v) : null;
+        if (storeHours) { hours[v.id] = storeHours; if (addressOnPage(htmlToText(storePage![1]), v.address)) addressSeen.add(v.id); }
         continue;
       }
       let home = await get(v.website!);
@@ -243,8 +267,9 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (!pdfFailed && !tabsFailed) readIds.push(v.id);
       // Pages -> prices and happy hours: one shared step (site-docs.ts), also used by the Worker that prices new areas.
       const read = readDocs(v, docs, { eur, deep, now });
-      const siteHours = pages.map(([, h]) => pageHours(h, v)).find((h) => !!h);
-      if (siteHours) hours[v.id] = siteHours;
+      const hoursPage = pages.find(([, h]) => pageHours(h, v));
+      const siteHours = hoursPage ? pageHours(hoursPage[1], v) : null;
+      if (siteHours) { hours[v.id] = siteHours; if (addressOnPage(htmlToText(hoursPage![1]), v.address)) addressSeen.add(v.id); }
       prices.push(...read.prices);
       happyHours.push(...read.happyHours);
       foodFound += read.foodFound;
@@ -261,6 +286,8 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
     await ocr?.close();
     await renderer.close();
   }
+  const sharedDropped = dropSharedHours(targets, hours, addressSeen);
+  if (sharedDropped) log(`${sharedDropped} site hours dropped: one site serves several places with the same hours and its page doesn't print this place's address`);
   const beerCount = prices.filter(isBeerPrice).length;
   log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}, ${unreachable} didn't answer`);
   const turnedAway = targets.filter((v) => refused.has(v.website!));

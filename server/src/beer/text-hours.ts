@@ -223,6 +223,18 @@ export function plausibleHours(hours: string): boolean {
   return true;
 }
 
+/**
+ * Positive evidence the page is about this place: it prints the place's own street number and street name. Used for sites that
+ * serve several of our places (Duck Foot, North Park Beer Co), where one hours block on a page with no address cannot be told apart
+ * from a sister location's.
+ */
+export function addressOnPage(text: string, address?: string): boolean {
+  const mine = address && /^\s*(\d{1,6})\s+(.+)/.exec(address);
+  const word = mine ? streetWords(mine[2]).find((w) => w.length >= 3) : undefined;
+  if (!mine || !word) return false;
+  return [...text.replace(/\s+/g, ' ').matchAll(STREET_ADDRESS)].some((m) => m[1] === mine[1] && streetWords(m[2]).includes(word));
+}
+
 /** The hours a page publishes: structured markup first, then a clearly written hours block. Nothing when the page is about another address. */
 export function pageHours(html: string, venue?: { address?: string }): string | null {
   const text = htmlToText(html);

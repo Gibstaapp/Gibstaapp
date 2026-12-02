@@ -291,3 +291,29 @@ describe('site markup: "00:00-00:00" is a closed day, not open all day (The Dand
     expect(t).toBe('Tu 16:00-20:00; We 16:00-20:00; Th 16:00-21:00; Fr 16:00-21:00; Sa 16:00-21:00');
   });
 });
+
+import { dropSharedHours } from '../src/beer/websites.ts';
+import { addressOnPage } from '../src/beer/text-hours.ts';
+describe('one site, several places, identical hours (Duck Foot, North Park Beer Co)', () => {
+  const week = 'Mo 14:00-21:00; Tu 13:00-21:00; We 12:00-22:00; Th 12:00-22:00; Fr 12:00-22:00';
+  const v = (id: string, address: string, website = 'https://duckfootbeer.com') => ({ id, address, website });
+  it('drops both when neither page prints its address', () => {
+    const hours = { a: week, b: week };
+    expect(dropSharedHours([v('a', '978 N Coast Hwy 101'), v('b', '8920 Kenamar Dr')], hours, new Set())).toBe(2);
+    expect(hours).toEqual({});
+  });
+  it('keeps the one whose page prints its address', () => {
+    const hours = { a: week, b: week };
+    expect(dropSharedHours([v('a', '978 N Coast Hwy 101'), v('b', '8920 Kenamar Dr')], hours, new Set(['b']))).toBe(1);
+    expect(Object.keys(hours)).toEqual(['b']);
+  });
+  it('leaves different hours, a lone place, and one place listed twice alone', () => {
+    const hours = { a: week, b: 'Mo 11:00-22:00; Tu 11:00-22:00; We 11:00-22:00; Th 11:00-22:00', c: week, d: week };
+    expect(dropSharedHours([v('a', '1 A St'), v('b', '2 B St'), v('c', '5 Solo Ave', 'https://solo.com'), v('d', '5 Solo Ave', 'https://solo.com')], hours, new Set())).toBe(0);
+  });
+  it('addressOnPage needs the number and the street', () => {
+    expect(addressOnPage('Visit us at 8920 Kenamar Drive, San Diego', '8920 Kenamar Dr')).toBe(true);
+    expect(addressOnPage('Visit us at 978 N Coast Highway 101', '8920 Kenamar Dr')).toBe(false);
+    expect(addressOnPage('no address here', '8920 Kenamar Dr')).toBe(false);
+  });
+});
