@@ -182,9 +182,10 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
         // rather than an empty list, or a list that shrinks to a few places as prices arrive.
         const looking = !!r.pricing?.running;
         let shown = r, all = false;
-        if (withPrices && (r.venues.length === 0 || looking)) {
+        // Also when only a few places are priced (a small town: Mammoth showed one place at 9 PM): the rest are shown after them.
+        if (withPrices && (r.venues.length < 5 || looking)) {
           const every = await api.beer.venues(q);
-          if (every.venues.length) { shown = { ...every, loading: every.loading ?? r.loading }; all = true; }
+          if (every.venues.length > r.venues.length) { shown ={ ...every, loading: every.loading ?? r.loading }; all = true; }
         }
         if (mine === latestLoad.current) {
           listAt.current = { lat: q.lat, lng: q.lng };
@@ -275,7 +276,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       {lookup && <LoadBar accent="beer" label={`Looking up prices on the bars' websites… ${lookup.checked} of ${lookup.total} places checked. Places with prices come first.`} progress={lookup.total ? lookup.checked / lookup.total : undefined} />}
       {showingAll && !hideNote && (
         <div className="mx-4 mt-3 flex items-start justify-between gap-3 rounded-xl bg-zinc-800 px-3 py-2 text-xs text-zinc-300">
-          <span>No prices known around here yet, so every place is shown. Saw a price? Tap a place, then "Report a price".</span>
+          <span>Few prices are known around here yet, so other places are shown too (priced ones first). Saw a price? Tap a place, then "Report a price".</span>
           <button className="shrink-0 text-base leading-none text-zinc-400" aria-label="Dismiss" onClick={() => setHideNote(true)}>×</button>
         </div>
       )}

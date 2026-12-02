@@ -88,10 +88,21 @@ export function extractTextHours(text: string): string | null {
     const stop = OTHER.exec(block);
     if (stop) block = block.slice(0, stop.index);
     // "Closed Mondays" / "Closed on Sunday" is a closed entry too
-    block = block.replace(new RegExp(String.raw`closed\s+(?:on\s+)?(${DAY_RE})s?\b(?!\s*[:\-–—\d])`, 'gi'), '$1: closed');
+    // (not after a day name: "Monday Closed Tuesday Closed" is two entries, not "Closed Tuesday")
+    block = block.replace(new RegExp(String.raw`(?<!\b${DAY_RE}\s+)closed\s+(?:on\s+)?(${DAY_RE})s?\b(?!\s*[:\-–—\d])`, 'gi'), '$1: closed');
     // a heading that itself says "Open Mon-Fri 4pm - 2am" keeps its own words
     const inline = /^open|^we(?:'|’)?re\s+open/i.test(h[0]);
     if (inline || /^(?:daily|every\s*day|mon|tue|wed|thu|fri|sat|sun)/i.test(h[0])) block = h[0].replace(/^(?:we(?:'|’)?re\s+)?open\s*/i, '') + ' ' + block;
+    // Sites that print today's day as "Today" ("Open Today 7:00 AM-10:00 AM  Thursday 7:00 AM-10:00 AM ... Tuesday Closed"): when exactly one
+    // "Today" entry and six other days are written, Today can only be the seventh day, whatever the date. Any other layout stays unsafe.
+    const today = [...block.matchAll(/\b(open|closed)\s+today\b/gi)];
+    if (today.length === 1) {
+      const named = new Set([...block.matchAll(DAY_WORD)].map((w) => DAY_INDEX(w[0])));
+      if (named.size === 6) {
+        const missing = [0, 1, 2, 3, 4, 5, 6].find((d) => !named.has(d))!;
+        block = block.replace(/\b(open|closed)\s+today\b/i, (_x, w: string) => `${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][missing]}${/^c/i.test(w) ? ': closed' : ''}`);
+      }
+    }
     const per: (string | 'closed' | null)[] = Array(7).fill(null);
     let bad = false, any = false, end = 0, from = 0;
     for (const m of block.matchAll(ENTRY)) {
