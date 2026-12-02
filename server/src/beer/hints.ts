@@ -149,6 +149,23 @@ export function domainIsName(url: string, name: string): boolean {
 }
 
 /**
+ * Any trace of the place on its site: one distinctive word of its name (4+ letters, "woollys" ~ "woolys") on the page or in the
+ * domain. Deleting a place needs this to be false; reading its prices needs the stricter `looksLikeVenue`. A branch name carries
+ * location words ("Societe Brewing Old Town", "Little Miss Brewing Eastlake") that the page never repeats, so the half-the-words
+ * rule alone wrongly dropped real, open bars (found by diffing the published San Diego data, Dec 2).
+ */
+export function anyTraceOfVenue(name: string, pageText: string, website?: string): boolean {
+  const squash = (s: string) => s.replace(/(.)\1+/g, '$1');
+  const tokens = words(name).filter((w) => !GENERIC.has(w) && w.length >= 4);
+  if (!tokens.length) return false;
+  const hay = words(pageText.slice(0, 30_000)).join(' ');
+  let host = '';
+  try { host = website ? new URL(website).hostname.toLowerCase().replace(/[^a-z0-9]/g, '') : ''; } catch { /* no host */ }
+  const flatHay = squash(hay.replace(/ /g, ''));
+  return tokens.some((t) => flatHay.includes(squash(t)) || (host && squash(host).includes(squash(t))));
+}
+
+/**
  * A hinted site must be about this place: its page has to mention the place's name (at least half of the name's
  * distinctive words). A wrong match then fails here instead of putting another place's prices on this one.
  */

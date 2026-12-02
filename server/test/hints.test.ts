@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BeerVenue } from '@gib/shared';
-import { applyWebsiteHints, domainIsName, looksLikeVenue, matchWebsites, nameKey, usableSite, type OvertureRow, type WebsiteHint } from '../src/beer/hints.ts';
+import { applyWebsiteHints, domainIsName, anyTraceOfVenue, looksLikeVenue, matchWebsites, nameKey, usableSite, type OvertureRow, type WebsiteHint } from '../src/beer/hints.ts';
 
 const venue = (over: Partial<BeerVenue> = {}): BeerVenue => ({ id: 'osm:node/1', name: "Pete's Place", kind: 'bar', lat: 32.7, lng: -117.1, source: 'osm', ...over });
 const row = (over: Partial<OvertureRow> = {}): OvertureRow => ({ id: 'ov1', name: 'Petes Place', category: 'bar', websites: ['http://www.petesplace.com/'], status: 'open', confidence: 0.9, lat: 32.7, lng: -117.1, ...over });
@@ -142,4 +142,16 @@ describe('domainIsName: a site whose domain carries the whole name is the place\
     expect(looksLikeVenue('Kove Brewing', '', 'http://www.drinkkove.com')).toBe(true);
     expect(looksLikeVenue('Inzane Brewing Co.', 'Wavelength Brewing', 'http://www.wavelengthbrewco.com')).toBe(false);
   });
+});
+
+describe('anyTraceOfVenue: only a site with no trace of the name may delete an Overture-only place (Dec 2 diff of 42 dropped places)', () => {
+  it.each([
+    ['Societe Brewing Old Town', 'https://www.societebrewing.com', 'Société Brewing Company craft beer in Kearny Mesa', true],
+    ['Little Miss Brewing Eastlake', 'http://www.littlemissbrewing.com', 'Little Miss Brewing taproom hours', true],
+    ["Wild Wooly's Saloon", 'http://www.wildwoollys.com', 'Welcome to Wild Woolly’s Saloon', true],
+    ['Bolt Brewery - Little Italy', 'https://www.boltbrewery.com', 'Bolt Brewery taproom', true],
+    ['Exuberant Theatre Company', 'http://www.exubs.com', 'Skate shop deals and boards', false],
+    ["Bing's Bar", 'http://www.liliansrsf.com', 'Lilian steakhouse reservations', false],
+    ['Bar', 'http://www.spatorreypines.com', 'Spa at Torrey Pines', false],
+  ])('%s', (name, url, text, want) => { expect(anyTraceOfVenue(name, text, url)).toBe(want); });
 });

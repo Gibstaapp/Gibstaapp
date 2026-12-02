@@ -2,7 +2,7 @@ import { isBeerPrice, type BeerPrice, type BeerVenue, type HappyHour } from '@gi
 import { htmlToText } from './extract.ts';
 import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
-import { looksLikeVenue } from './hints.ts';
+import { anyTraceOfVenue, looksLikeVenue } from './hints.ts';
 import { pageHours } from './text-hours.ts';
 import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, siteLinks } from './site-links.ts';
 // These live in site-links.ts (browser-safe); re-exported so existing imports of them from here keep working.
@@ -170,7 +170,8 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, renderedHome?.text ?? htmlToText(home), v.website)) {
         wrongSite++;
         // A place only Overture knows, whose website doesn't even name it: nothing shows it exists, so it is not shown.
-        if (v.source === 'overture') closedIds.push(v.id);
+        // Only when the site shows no trace of the name at all: a branch name with location words ("Old Town") fails the strict check yet is real.
+        if (v.source === 'overture' && !anyTraceOfVenue(v.name, renderedHome?.text ?? htmlToText(home), v.website)) closedIds.push(v.id);
         continue;
       }
       const pages: [string, string, string?][] = [[v.website!, home, renderedHome?.text]];
