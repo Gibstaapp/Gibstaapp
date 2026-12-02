@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Store } from '@gib/shared';
 import { checkIn, earnedBadges, placeBadge, visitsToNext, type VisitLog } from '@gib/shared';
-import { extractHappyHour, extractSpecials, parseEuroPrices, parseFoodPrices, parseMenuSections, parsePrices, parseTimeRange } from '../src/beer/extract.ts';
+import { parseDays, extractHappyHour, extractSpecials, parseEuroPrices, parseFoodPrices, parseMenuSections, parsePrices, parseTimeRange } from '../src/beer/extract.ts';
 import { mergeResults, parseGrams } from '../src/normalize.ts';
 import { menuHostLinks, siteLinks } from '../src/beer/websites.ts';
 import { repairPackWeight } from '../src/sanitize.ts';
@@ -457,4 +457,17 @@ describe('"open" as a start time (follow-ups to the Leucadian fix)', () => {
     expect(extractHappyHour('Happy hour daily, open until 2am', { openTime: '11:00' }).windows).toEqual([]);
     expect(extractHappyHour('Happy hour: open until 9pm Mon-Fri $4 drafts', { openTime: '11:00' }).windows[0]).toMatchObject({ start: '11:00', end: '21:00' });
   });
+});
+
+describe('days written in ways we missed (found by the audit)', () => {
+  const days = (t: string) => extractHappyHour(t).windows.map((w) => w.days.join(''));
+  it('"Tuesdays – Thursdays plus Sundays" after a "!"', () => expect(days('NEW HAPPY HOUR! Tuesdays – Thursdays plus Sundays, 5-8:45PM. VIEW LOCATION')).toEqual(['0234']));
+  it('a full plural day name is one word ("Thursdays")', () => { expect(parseDays('Thursdays')).toEqual([4]); expect(parseDays('Tues & Thurs')).toEqual([2, 4]); });
+  it('"M to Th" and "F-Sa"', () => { expect(days('Happy hour M to Th 3-6pm')).toEqual(['1234']); expect(parseDays('F-Sa')).toEqual([5, 6]); });
+  it('a heading with days above the block sets them (Moonshine Flats)', () => {
+    expect(days('FRIDAY & SATURDAY NIGHTLY LINE-UP Doors Open at 7pm Dive Bar Happy Hour • 7pm - 9pm Line Dancing & Lessons • 7pm – 10pm')).toEqual(['56']);
+  });
+  it('a dated promotion is not a weekly happy hour (Tommy Bahama)', () => expect(days('Happy Hour OFFER VALID from 11 am – 5 pm, 8/10 – 8/16/26. Dine-in only at the bar')).toEqual([]));
+  it('the repeat of a window without days is dropped (Hennessey\'s)', () => expect(days('Wednesday Hump Day Happy Hour Wednesday Hump Happy Hour | 4–7 PM with 23 oz Coors Light drafts')).toEqual(['3']));
+  it('"Happy Hour! Live music Friday 9pm-1am" is still an event, not a happy hour', () => expect(days('Happy Hour! Live music Friday 9pm-1am')).toEqual([]));
 });

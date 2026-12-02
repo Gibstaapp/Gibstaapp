@@ -17,7 +17,7 @@ const DAY_NAMES: [RegExp, number][] = [
 ];
 // Short and full names, singular or plural ("Wed", "Wednesday", "Saturdays", "Thurs."). The full words matter:
 // "wed" + "day" never spells Wednesday, so a "Happy Hour Wednesday" used to come out as every day.
-const DAY = String.raw`(?:sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?)(?:s|\.)?`;
+const DAY = String.raw`(?:sun(?:day)?|mon(?:day)?|tue(?:sday|s)?|wed(?:nesday)?|thu(?:rsday|rs|r)?|fri(?:day)?|sat(?:urday)?)(?:s|\.)?`;
 
 function dayIndex(word: string): number | null {
   for (const [re, i] of DAY_NAMES) if (re.test(word.trim())) return i;
@@ -34,8 +34,20 @@ export function parseDays(text: string): number[] | null {
     if (a != null && b != null) {
       const out: number[] = [];
       for (let d = a; ; d = (d + 1) % 7) { out.push(d); if (d === b || out.length > 7) break; }
+      // "Tuesdays – Thursdays plus Sundays", "Mon-Thu & Sat": a day added after the range.
+      const rest = t.slice((range.index ?? 0) + range[0].length);
+      const more = /^\s*(?:,|plus|and|&)\s*(?:and\s*)?/.exec(rest);
+      if (more) { const mm = new RegExp(String.raw`^(${DAY})\b`, 'i').exec(rest.slice(more[0].length)); const d = mm ? dayIndex(mm[1]) : null; if (d != null && !out.includes(d)) { out.push(d); return out.sort(); } }
       return out;
     }
+  }
+  // One- and two-letter day names in a range: "M to Th", "M-Th", "F-Sa".
+  const ABBR: Record<string, number> = { su: 0, m: 1, tu: 2, w: 3, th: 4, f: 5, sa: 6 };
+  const short = /(?<![a-z])(su|m|tu|w|th|f|sa)\s*(?:-|–|—|to|thru|through)\s*(su|m|tu|w|th|f|sa)(?![a-z])/.exec(t);
+  if (short) {
+    const out: number[] = [];
+    for (let d = ABBR[short[1]]; ; d = (d + 1) % 7) { out.push(d); if (d === ABBR[short[2]] || out.length > 7) break; }
+    return out;
   }
   if (/(?<![a-z])m\s*[-–]\s*f(?![a-z])/.test(t)) return [1, 2, 3, 4, 5]; // "3PM-6PM M-F"
   if (/\bweekdays?\b/.test(t)) return [1, 2, 3, 4, 5];
@@ -269,6 +281,12 @@ function withOpenTime(text: string, openTime?: string): string {
   return text.replace(/\b(?:when we open|open(?:s|ing)?)(?=\s*(?:-|–|—|to|until|til|till)\s*[1-9](?::\d{2})?\s*(?:p\.?m\.?|p(?![a-z])))/gi, spelled);
 }
 
+/** Text between the words "happy hour" and its time. A "!" right after the words, with only days and connectors after it, is dropped ("HAPPY HOUR! Tuesdays – Thursdays plus Sundays, 5-8:45PM"). */
+function gapOf(gap: string): string {
+  const plain = gap.replace(new RegExp(String.raw`\b${DAY}\b`, 'gi'), ' ').replace(/(?:plus|and|to|thru|through|&|[,.:|•–—!?-])/gi, ' ');
+  return /\S/.test(plain) ? gap : gap.replace(/[!?]/g, '');
+}
+
 /** Find happy-hour windows (and the beer prices near them) in a page's text. `openTime` ("11:00") reads "open-6pm". */
 export function extractHappyHour(pageText: string, opts: { openTime?: string } = {}): { windows: FoundWindow[]; prices: FoundPrice[]; food: FoundFood[] } {
   const text = squish(pageText); // the stored snippet stays the site's own words
@@ -292,7 +310,7 @@ export function extractHappyHour(pageText: string, opts: { openTime?: string } =
     let tr = timeRangeAt(after);
     // "Happy Hour Sunday-Thursday! Live DJ Fridays and Saturdays 9pm-2am": a sentence or an event sits between the words and the time,
     // so the time belongs to the event, not to the happy hour (U31 showed a 9 PM - 2 AM happy hour). No time is better than a wrong one.
-    if (tr && /[!?]|\.\s|\b(?:live|dj|djs|music|trivia|karaoke|bingo|bands?|events?|comedy|open mic|doors)\b/i.test(after.slice(m[0].length, tr.from))) tr = null;
+    if (tr && /[!?]|\.\s|\b(?:live|dj|djs|music|trivia|karaoke|bingo|bands?|events?|comedy|open mic|doors)\b/i.test(gapOf(after.slice(m[0].length, tr.from)))) tr = null;
     const time = tr ? { start: tr.start, end: tr.end } : null;
     // Days: up to the end of the time range first ("Happy Hour Mon-Fri 3-6pm"), then just before the words ("Monday Happy Hour |
     // 4-6PM": the next heading's day, "Tuesday", comes after the time and is not this window's), then after the time ("3-6pm Mon-Fri").
@@ -302,7 +320,12 @@ export function extractHappyHour(pageText: string, opts: { openTime?: string } =
     // they close an opening-hours table ("5pm - close  Sunday to Wednesday | Closed  Happy Hour 5-7pm"): those are other days, not these.
     const pre = text.slice(Math.max(0, at - 40), at);
     const preDays = /\d\s*(?:a\.?m\.?|p\.?m\.?)\s*[•|·]|\bclosed?\b|\bhours?\b/i.test(pre) ? null : parseDays(pre);
-    const days = parseDays(beforeTime) ?? preDays ?? (tr ? parseDays(afterTime) : null) ?? []; // [] = days not listed
+    // A heading with days just above sets them for what follows ("FRIDAY & SATURDAY NIGHTLY LINE-UP  Doors Open at 7pm  Dive Bar Happy Hour 7pm - 9pm").
+    const headingAt = new RegExp(String.raw`((?:${DAY}\W+){1,3})(?:nightly\s+|night\s+)?(?:line-?up|schedule|nights?|events?)\b`, 'i').exec(text.slice(Math.max(0, at - 110), at));
+    const headDays = headingAt ? parseDays(headingAt[1]) : null;
+    const days = parseDays(beforeTime) ?? preDays ?? (tr ? parseDays(afterTime) : null) ?? headDays ?? []; // [] = days not listed
+    // "OFFER VALID from 11 am - 5 pm, 8/10 - 8/16/26": a dated promotion, not a weekly window.
+    if (tr && /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s*(?:-|–|—|to|thru|through)\s*\d{1,2}\/\d{1,2}/i.test(after)) continue;
     if (time && !windows.some((w) => w.start === time.start && w.end === time.end && w.days.join() === days.join())) {
       windows.push({ ...time, days, text: squish(chunk) });
     }
@@ -329,6 +352,9 @@ export function extractHappyHour(pageText: string, opts: { openTime?: string } =
     if (same) same.days = [...new Set([...same.days, ...w.days])].sort();
     else merged.push({ ...w });
   }
+  // "Wednesday Hump Day Happy Hour ... Happy Hour 4-7": the repeat without days is the same window.
+  const sure = merged.filter((w) => w.days.length || !merged.some((x) => x.days.length && x.start === w.start && x.end === w.end));
+  merged.length = 0; merged.push(...sure);
   return { windows: merged.slice(0, 4), prices: prices.slice(0, 8), food: food.slice(0, 8) };
 }
 
