@@ -67,6 +67,7 @@ let seed: ChildProcess | null = null;
 run('demand', 'seed-demand.ts', ['--limit', '60']).on('exit', () => {
   if (stopping) return;
   seed = run('seed', 'seed.ts', ['--max-hours', String(hours)]);
+  seed.on('exit', () => { if (!stopping) console.log('Seeding finished; the crawler keeps reading until the time is up.'); });
   });
 
 const last = (file: string, re: RegExp) => (existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => re.test(l)) : []);
@@ -100,6 +101,6 @@ function stop(reason: string) {
 }
 process.on('SIGINT', () => stop('Ctrl+C'));
 process.on('SIGTERM', () => stop('terminated'));
-seed.on('exit', () => { if (!stopping) console.log('Seeding finished; the crawler keeps reading until the time is up.'); });
+
 setTimeout(() => stop('time is up'), hours * 3_600_000);
 setInterval(() => console.log(`[${new Date().toLocaleTimeString()}] ${Math.round(freemem() / 1048576)} MB free; ${last(files.seed, /squares marked/).length} cities seeded, ${last(files.crawl, /the Worker accepted/).length} crawl rounds done`), 15 * 60_000);
