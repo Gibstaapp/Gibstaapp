@@ -159,17 +159,20 @@ export function ensureArea(lat: number, lng: number, wantMiles: number): Promise
  * wrong ones), the site is the place itself. text-hours.ts is strict (it refuses pages naming several places, "Today" layouts it
  * cannot place, anything unclear), so a null there leaves the map's hours alone.
  */
-export function applySiteHours(venues: BeerVenue[], hours: Record<string, string>): number {
+export function applySiteHours(venues: BeerVenue[], hours: Record<string, string>, rejected: Record<string, string> = {}): number {
   const fill = venues.filter((v) => hours[v.id] && v.openingHours !== hours[v.id]).map((v) => ({ ...v, openingHours: hours[v.id] }));
-  if (fill.length) beerRepo.upsertVenues(fill);
-  return fill.length;
+  // Hours stored from an earlier read that the rules now refuse: the all-day placeholder, or the block one site shares between several
+  // places (a map's own hours never equal it). Cleared, so they stop showing; the map's hours, if any, come back at the next map read.
+  const clear = venues.filter((v) => !hours[v.id] && v.openingHours && (v.openingHours === rejected[v.id] || /\b00:00-23:59/.test(v.openingHours))).map((v) => { const { openingHours: _h, ...rest } = v; return rest as BeerVenue; });
+  if (fill.length || clear.length) beerRepo.upsertVenues([...fill, ...clear]);
+  return fill.length + clear.length;
 }
 
 async function crawlArea(area: BeerArea) {
   const venues = beerRepo.venues().filter((v) => inArea(area, v));
   const r = await crawlVenueSites(venues, log('web'));
   beerRepo.replaceWebsiteFor(venues.filter((v) => v.website).map((v) => v.id), r.prices, r.happyHours);
-  applySiteHours(venues, r.hours);
+  applySiteHours(venues, r.hours, r.rejectedHours);
   if (r.closedIds.length) beerRepo.removeVenues(r.closedIds);
   const areas = beerRepo.areas();
   const me = areas.find((a) => a.lat === area.lat && a.lng === area.lng);
@@ -290,7 +293,7 @@ async function readSites(venues: BeerVenue[], currency: 'USD' | 'EUR', source: S
   try {
     const r = await crawlVenueSites(venues, logFn, deepCrawl() ? 16 : 12, currency);
     beerRepo.replaceWebsiteFor(r.readIds, r.prices, r.happyHours);
-    applySiteHours(venues, r.hours);
+    applySiteHours(venues, r.hours, r.rejectedHours);
     if (r.closedIds.length) beerRepo.removeVenues(r.closedIds);
     return { source, ok: true, stores: r.sitesWithInfo, products: r.prices.length + r.happyHours.length, finishedAt: at() };
   } catch (e) {

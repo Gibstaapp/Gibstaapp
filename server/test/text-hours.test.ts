@@ -317,3 +317,12 @@ describe('one site, several places, identical hours (Duck Foot, North Park Beer 
     expect(addressOnPage('no address here', '8920 Kenamar Dr')).toBe(false);
   });
 });
+
+describe('dropSharedHours reports what it refused so stored copies can be cleared', () => {
+  it('fills the rejected map', () => {
+    const w = 'Mo 14:00-21:00; Tu 13:00-21:00; We 12:00-22:00; Th 12:00-22:00';
+    const hours = { a: w, b: w }, rejected: Record<string, string> = {};
+    dropSharedHours([{ id: 'a', address: '1 A St', website: 'https://x.com' }, { id: 'b', address: '2 B St', website: 'https://x.com' }], hours, new Set(), rejected);
+    expect(rejected).toEqual({ a: w, b: w });
+  });
+});

@@ -10,7 +10,7 @@ import { addressOnPage, pageHours } from './text-hours.ts';
  * (Duck Foot's two locations, North Park Beer Co's three). Those hours are kept only where the page printed the place's own address.
  * Removes them from `hours` in place and returns how many went.
  */
-export function dropSharedHours(venues: { id: string; website?: string; address?: string }[], hours: Record<string, string>, addressSeen: Set<string>): number {
+export function dropSharedHours(venues: { id: string; website?: string; address?: string }[], hours: Record<string, string>, addressSeen: Set<string>, rejected: Record<string, string> = {}): number {
   const host = (u?: string) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
   const groups = new Map<string, { id: string; address?: string }[]>();
   for (const v of venues) {
@@ -22,7 +22,7 @@ export function dropSharedHours(venues: { id: string; website?: string; address?
   let dropped = 0;
   for (const group of groups.values()) {
     if (new Set(group.map((v) => (v.address ?? v.id).toLowerCase())).size < 2) continue; // one place listed twice is not a chain
-    for (const v of group) if (!addressSeen.has(v.id)) { delete hours[v.id]; dropped++; }
+    for (const v of group) if (!addressSeen.has(v.id)) { rejected[v.id] = hours[v.id]; delete hours[v.id]; dropped++; }
   }
   return dropped;
 }
@@ -119,7 +119,7 @@ class Renderer {
   async close() { const r = await this.ctx; await r?.close(); }
 }
 
-export interface CrawlResult { prices: BeerPrice[]; happyHours: HappyHour[]; sitesTried: number; sitesWithInfo: number; /** venues whose website loaded, or that we don't read (their old website prices should go) */ readIds: string[]; /** places whose own homepage says they've closed for good */ closedIds: string[]; /** opening hours each place's own site publishes (opening_hours text), by venue id */ hours: Record<string, string> }
+export interface CrawlResult { prices: BeerPrice[]; happyHours: HappyHour[]; sitesTried: number; sitesWithInfo: number; /** venues whose website loaded, or that we don't read (their old website prices should go) */ readIds: string[]; /** places whose own homepage says they've closed for good */ closedIds: string[]; /** opening hours each place's own site publishes (opening_hours text), by venue id */ hours: Record<string, string>; /** hours the site showed but that were refused (one block shared by several places), by venue id */ rejectedHours?: Record<string, string> }
 
 
 /**
@@ -155,6 +155,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   const readIds: string[] = venues.filter((v) => v.website && !targets.includes(v)).map((v) => v.id);
   const closedIds: string[] = [];
   const addressSeen = new Set<string>(); // places whose hours page prints their own street address
+  const rejectedHours: Record<string, string> = {}; // site hours found and refused (shared by several places): any copy stored earlier must go
   const now = new Date().toISOString();
   let i = 0;
 
@@ -286,7 +287,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
     await ocr?.close();
     await renderer.close();
   }
-  const sharedDropped = dropSharedHours(targets, hours, addressSeen);
+  const sharedDropped = dropSharedHours(targets, hours, addressSeen, rejectedHours);
   if (sharedDropped) log(`${sharedDropped} site hours dropped: one site serves several places with the same hours and its page doesn't print this place's address`);
   const beerCount = prices.filter(isBeerPrice).length;
   log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}, ${unreachable} didn't answer`);
@@ -294,5 +295,5 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   if (turnedAway.length) log(`${turnedAway.length} websites refuse automated visits (their menus need entering by hand), e.g. ${turnedAway.slice(0, 8).map((v) => v.name).join(', ')}`);
   if (closedIds.length) log(`${closedIds.length} places say on their website that they've closed for good`);
   if (wrongSite) log(`${wrongSite} matched websites skipped: the page doesn't mention the place's name`);
-  return { prices, happyHours, sitesTried: targets.length, sitesWithInfo: withInfo, readIds, closedIds, hours };
+  return { prices, happyHours, sitesTried: targets.length, sitesWithInfo: withInfo, readIds, closedIds, hours, rejectedHours };
 }
