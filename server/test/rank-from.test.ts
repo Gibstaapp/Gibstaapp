@@ -61,3 +61,15 @@ describe('the result cap never cuts a place with prices in favour of places with
     }
   });
 });
+
+describe('a happy-hour price with no known hours', () => {
+  it('is never claimed to be on right now', () => {
+    const v = bar('hh-unknown', 32.7157, -117.1611);
+    const p = { id: 'p', venueId: 'hh-unknown', item: 'Hamms', price: 5, kind: 'happy_hour' as const, source: 'website' as const, sourceUrl: 'https://x.test', reportedAt: NOON.toISOString() };
+    const reg = { ...p, id: 'r', kind: 'regular' as const, price: 5.5 };
+    const r = rankVenues({ lat: 32.7157, lng: -117.1611, maxMiles: 5 }, [v], [p, reg], [], NOON)[0];
+    expect(r.happyHourNow).toBe(false);
+    expect(r.best?.kind).toBe('regular');
+    expect(r.best?.price).toBe(5.5);
+  });
+});
