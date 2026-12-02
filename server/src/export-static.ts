@@ -28,7 +28,7 @@ import { LAUNCH_AREAS, applySeed, refreshBeer } from './beer/refresh.ts';
 import { rankItems } from './pricing/engine.ts';
 import { dropNonBeerWebsitePrices } from './beer/not-beer.ts';
 import { withStatedSize } from './beer/size.ts';
-import { collapseTwins } from './beer/overture.ts';
+import { collapseTwins, dedupeSame } from './beer/overture.ts';
 import { otherCityPage } from './beer/other-city.ts';
 import { mergeResults } from './normalize.ts';
 import { repairPackWeight } from './sanitize.ts';
@@ -189,8 +189,8 @@ const kept = new Set(beerVenues.map((v) => v.id));
 const foodCount = new Map<string, number>();
 const beer: BeerSnapshot = {
   venues: beerVenues,
-  prices: allPrices.map((p) => (twins.moved.has(p.venueId) ? { ...p, venueId: follow(p.venueId) } : p)).filter((p) => kept.has(p.venueId) && (p.category !== 'food' || (foodCount.set(p.venueId, (foodCount.get(p.venueId) ?? 0) + 1).get(p.venueId)! <= 10))),
-  happyHours: allHh.map((h) => (twins.moved.has(h.venueId) ? { ...h, venueId: follow(h.venueId) } : h)).filter((h) => kept.has(h.venueId)),
+  prices: (twins.moved.size ? dedupeSame : <T,>(x: T[]) => x)(allPrices.map((p) => (twins.moved.has(p.venueId) ? { ...p, venueId: follow(p.venueId) } : p))).filter((p) => kept.has(p.venueId) && (p.category !== 'food' || (foodCount.set(p.venueId, (foodCount.get(p.venueId) ?? 0) + 1).get(p.venueId)! <= 10))),
+  happyHours: (twins.moved.size ? dedupeSame : <T,>(x: T[]) => x)(allHh.map((h) => (twins.moved.has(h.venueId) ? { ...h, venueId: follow(h.venueId) } : h))).filter((h) => kept.has(h.venueId)),
   status: beerRepo.status(),
   area: { lat: home.lat, lng: home.lng, miles: 25 },
   // Every area whose places are in this file (home + launch cities like Athens).

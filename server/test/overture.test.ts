@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BeerVenue } from '@gib/shared';
-import { collapseTwins, fillFromStored, gatePlace, hasTwin, keepKnown, mergeOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
+import { collapseTwins, dedupeSame, fillFromStored, gatePlace, hasTwin, keepKnown, mergeOverture, type OverturePlaceRow } from '../src/beer/overture.ts';
 
 const row = (o: Partial<OverturePlaceRow> = {}): OverturePlaceRow => ({
   id: 'abc', name: 'The Rusty Anchor', category: 'bar', status: 'open', confidence: 0.92, nsources: 2, websites: ['https://rustyanchor.com/'], lat: 47.61, lng: -122.33, ...o,
@@ -140,5 +140,13 @@ describe('a bar and a restaurant of the same name next door are not one place (a
     expect(hasTwin(gatedBar, [osmRestaurant])).toBe(false);
     expect(mergeOverture([osmRestaurant], [gatedBar]).add).toHaveLength(1);
     expect(hasTwin(gatedBar, [v('osm:node/3', 'Tipsy Crow Bar', 'bar')])).toBe(true);
+  });
+});
+
+describe('dedupeSame: two listings of one place read from the same site give each price once', () => {
+  it('drops exact repeats (even with different ids), keeps real differences', () => {
+    const r = (id: string, o: Record<string, unknown> = {}) => ({ id, venueId: 'v', item: 'Calidad', price: 7, kind: 'happy_hour', days: [1, 2], start: '16:00', end: '18:00', ...o });
+    const out = dedupeSame([r('a'), r('b'), r('c', { price: 8.5, kind: 'regular', days: undefined }), r('d', { item: 'CALIDAD' })]);
+    expect(out.map((x) => x.id)).toEqual(['a', 'c']);
   });
 });
