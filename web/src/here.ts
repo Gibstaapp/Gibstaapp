@@ -8,8 +8,8 @@ import { locationStep, type HereState, type Point } from '../../shared/here.ts';
 const HERE_EVENT = 'gib-here';
 /** Fired on `window` when you arrive somewhere new: the data layer renews its downloads. */
 export const NEW_PLACE_EVENT = 'gib-new-place';
-/** A position vaguer than this (a computer guessing from its network, say) is ignored. */
-const MAX_ERROR_METERS = 10_000;
+/** A position vaguer than this (a computer guessing from a far-off network node) is ignored. Metro-level fixes (an "approximate location" phone, 10 to 30 km) are kept: they pick the right city (Seattle), and ignoring them silently fell back to the saved San Diego ZIP. */
+const MAX_ERROR_METERS = 30_000;
 
 let state: HereState = { at: null, anchor: null };
 export const getHere = (): Point | null => state.at;
