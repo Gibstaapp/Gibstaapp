@@ -118,3 +118,14 @@ describe('no-heading hours on a multi-location page', () => {
     expect(extractTextHours(page)).toBeNull();
   });
 });
+
+describe('menu words are not other places (The Bonnie)', () => {
+  it('"Toggle Navigation Hours and Location ... Visit Us Hours" does not hide the real hours', () => {
+    const t = 'Toggle Navigation Hours and Location Menus Visit Us Hours and Location HOURS Monday to Thursday - 4:00 PM to 12:00 AM Friday - 12:00 PM to 2:00 AM Saturday - 10:00 AM to 2:00 AM Sunday - 10:00 AM to 12:00 AM BRUNCH Weekends - 10:00 AM to 3:30 PM';
+    expect(extractTextHours(t)).toBe('Mo 16:00-24:00; Tu 16:00-24:00; We 16:00-24:00; Th 16:00-24:00; Fr 12:00-02:00; Sa 10:00-02:00; Su 10:00-24:00');
+  });
+  it('two real places with their own hours still return nothing', () => {
+    const t = 'Ocean Beach Hours Mon-Fri 11am-9pm Sat 10am-10pm Sun 10am-8pm Encinitas Hours Mon-Fri 12pm-8pm Sat 11am-9pm Sun 11am-7pm';
+    expect(extractTextHours(t)).toBeNull();
+  });
+});

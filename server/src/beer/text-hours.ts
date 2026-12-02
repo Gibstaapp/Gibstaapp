@@ -82,7 +82,9 @@ const DAY_WORD = new RegExp(String.raw`\b${DAY_RE}[a-z]*\b`, 'gi');
 export function extractTextHours(text: string, strict7 = false): string | null {
   const flat = text.replace(/&amp;/g, '&').replace(/&nbsp;|&ndash;|&mdash;/g, (m) => (m === '&nbsp;' ? ' ' : '–')).replace(/\s+/g, ' ')
     .replace(/\bnoon\b/gi, '12:00 pm').replace(/\bmidnight\b/gi, '12:00 am'); // "Noon - 4am", "11:30 a.m. - midnight"
-  if (new Set([...flat.matchAll(PLACE_HOURS)].map((m) => m[1].toLowerCase())).size >= 2) return null;
+  // Menu and button words are not places ("Toggle Navigation Hours and Location", "Visit Us Hours"): they used to make a one-place page look like a chain.
+  const NAV_WORD = /(?:navigation|us|menu|menus|contact|info|page|location|locations|visit|home|about|now|today|here|our|the)$/i;
+  if (new Set([...flat.matchAll(PLACE_HOURS)].filter((m) => !NAV_WORD.test(m[1])).map((m) => m[1].toLowerCase())).size >= 2) return null;
   for (const h of flat.matchAll(new RegExp(HEADING, 'gi'))) {
     // "Kitchen hours", "Delivery hours", "Office hours": a heading for some other kind of hours, not the place's opening hours.
     if (/(?:kitchen|food|delivery|take-?out|pick-?up|brunch|breakfast|lunch|dinner|office|reservations?|tasting|happy|events?|music)\s*$/i.test(flat.slice(Math.max(0, h.index! - 20), h.index!))) continue;
