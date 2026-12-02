@@ -46,3 +46,18 @@ describe('searching around another spot (query.from)', () => {
     expect(north.bearing).not.toBe(fromCentre.bearing);
   });
 });
+
+describe('the result cap never cuts a place with prices in favour of places without', () => {
+  it('a closed place with a price stays when "Open now" is off, even among many open places with no price', () => {
+    const q = { lat: 32.7157, lng: -117.1611, maxMiles: 10, limit: 20 };
+    const open = Array.from({ length: 40 }, (_, i) => bar(`open${i}`, 32.7157 + i * 0.0005, -117.1611));
+    const closed = { ...bar('closed-priced', 32.76, -117.16), openingHours: 'Mo-Su 11:00-15:00' }; // closed at 6 pm, and farther than all of them
+    const price = { id: 'p1', venueId: 'closed-priced', item: 'Modelo', price: 6, kind: 'regular' as const, source: 'website' as const, sourceUrl: 'https://x.test/menu', reportedAt: NOON.toISOString() };
+    const evening = new Date(2026, 11, 2, 18);
+    for (const sort of ['best', 'cheapest'] as const) {
+      const r = rankVenues({ ...q, sort, openNow: false }, [...open, closed], [price], [], evening);
+      expect(r).toHaveLength(20);
+      expect(r.map((x) => x.venue.id)).toContain('closed-priced');
+    }
+  });
+});
