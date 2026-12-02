@@ -22,6 +22,13 @@ describe('normalize', () => {
 import { cleanStoreName, sameStore, streetKey } from '../src/normalize.ts';
 describe('store merge', () => {
   const st = (name: string, address: string, lat: number, lng: number) => ({ id: name, name, address, city: 'San Diego', lat, lng, sources: [], pickup: true, ownSitePickup: null, taxIncluded: null, delivery: [] });
+  it('one shop listed twice by a source (same name and website, pins 1.1 mi apart, one without an address) is one store', () => {
+    const a = { ...st('Mammoth Holistics', '101 old mammoth road', 37.645339, -118.965816), website: 'https://shop.mammothholistics.com/' };
+    const b = { ...st('Mammoth Holistics', '', 37.6521, -118.98502), website: 'https://shop.mammothholistics.com/' };
+    expect(sameStore(a, b)).toBe(true);
+    expect(sameStore(a, { ...b, website: 'https://other.com/' })).toBe(false); // no shared site: not merged
+    expect(sameStore(a, { ...b, lat: 37.9 })).toBe(false); // too far apart: a different branch
+  });
   it('cleans SEO names', () => {
     expect(cleanStoreName('Wellgreens - Kearny Mesa - Marijuana Weed Dispensary')).toBe('Wellgreens - Kearny Mesa');
     expect(cleanStoreName('BUZZ - Mission Valley')).toBe('BUZZ - Mission Valley');
