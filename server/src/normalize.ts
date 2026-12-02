@@ -85,7 +85,14 @@ export function sameStore(a: Store, b: Store): boolean {
   if (ka && kb && ka === kb && miles < 1) return true;
   const na = normName(a.name), nb = normName(b.name);
   const nameMatch = na.length > 2 && nb.length > 2 && (na === nb || na.includes(nb) || nb.includes(na));
+  // The same shop listed twice by one source (a second page with a map pin a little off, no address): same name and same website within 2 miles.
+  const wa = siteHost(a.website), wb = siteHost(b.website);
+  if (na === nb && na.length > 2 && wa && wa === wb && miles < 2) return true;
   return nameMatch && miles < (na === nb ? 1.0 : 0.3);
+}
+
+function siteHost(u?: string): string {
+  try { return new URL(u ?? '').hostname.replace(/^www\./, ''); } catch { return ''; }
 }
 
 const PREFERRED_SOURCE = ['dutchie', 'jane', 'weedmaps', 'eaze', 'sample'];
