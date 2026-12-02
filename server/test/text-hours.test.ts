@@ -79,3 +79,20 @@ describe('"Today" instead of one day name (Mammoth: Mountainside Bar & Grill, Yo
     expect(extractTextHours('HOURS Open Today 7:00 AM–10:00 AM Thursday 7:00 AM–10:00 AM Friday 7:00 AM–10:00 AM')).toBeNull();
   });
 });
+
+import { extractSiteHours } from '../src/beer/site-hours.ts';
+describe('structured data openingHours written as one comma-separated string (Blind Lady Ale House)', () => {
+  const ld = (v: string) => `<script type="application/ld+json">{"@type":"LocalBusiness","openingHours":"${v}"}</script>`;
+  it('reads "Mo 17:00-00:00, Tu 17:00-00:00, ... Sa 11:30-00:00"', () => {
+    const t = extractSiteHours(ld('Mo 17:00-00:00, Tu 17:00-00:00, We 17:00-00:00, Th 17:00-00:00, Fr 11:30-00:00, Sa 11:30-00:00, Su 11:30-00:00'));
+    expect(t).toContain('Mo 17:00-24:00');
+    expect(t).toContain('Sa 11:30-24:00');
+    expect(t?.split(';').length).toBe(7);
+  });
+  it('still reads "Sa,Su 10:00-24:00" and "Mo-Fr 11:00-02:00, Sa,Su 10:00-03:00"', () => {
+    expect(extractSiteHours(ld('Sa,Su 10:00-24:00'))).toContain('Su');
+    const t = extractSiteHours(ld('Mo-Fr 11:00-02:00, Sa,Su 10:00-03:00'));
+    expect(t).toContain('Mo 11:00-02:00');
+    expect(t).toContain('Su 10:00-03:00');
+  });
+});
