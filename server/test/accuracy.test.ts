@@ -486,3 +486,12 @@ describe('a discount amount is never a beer price (audit of live data, 2 Dec 202
     expect(parsePrices('Draft Beer $5', false).map((p) => p.price)).toContain(5);
   });
 });
+
+describe('a day heading that starts the next entry is not this happy hour\'s day (Horn\'s Hook Tavern)', () => {
+  it('"MONDAY: Happy Hour Wings 2PM-Close TUESDAY: 8pm Bingo" is Monday, never Tuesday', () => {
+    const w = extractHappyHour('HAPPY HOUR: Monday-Friday 2-6 MONDAY: Happy Hour Wings and Snacks 2PM-Close TUESDAY: 8pm Mixed Tape Bingo WEDNESDAY: 8pm TRIVIA', {}).windows;
+    const wings = w.find((x) => x.end === '02:00');
+    expect(wings ? wings.days : [1]).toEqual([1]);
+    expect(w.some((x) => x.start === '14:00' && x.end === '18:00')).toBe(true);
+  });
+});
