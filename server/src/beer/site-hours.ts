@@ -40,7 +40,8 @@ function add(spans: Spans, day: number, open: string, close: string) {
 /** schema.org `openingHours` text like "Mo-Fr 11:00-02:00" or "Sa,Su 10:00-24:00" */
 function fromHoursText(spans: Spans, text: string): boolean {
   let any = false;
-  for (const part of text.split(/[;|]/)) {
+  // Entries are separated by ";" or "|", or by a comma right after a time ("Mo 17:00-00:00, Tu 17:00-00:00"); "Sa,Su 10:00-24:00" stays whole.
+  for (const part of text.split(/[;|]|(?<=\d)\s*,\s*(?=[A-Za-z]{2,9}\b)/)) {
     const m = /^\s*([A-Za-z]{2,9}(?:\s*[-,]\s*[A-Za-z]{2,9})*)\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*-\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*$/.exec(part);
     if (!m) continue;
     const open = clock(m[2]), close = clock(m[3]);
