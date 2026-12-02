@@ -337,6 +337,24 @@ export function extractHappyHour(pageText: string, opts: { openTime?: string } =
     if (time && !windows.some((w) => w.start === time.start && w.end === time.end && w.days.join() === days.join())) {
       windows.push({ ...time, days, text: squish(chunk) });
     }
+    // "HAPPY HOUR MONDAY-TUESDAY 4-6 P.M. WEDNESDAY-FRIDAY 2-6 P.M.": more "DAYS time" pairs right after the first one are windows of the same
+    // happy hour (each must start at once: a price, a dish or a sentence in between ends the list).
+    // Only after a plausible first window (6 hours or less): a long one ("Sunday-Thursday 4pm-1am  Friday-Saturday 4pm-2am") is opening hours.
+    const firstHours = tr ? ((+tr.end.slice(0, 2) * 60 + +tr.end.slice(3)) - (+tr.start.slice(0, 2) * 60 + +tr.start.slice(3)) + 1440) % 1440 / 60 : 99;
+    if (tr && days.length && firstHours <= 6) {
+      let rest = after.slice(tr.endsAt);
+      for (let k = 0; k < 3; k++) {
+        const nx = new RegExp(String.raw`^[\s,;.&|•·-]*((?:${DAY}[\s,&/-]*(?:(?:to|thru|through|and)\s+)?){1,4})(?:from\s+)?`, 'i').exec(rest);
+        if (!nx) break;
+        const r2 = timeRangeAt(rest.slice(nx[0].length));
+        if (!r2 || r2.from > 1) break;
+        const d2 = parseDays(nx[1]);
+        if (d2?.length && !windows.some((w) => w.start === r2.start && w.end === r2.end && w.days.join() === d2.join())) {
+          windows.push({ start: r2.start, end: r2.end, days: d2, text: squish(chunk) });
+        }
+        rest = rest.slice(nx[0].length + r2.endsAt);
+      }
+    }
     // Prices after a heading that says they are not special ("ALL DAY - EVERYDAY  PBR $5.50 ...", "Regular prices") are not happy-hour prices
     // (Hamms $5.50 showed as a happy-hour price at every hour).
     const block = text.slice(at, at + 400);
