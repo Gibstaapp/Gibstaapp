@@ -52,3 +52,22 @@ describe('the website crawler on four real bars (recorded pages)', () => {
     expect(got.happyHours.some((h: { venueId: string }) => h.venueId === 'osm:node/9001')).toBe(true);
   });
 });
+
+describe('a menu-bar page that fails today keeps the place\'s previous prices (audit finding)', () => {
+  const home = '<html><body><h1>Tap House</h1><nav><a href="/happy-hour">Happy Hour</a></nav><p>Pints $7 Lager</p></body></html>';
+  const run = async (status: number | 'timeout') => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).endsWith('/happy-hour')) { if (status === 'timeout') throw new Error('timeout'); return new Response('', { status, headers: { 'content-type': 'text/html' } }); }
+      return new Response(home, { status: 200, headers: { 'content-type': 'text/html' } });
+    }));
+    const v: BeerVenue = { id: 'osm:node/1', name: 'Tap House', website: 'https://taphouse.test/', kind: 'bar', lat: 32.8, lng: -117.2, source: 'osm' };
+    return crawlVenueSites([v], () => {}, 1, 'USD', { pdfs: false, ocrPages: 0, renderPages: 0, deep: false });
+  };
+  it('a timeout or 5xx on a tab: not marked read, so old rows stay', async () => {
+    expect((await run('timeout')).readIds).not.toContain('osm:node/1');
+    expect((await run(503)).readIds).not.toContain('osm:node/1');
+  });
+  it('a dead link (404) is no failed read: the place is refreshed as usual', async () => {
+    expect((await run(404)).readIds).toContain('osm:node/1');
+  });
+});
