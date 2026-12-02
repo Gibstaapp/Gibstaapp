@@ -43,10 +43,11 @@ const fmt = (minutes: number) => {
 /** Open right now for a place that sells alcohol: its listed hours, cut off at the local no-alcohol hours. `now` is the place's wall clock. */
 export function alcoholOpenState(value: string | undefined, now: Date, where: { lat: number; lng: number }): OpenStatus {
   const { minsLeft, ...s } = openStateDetail(value, now, where);
-  if (s.isOpen === null || s.isOpen === undefined) return s;
   const cut = alcoholCutoff(where);
-  if (!cut) return s;
   const mins = now.getHours() * 60 + now.getMinutes();
+  // Hours not listed: no alcohol is sold in the cutoff window anywhere that has one, so it is shut for beer whatever its hours say.
+  if (s.isOpen === null || s.isOpen === undefined) return cut && mins >= cut.from && mins < cut.to ? { isOpen: false, label: `No alcohol sales until ${fmt(cut.to)}` } : s;
+  if (!cut) return s;
   if (mins >= cut.from && mins < cut.to) return { isOpen: false, label: `No alcohol sales until ${fmt(cut.to)}` };
   if (!s.isOpen) return s;
   const untilCutoff = (cut.from - mins + 1440) % 1440;

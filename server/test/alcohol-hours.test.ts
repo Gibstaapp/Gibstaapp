@@ -45,7 +45,22 @@ describe('where the rule is different', () => {
     expect(alcoholOpenState('24/7', at(3), ATHENS)).toEqual({ isOpen: true, label: 'Open 24/7' });
     expect(alcoholCutoff(ATHENS)).toBeNull();
   });
-  it('a place with no hours stays unknown, not open or closed', () => {
-    expect(alcoholOpenState(undefined, at(3), SD)).toEqual({ isOpen: null });
+  it('a place with no hours stays unknown by day; in the no-sale window it is closed for beer (see below)', () => {
+    expect(alcoholOpenState(undefined, at(15), SD)).toEqual({ isOpen: null });
+  });
+});
+
+describe('places with no listed hours during the no-sale window', () => {
+  it('San Diego: unknown hours at 3 AM are closed for beer, with the reason; at 7 PM they stay unknown', () => {
+    expect(alcoholOpenState(undefined, at(3), SD)).toEqual({ isOpen: false, label: 'No alcohol sales until 6 AM' });
+    expect(alcoholOpenState(undefined, at(1, 59), SD).isOpen).toBeNull();
+    expect(alcoholOpenState(undefined, at(19), SD).isOpen).toBeNull();
+    expect(alcoholOpenState(undefined, at(6), SD).isOpen).toBeNull();
+  });
+  it('Las Vegas has no cutoff, New York stops at 4 AM, Athens has no known rule', () => {
+    expect(alcoholOpenState(undefined, at(3), VEGAS).isOpen).toBeNull();
+    expect(alcoholOpenState(undefined, at(3), NYC).isOpen).toBeNull();
+    expect(alcoholOpenState(undefined, at(5), NYC)).toEqual({ isOpen: false, label: 'No alcohol sales until 8 AM' });
+    expect(alcoholOpenState(undefined, at(3), ATHENS).isOpen).toBeNull();
   });
 });
