@@ -23,15 +23,20 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 
 /** Addresses that turned automated visitors away (bot checks, rate limits). We don't work around those. */
 const refused = new Set<string>();
+// Pages that failed in a way that may pass (timeout, network error, 403/429, 5xx). A 404 is a dead link, not a failed read.
+const flaky = new Set<string>();
 async function get(url: string): Promise<string | null> {
+  flaky.delete(url); // judged afresh on every try
   try {
     const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(12_000) });
     const type = res.headers.get('content-type') ?? '';
     if (res.status === 403 || res.status === 429) refused.add(url);
+    if (res.status === 403 || res.status === 429 || res.status >= 500) flaky.add(url);
     if (!res.ok || !type.includes('html')) return null;
     const text = await res.text();
     return text.length > 3_000_000 ? text.slice(0, 3_000_000) : text;
   } catch {
+    flaky.add(url);
     return null;
   }
 }
@@ -157,6 +162,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       // Every tab of the site's menu bar.
       // Fetched side by side; on a JavaScript-built site at most 3 tabs are opened in the browser.
       let renderTabs = deep ? DEEP.pages : 3;
+      let tabsFailed = 0; // menu-bar pages that did not load (timeout, refusal): the read is partial
       const readPage = async (url: string): Promise<[string, string, string?] | null> => {
         let html = await get(url);
         let text: string | undefined;
@@ -165,6 +171,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
           const r = await renderer.render(url);
           if (r) { rendered++; html = r.html; text = r.text; }
         }
+        if (!html && flaky.has(url)) tabsFailed++;
         return html ? [url, html, text] : null;
       };
       const maxPages = deep ? DEEP.pages : MAX_PAGES;
@@ -215,7 +222,9 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
           docs.push({ url: shown, text: t.text, menu: true, menuDate: t.menuDate });
         }
       }
-      if (!pdfFailed) readIds.push(v.id);
+      // A page of the menu bar (often the happy-hour tab) or a PDF that did not load today: this read is partial, so the place's previous
+      // prices are kept (what was read now still replaces the same rows) instead of being wiped.
+      if (!pdfFailed && !tabsFailed) readIds.push(v.id);
       // Pages -> prices and happy hours: one shared step (site-docs.ts), also used by the Worker that prices new areas.
       const read = readDocs(v, docs, { eur, deep, now });
       const siteHours = pages.map(([, h]) => pageHours(h)).find((h) => !!h);
