@@ -2,10 +2,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tilesForCircle, tileBounds, tileId } from '../../shared/tiles.ts';
-import { fetchOsmVenuesIn } from '../../server/src/beer/osm.ts';
-import { overtureForSquare, type Gated } from '../../server/src/beer/overture.ts';
+import { tilesForCircle, tileId } from '../../shared/tiles.ts';
+import type { Gated } from '../../server/src/beer/overture.ts';
 import { crawlerSettings } from './settings.ts';
+import { osmSquare, withOverture } from './squares.ts';
 
 /**
  * Fill in cities ahead of time (run it overnight): for each city, fetch the map squares around it from OpenStreetMap on THIS
@@ -70,9 +70,7 @@ console.log(`${overture.length} Overture places known`);
 
 /** One square, read from OpenStreetMap the same way the Worker does (each place belongs to the square its own position is in), plus the Overture places OpenStreetMap lacks. */
 async function fetchSquare(tile: string) {
-  const venues = await fetchOsmVenuesIn(tileBounds(tile), () => {}, { restaurants: false, parallel: true, staggerMs: 2000, timeoutMs: 40_000, rounds: 1 });
-  const osm = venues.filter((v) => tileId(v.lat, v.lng) === tile);
-  return [...osm, ...overtureForSquare((lat, lng) => tileId(lat, lng) === tile, overture, osm)];
+  return withOverture(tile, await osmSquare(tile), overture); // shared with seed-demand.ts (squares.ts)
 }
 const overtureIn = (tile: string) => overture.some((g) => tileId(g.lat, g.lng) === tile);
 

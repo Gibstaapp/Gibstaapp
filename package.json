@@ -13,6 +13,7 @@
     "start": "npm run build -w web && npm start -w server",
     "refresh": "npm run refresh -w server",
     "seed:cities": "tsx scripts/browser-crawl/seed.ts",
+    "seed:demand": "tsx scripts/browser-crawl/seed-demand.ts",
     "crawl:loop": "tsx scripts/browser-crawl/loop.ts",
     "overnight": "tsx scripts/browser-crawl/overnight.ts",
     "apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",

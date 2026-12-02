@@ -69,6 +69,16 @@ CREATE TABLE IF NOT EXISTS site_demand (
 );
 CREATE INDEX IF NOT EXISTS site_demand_recent ON site_demand (requested_at);
 
+-- Squares the PC has filled in on purpose (OpenStreetMap places plus the Overture places OpenStreetMap lacks), written by POST /admin/places,
+-- even when a square is empty. GET /admin/wanted-squares hands out searched squares that are not here yet.
+CREATE TABLE IF NOT EXISTS place_seeds (
+  tile      TEXT PRIMARY KEY,
+  seeded_at INTEGER NOT NULL,          -- epoch milliseconds
+  places    INTEGER NOT NULL
+);
+-- Squares stored before this table existed that already include Overture places count as seeded (so the first demand run does not redo them).
+INSERT OR IGNORE INTO place_seeds (tile, seeded_at, places) SELECT tile, fetched_at, venue_count FROM places WHERE json LIKE '%"source":"overture"%';
+
 -- Squares the browser job's queue (/admin/unread) found nothing to read in, so its next call goes on to the squares after them.
 CREATE TABLE IF NOT EXISTS site_scans (
   tile       TEXT PRIMARY KEY,

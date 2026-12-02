@@ -616,3 +616,41 @@ describe('/admin/places drops the data centre\'s cached copy of a square it stor
     } finally { delete (globalThis as any).caches; }
   });
 });
+
+describe('demand seeding: /admin/wanted-squares, /admin/places-list and place_seeds', () => {
+  const body = (v: BeerVenue) => ({ id: v.id, name: v.name, kind: v.kind, lat: v.lat, lng: v.lng, source: 'osm' });
+  it('hands out searched squares nobody filled in yet, most asked-for first, and only needs the crawler key scope', async () => {
+    const s = setup();
+    s.demand('1_1', NOW - DAY); s.demand('2_2', NOW - DAY); s.demand('3_3', NOW - 20 * DAY);
+    s.sqlite.prepare('UPDATE site_demand SET requests = 9 WHERE tile = ?').run('2_2');
+    const r = await j(await s.call('/admin/wanted-squares'));
+    expect(r.tiles).toEqual(['2_2', '1_1']); // 3_3 was asked for too long ago
+    expect(r.requests).toEqual({ '2_2': 9, '1_1': 1 });
+    expect((await s.call('/admin/wanted-squares', { key: 'wrong' })).status).toBe(403);
+  });
+  it('a square stored through /admin/places is seeded (even empty) and not handed out again; asking again after 90 days is', async () => {
+    const s = setup();
+    const v = venue(3);
+    s.demand(tileOf(v), NOW - DAY); s.demand('9_9', NOW - DAY);
+    await s.call('/admin/places', { body: { tiles: { [tileOf(v)]: [body(v)], '9_9': [] } } });
+    expect((await j(await s.call('/admin/wanted-squares'))).tiles).toEqual([]);
+    expect(s.table('place_seeds').map((x) => [x.tile, x.places]).sort()).toEqual([['9_9', 0], [tileOf(v), 1]].sort());
+    s.sqlite.prepare('UPDATE place_seeds SET seeded_at = ?').run(NOW - 100 * DAY);
+    s.demand(tileOf(v), NOW - 1000); // asked for again, long after its seed
+    expect((await j(await s.call('/admin/wanted-squares'))).tiles.sort()).toEqual([tileOf(v), '9_9'].sort()); // both were asked for after their old seeds
+  });
+  it('lists the places stored for squares, nothing for squares that are not stored', async () => {
+    const s = setup();
+    const v = venue(4); s.place(v);
+    const r = await j(await s.call(`/admin/places-list?tiles=${tileOf(v)},1_1,not-a-tile`));
+    expect(Object.keys(r.tiles)).toEqual([tileOf(v)]);
+    expect(r.tiles[tileOf(v)][0]).toMatchObject({ id: v.id });
+  });
+  it('the schema marks squares that already hold Overture places as seeded', () => {
+    const s = setup();
+    const v = venue(5, { id: 'overture:abc', source: 'overture' });
+    s.place(v);
+    applySchema(s.sqlite); // run again, as after every deploy
+    expect(s.table('place_seeds').map((x) => x.tile)).toEqual([tileOf(v)]);
+  });
+});

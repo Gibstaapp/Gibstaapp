@@ -37,6 +37,8 @@ export const ADMIN_LIMITS = {
   keepMs: 60 * 86_400_000,
   /** /admin/unread: squares looked at per call, and how long a place handed out stays claimed (the PC and GitHub never read the same place together). */
   demandTiles: 200, placesBytes: 3_000_000, unreadTiles: 40, rescanMs: 6 * 3_600_000,
+  /** /admin/wanted-squares: squares per call, how recent the asking must be, and how old a seed is before a new ask seeds the square again. */
+  wantedDefault: 40, wantedMax: 60, wantedFreshMs: 14 * 86_400_000, reseedMs: 90 * 86_400_000,
   /** /admin/unread: how old a stored read must be before the place is handed out again. */
   rereadClaimMs: 24 * 3_600_000,
   rereadMs: { withData: 7 * 86_400_000, empty: 30 * 86_400_000, unreachable: 3 * 86_400_000 }, claimMs: 45 * 60_000,
@@ -292,6 +294,28 @@ export async function handleAdmin(req: Request, env: Env, url: URL, path: string
       for (const t of tiles) await env.DB.prepare('INSERT INTO site_demand (tile, requested_at, requests) VALUES (?1, ?2, 1) ON CONFLICT(tile) DO UPDATE SET requested_at = ?2').bind(t, now).run();
       return json({ marked: tiles.length, ignored: body!.tiles.length - tiles.length });
     }
+    // Squares people searched (phones outside the daily areas) that the PC has not filled in yet, most asked-for first: the work queue of
+    // scripts/browser-crawl/seed-demand.ts. Seeded squares come back only when they were asked for again after a long time.
+    if (path === '/admin/wanted-squares' && req.method === 'GET') {
+      const asked = Number(url.searchParams.get('limit') ?? ADMIN_LIMITS.wantedDefault);
+      const limit = Math.min(ADMIN_LIMITS.wantedMax, Math.max(1, Number.isFinite(asked) ? Math.floor(asked) : ADMIN_LIMITS.wantedDefault));
+      const rows = (await env.DB.prepare(
+        `SELECT d.tile AS tile, d.requests AS requests FROM site_demand d LEFT JOIN place_seeds s ON s.tile = d.tile
+          WHERE d.requested_at > ?1 AND (s.tile IS NULL OR (d.requested_at > s.seeded_at AND s.seeded_at < ?2))
+          ORDER BY d.requests DESC, d.requested_at DESC LIMIT ?3`,
+      ).bind(now - ADMIN_LIMITS.wantedFreshMs, now - ADMIN_LIMITS.reseedMs, limit).all<{ tile: string; requests: number }>()).results ?? [];
+      return json({ tiles: rows.map((r) => r.tile), requests: Object.fromEntries(rows.map((r) => [r.tile, r.requests])) });
+    }
+    // The places stored for some squares, so the PC adds to them instead of asking OpenStreetMap again.
+    if (path === '/admin/places-list' && req.method === 'GET') {
+      const tiles = (url.searchParams.get('tiles') ?? '').split(',').filter((t) => /^-?\d{1,5}_-?\d{1,6}$/.test(t)).slice(0, 12);
+      const out: Record<string, BeerVenue[]> = {};
+      for (const t of tiles) {
+        const row = await env.DB.prepare('SELECT json FROM places WHERE tile = ?1').bind(t).first<{ json: string }>();
+        if (row) { try { out[t] = JSON.parse(row.json) as BeerVenue[]; } catch { /* an unreadable row counts as not stored */ } }
+      }
+      return json({ tiles: out });
+    }
     if (path === '/admin/places-have' && req.method === 'GET') {
       const tiles = (url.searchParams.get('tiles') ?? '').split(',').filter((t) => /^-?\d{1,5}_-?\d{1,6}$/.test(t)).slice(0, 60);
       const have: Record<string, number> = {};
@@ -318,6 +342,9 @@ export async function handleAdmin(req: Request, env: Env, url: URL, path: string
         if (list.length > 0 && clean.length < list.length * 0.8) { rejected++; continue; }
         await env.DB.prepare('INSERT INTO places (tile, json, fetched_at, venue_count) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(tile) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at, venue_count = excluded.venue_count')
           .bind(tile, JSON.stringify(clean), now, clean.length).run();
+        // Remembered even when the square is empty (sea, desert), so the demand queue does not hand it out again and again.
+        await env.DB.prepare('INSERT INTO place_seeds (tile, seeded_at, places) VALUES (?1, ?2, ?3) ON CONFLICT(tile) DO UPDATE SET seeded_at = excluded.seeded_at, places = excluded.places')
+          .bind(tile, now, clean.length).run();
         await dropEdge((globalThis as { caches?: { default?: CacheLike } }).caches?.default ?? null, tile);
         stored++; places += clean.length;
       }
