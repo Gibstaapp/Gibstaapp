@@ -158,6 +158,6 @@ export async function readSite(venue: BeerVenue, fetchFn: FetchLike, opts: SiteO
 
   const docs: SiteDoc[] = pages.map(([url, html]) => { const text = htmlToText(html); return { url, text, menu: looksLikeMenu(url, text) }; });
   const read = readDocs(venue, docs, { eur: !!opts.eur, deep: false, now: opts.now ?? new Date().toISOString() });
-  const openingHours = pages.map(([, h]) => pageHours(h)).find((h) => !!h) ?? undefined; // the homepage first
+  const openingHours = pages.map(([, h]) => pageHours(h, venue)).find((h) => !!h) ?? undefined; // the homepage first
   return { status: 'ok', prices: read.prices, happyHours: read.happyHours, found: read.found, pagesRead: pages.length, needsBrowser, openingHours };
 }
