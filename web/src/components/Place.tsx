@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRealProgress } from '../loadProgress.ts';
 import { fmtDistance, type OpenStatus } from '@gib/shared';
 import { useRegion } from '../region.ts';
 
@@ -228,10 +229,14 @@ function useElapsedSeconds(): number {
 export function LoadBar({ accent, label, progress }: { accent: Accent; label: string; progress?: number }) {
   const fill = accent === 'beer' ? 'bg-amber-400' : 'bg-green-500';
   const seconds = useElapsedSeconds();
-  if (progress == null) progress = guessedProgress(seconds);
+  const real = useRealProgress();
+  // Real steps when the search reports them; before that (finding your position) and for work with no steps, a slowing guess that stays under 12%/94%.
+  const best = useRef(0);
+  let value = progress ?? (real ?? guessedProgress(seconds, 8) * (real === null && label.startsWith('Finding where') ? 0.12 : 1));
+  value = Math.max(best.current, Math.min(0.99, value)); best.current = value; progress = value;
   return (
     <div className="mx-4 mt-3 rounded-xl bg-zinc-800 px-3 py-2 text-sm text-zinc-300" role="status" aria-live="polite">
-      <div>{label}</div>
+      <div className="flex items-baseline justify-between gap-3"><span>{label}</span><span className="tabular-nums text-xs text-zinc-400">{Math.round(progress * 100)}%</span></div>
       <div className="mt-2 h-1.5 rounded-full bg-zinc-700 overflow-hidden">
         <div className={`h-full rounded-full ${fill} transition-[width] duration-300 ease-out`} style={{ width: `${Math.max(4, Math.min(100, progress * 100))}%` }} />
       </div>
