@@ -153,9 +153,13 @@ export function ensureArea(lat: number, lng: number, wantMiles: number): Promise
   return p;
 }
 
-/** A place the map gives no opening hours for gets the hours its own website publishes. Map hours are never replaced. */
+/**
+ * The hours a place's own website publishes win over the map's: map hours go stale (7 of 10 sampled New York and Athens places had
+ * wrong ones), the site is the place itself. text-hours.ts is strict (it refuses pages naming several places, "Today" layouts it
+ * cannot place, anything unclear), so a null there leaves the map's hours alone.
+ */
 export function applySiteHours(venues: BeerVenue[], hours: Record<string, string>): number {
-  const fill = venues.filter((v) => !v.openingHours && hours[v.id]).map((v) => ({ ...v, openingHours: hours[v.id] }));
+  const fill = venues.filter((v) => hours[v.id] && v.openingHours !== hours[v.id]).map((v) => ({ ...v, openingHours: hours[v.id] }));
   if (fill.length) beerRepo.upsertVenues(fill);
   return fill.length;
 }

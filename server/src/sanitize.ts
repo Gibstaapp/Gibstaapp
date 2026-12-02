@@ -39,7 +39,22 @@ function implausible(p: Product): boolean {
   if (p.category === 'edible' && p.thcMg && p.thcMg >= 50 && p.price < 3) return true;
   if (['flower', 'preroll', 'vape', 'concentrate'].includes(p.category) && p.grams && p.price / p.grams < 0.4) return true;
   if (p.salePrice != null && p.salePrice < p.price * 0.15) return true;
+  // Flower under $1.25 a gram ($3.67 eighth, $15 ounce) is a size/price mix-up in the menu, not a deal; shake and trim can be cheaper.
+  if (p.category === 'flower' && p.grams && p.price / p.grams < (/shake|trim|popcorn|smalls|mixed/i.test(p.name) ? 0.5 : 1.25)) return true;
   return false;
+}
+
+/** Deals with an end date in the past, and exact repeats (same store, title, kind, value and targets), are dropped. */
+function liveDeals(deals: Deal[], now: Date): Deal[] {
+  const seen = new Set<string>();
+  return deals.filter((d) => {
+    const end = d.conditions?.expiresAt ? Date.parse(d.conditions.expiresAt) : NaN;
+    if (Number.isFinite(end) && end < now.getTime()) return false;
+    const key = JSON.stringify([d.storeId, d.title.toLowerCase().trim(), d.kind, d.value, d.bundleQty, d.bundlePrice, d.bogoBuy, d.bogoGetPct, d.days, d.appliesTo]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 // Topicals/lotions/patches some menus file under concentrates or vapes.
@@ -66,7 +81,7 @@ export function repairPackWeight(p: Product): Product {
 
 export function sanitize(products: Product[], deals: Deal[], log: (m: string) => void = console.log) {
   const keptProducts = products.map(repairPackWeight).map(recategorize).filter((p) => !implausible(p));
-  const keptDeals = deals.filter((d) => !isStaleHolidayDeal(d));
+  const keptDeals = liveDeals(deals.filter((d) => !isStaleHolidayDeal(d)), new Date());
   const dp = products.length - keptProducts.length, dd = deals.length - keptDeals.length;
   if (dp || dd) log(`[sanitize] dropped ${dp} implausible products, ${dd} out-of-season holiday deals`);
   return { products: keptProducts, deals: keptDeals };

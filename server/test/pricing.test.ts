@@ -209,3 +209,24 @@ describe('recategorize topicals', () => {
     expect(r.products.find((p) => p.id === 'c')!.category).toBe('flower');
   });
 });
+
+describe('sanitize: size/price mix-ups, expired and repeated deals (weed audit)', () => {
+  it('drops flower under $1.25 a gram, keeps real prices and cheap shake', () => {
+    const r = sanitize([
+      product({ id: 'eighth', category: 'flower', name: 'MV Flower Cyber Skunk 3.5g', grams: 3.5, price: 3.67 }),
+      product({ id: 'oz', category: 'flower', name: 'Gas Factory - Venom OG 1oz', grams: 28, price: 15 }),
+      product({ id: 'ok', category: 'flower', name: 'Blue Dream 3.5g', grams: 3.5, price: 25 }),
+      product({ id: 'shake', category: 'flower', name: 'Apple Betty Shake 28g', grams: 28, price: 18.68 }),
+    ], [], () => {});
+    expect(r.products.map((p) => p.id).sort()).toEqual(['ok', 'shake']);
+  });
+  it('drops deals whose end date has passed and exact repeats', () => {
+    const base = { storeId: 's1', source: 'dutchie' as const, title: 'BOGO 40% Off', kind: 'percent' as const, value: 40, audience: 'all' as const, appliesTo: {}, conditions: {} };
+    const r = sanitize([], [
+      { ...base, id: 'a' }, { ...base, id: 'b' },
+      { ...base, id: 'old', title: 'Old one', conditions: { expiresAt: '2020-01-01T00:00:00Z' } },
+      { ...base, id: 'future', title: 'Future', conditions: { expiresAt: '2999-01-01T00:00:00Z' } },
+    ] as any, () => {});
+    expect(r.deals.map((d) => d.id)).toEqual(['a', 'future']);
+  });
+});
