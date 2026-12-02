@@ -3,7 +3,7 @@ import { htmlToText } from './extract.ts';
 import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
 import { anyTraceOfVenue, looksLikeVenue } from './hints.ts';
-import { addressOnPage, pageHours } from './text-hours.ts';
+import { addressKey, addressOnPage, pageHours } from './text-hours.ts';
 // (dropSharedHours is defined below the imports)
 
 /**
@@ -25,11 +25,11 @@ export function dropSharedHours(venues: { id: string; website?: string; address?
   let dropped = 0;
   for (const group of groups.values()) {
     const known = group.filter((v) => v.address);
-    if (new Set(known.map((v) => v.address!.toLowerCase().replace(/[^a-z0-9]/g, ''))).size < 2) continue;
+    if (new Set(known.map((v) => addressKey(v.address))).size < 2) continue;
     for (const v of group) {
       const text = pageText.get(v.id) ?? '';
       const own = !!v.address && addressOnPage(text, v.address);
-      const sister = known.some((s) => s.id !== v.id && s.address!.toLowerCase().replace(/[^a-z0-9]/g, '') !== v.address?.toLowerCase().replace(/[^a-z0-9]/g, '') && addressOnPage(text, s.address));
+      const sister = known.some((s) => s.id !== v.id && addressKey(s.address) !== addressKey(v.address) && addressOnPage(text, s.address));
       if (own && !sister) continue;
       rejected[v.id] = hours[v.id]; delete hours[v.id]; dropped++;
     }

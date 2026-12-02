@@ -171,7 +171,7 @@ export function extractTextHours(text: string, strict7 = false): string | null {
   return null;
 }
 
-const STREET_SUFFIX = String.raw`(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Hwy|Highway|Pkwy|Parkway|Pl|Place|Ct|Court|Cir|Circle|Ter|Terrace|Trl|Trail)`;
+const STREET_SUFFIX = String.raw`(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Wy|Ln|Lane|Hwy|Highway|Pkwy|Parkway|Pl|Place|Ct|Court|Cir|Circle|Ter|Terrace|Trl|Trail)`;
 // "1239 Adams Ave", "380 E 16th St", "615 West El Norte Parkway": number, up to four name words, a street suffix.
 const STREET_ADDRESS = new RegExp(String.raw`\b(\d{2,6})\s+((?!(?:am|pm|a\.m|p\.m)\b)(?:\d+(?:st|nd|rd|th)|[A-Za-z][A-Za-z0-9.'’]*)(?:\s+[A-Za-z0-9][A-Za-z0-9.'’]*){0,3}?)\s+${STREET_SUFFIX}\b`, 'gi');
 const DIRECTION = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest']);
@@ -221,6 +221,13 @@ export function plausibleHours(hours: string): boolean {
     if (m[3] === '12' && m[4] === '00' && from < 12 * 60) return false;
   }
   return true;
+}
+
+/** An address reduced to house number + street name words, so "4112 Napier St" and "4112 Napier Street", "University Wy NE" and "University Way" are one. */
+export function addressKey(address?: string): string {
+  const street = (address ?? '').split(',')[0]; // "4112 Napier Street, San Diego" -> the street part only
+  const m = /^\s*(\d{1,6})\s+(.+)/.exec(street);
+  return m ? `${m[1]} ${streetWords(m[2]).join(' ')}` : street.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 /**

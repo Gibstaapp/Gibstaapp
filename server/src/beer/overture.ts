@@ -165,7 +165,9 @@ export function fillFromStored(fresh: BeerVenue[], stored: BeerVenue[]): BeerVen
     const old = byId.get(v.id);
     if (!old) return v;
     const out: BeerVenue = { ...v };
-    if (!out.openingHours && old.openingHours) { out.openingHours = old.openingHours; if (old.hoursFrom) out.hoursFrom = old.hoursFrom; }
+    // Hours the fresh map record lacks can only have come from the crawl (the map would have supplied its own), so they are marked as the
+    // site's; hours stored before the mark existed get it here and become judgeable. Seed and team hours stay unmarked.
+    if (!out.openingHours && old.openingHours) { out.openingHours = old.openingHours; if (old.hoursFrom === 'site' || (old.source === 'osm' && out.source === 'osm')) out.hoursFrom = 'site'; }
     if (!out.phone && old.phone) out.phone = old.phone;
     if (!out.city && old.city) out.city = old.city;
     if (!out.address && old.address) out.address = old.address;

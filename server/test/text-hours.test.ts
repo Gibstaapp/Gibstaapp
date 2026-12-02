@@ -342,3 +342,16 @@ describe('places sharing one page and identical hours (Duck Foot, North Park Bee
 describe('anyTraceOfVenue: a domain that starts the name is a trace (Lost Abbey)', () => {
   it('lostabbey.com for Lostabbeychurch', () => { expect(anyTraceOfVenue('Lostabbeychurch', 'Tasting room', 'http://lostabbey.com')).toBe(true); });
 });
+
+describe('same address spelled two ways is one address (Harland, Finn MacCool\'s, BJ\'s Redmond)', () => {
+  const week = 'Mo 11:00-21:00; Tu 11:00-21:00; We 11:00-21:00; Th 11:00-21:00; Fr 11:00-22:00';
+  it('does not call twin listings a chain', () => {
+    const hours = { a: week, b: week };
+    const w = 'https://www.harlandbeer.com';
+    expect(dropSharedHours([{ id: 'a', address: '4112 Napier St', website: w }, { id: 'b', address: '4112 Napier Street, San Diego', website: w }], hours, new Map())).toBe(0);
+    expect(dropSharedHours([{ id: 'a', address: '4217 University Wy NE', website: w }, { id: 'b', address: '4217 University Way NE', website: w }], hours, new Map())).toBe(0);
+  });
+});
+describe('anyTraceOfVenue with www', () => {
+  it('www.lostabbey.com for Lostabbeychurch', () => { expect(anyTraceOfVenue('Lostabbeychurch', 'Tasting room', 'http://www.lostabbey.com')).toBe(true); });
+});
