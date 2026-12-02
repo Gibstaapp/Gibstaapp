@@ -1,6 +1,8 @@
 # The PC's daily job (see server/src/pc-daily.ts). Uses its own copy of the code (S:\Gibstaapp-pc, always the latest main), so
 # whatever is open in other folders is never touched. Logs go to S:\Gibstaapp-pc\server\data\logs\pc-daily-<date>.log.
 $ErrorActionPreference = 'Continue'
+# Low priority (child processes inherit it) so the job never slows a game or anything else running on this PC.
+(Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 $repo = 'S:\Gibstaapp-pc'
 Set-Location $repo
 $log = Join-Path $repo ("server\data\logs\pc-daily-" + (Get-Date -Format 'yyyy-MM-dd') + ".log")
