@@ -34,11 +34,11 @@ if (freeMb < 3000) console.log(`Only ${freeMb} MB of ${Math.round(totalmem() / 1
 const logDir = resolve(here, '../../server/data/logs');
 mkdirSync(logDir, { recursive: true });
 const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-const files = { seed: resolve(logDir, `overnight-${stamp}-seed.log`), crawl: resolve(logDir, `overnight-${stamp}-crawl.log`), summary: resolve(logDir, `overnight-${stamp}-summary.txt`) };
+const files = { demand: resolve(logDir, `overnight-${stamp}-demand.log`), seed: resolve(logDir, `overnight-${stamp}-seed.log`), crawl: resolve(logDir, `overnight-${stamp}-crawl.log`), summary: resolve(logDir, `overnight-${stamp}-summary.txt`) };
 const startedAt = Date.now();
 const kids: ChildProcess[] = [];
 
-function run(name: 'seed' | 'crawl', script: string, extra: string[]): ChildProcess {
+function run(name: 'demand' | 'seed' | 'crawl', script: string, extra: string[]): ChildProcess {
   const out = createWriteStream(files[name], { flags: 'a' });
   const c = spawn(process.execPath, ['--import', 'tsx', resolve(here, script), ...extra], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
   c.stdout!.pipe(out, { end: false }); c.stderr!.pipe(out, { end: false });
@@ -56,11 +56,18 @@ function keepAwake(): ChildProcess | null {
 const awake = keepAwake();
 
 console.log(`Overnight run for up to ${hours} hours (key from ${from}).`);
+console.log(`  searched squares log: ${files.demand}`);
 console.log(`  seeding log:  ${files.seed}`);
 console.log(`  crawling log: ${files.crawl}`);
 console.log('Leave this window open. Ctrl+C stops it.');
-const seed = run('seed', 'seed.ts', ['--max-hours', String(hours)]);
+// The crawler starts at once. First the squares people searched (seed-demand.ts: a town a phone asked about matters more than a list of cities),
+// then the cities of cities.json: one after the other, so OpenStreetMap is not asked by two seeders at once.
 run('crawl', 'loop.ts', ['--limit', '300', '--pause-min', '3', '--round-min', '75']);
+let seed: ChildProcess | null = null;
+run('demand', 'seed-demand.ts', ['--limit', '60']).on('exit', () => {
+  if (stopping) return;
+  seed = run('seed', 'seed.ts', ['--max-hours', String(hours)]);
+  });
 
 const last = (file: string, re: RegExp) => (existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => re.test(l)) : []);
 function summary(): string {

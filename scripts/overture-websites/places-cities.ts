@@ -11,15 +11,18 @@ import { gatePlace, type Gated, type OverturePlaceRow } from '../../server/src/b
  * OpenStreetMap does not list to each map square it stores for the Worker, so small towns (a ski resort has a handful of OpenStreetMap bars
  * and many more in Overture) are not left nearly empty. The seeder runs this itself when the file is missing or older than 30 days.
  *
- *   npx tsx places-cities.ts [--release 2026-11-18.0] [--area lat,lng,miles]...
+ *   npx tsx places-cities.ts [--release 2026-11-18.0] [--area lat,lng,miles]... [--only-areas] [--out file.json]
  */
 const here = dirname(fileURLToPath(import.meta.url));
-const OUT = resolve(here, '../../server/data/overture-cities.json');
 const PERMISSIVE = ['CDLA-Permissive-2.0', 'CDLA-Permissive-1.0', 'Apache-2.0', 'CC0-1.0', 'MIT', 'CC-BY-4.0'].map((l) => `'${l}'`).join(',');
 
 const args = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
 const all = (name: string) => args.flatMap((a, i) => (a === `--${name}` ? [args[i + 1]] : []));
+// --only-areas: just the --area circles, not the cities of cities.json (the demand seeding asks for the squares people searched);
+// --out: where to write the result (default server/data/overture-cities.json).
+const ONLY_AREAS = args.includes('--only-areas');
+const OUT = resolve(flag('out') ?? resolve(here, '../../server/data/overture-cities.json'));
 
 const latestRelease = async () => {
   const xml = await (await fetch('https://overturemaps-us-west-2.s3.amazonaws.com/?list-type=2&prefix=release/&delimiter=/')).text();
@@ -31,7 +34,7 @@ const latestRelease = async () => {
 const cities = (JSON.parse(readFileSync(resolve(here, '../browser-crawl/cities.json'), 'utf8')) as { cities: { name: string; lat: number; lng: number; radius: number }[] }).cities;
 // A little wider than the seeded circle: the seeder stores whole map squares, which stick out past it.
 const areas: [string, number, number, number][] = [
-  ...cities.map((c): [string, number, number, number] => [c.name, c.lat, c.lng, c.radius + 5]),
+  ...(ONLY_AREAS ? [] : cities).map((c): [string, number, number, number] => [c.name, c.lat, c.lng, c.radius + 5]),
   ...all('area').map((a): [string, number, number, number] => { const [lat, lng, miles] = a.split(',').map(Number); return [`area ${a}`, lat, lng, miles]; }),
 ];
 const release = flag('release') ?? await latestRelease();
