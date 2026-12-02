@@ -111,3 +111,10 @@ describe('hours without an "Hours" heading, and midnight / noon (found by the au
     expect(extractTextHours('Resonate $1 off pints Monday – Thursday: 3:00 pm – 5:30 pm Current Pizza Special')).toBeNull();
   });
 });
+
+describe('no-heading hours on a multi-location page', () => {
+  it('are not guessed (several street addresses)', () => {
+    const page = 'Downtown 120 Main Street SUN - THURS 5 PM TO 12 AM FRI & SAT 5 PM TO 2 AM Beachside 55 Ocean Avenue 900 Harbor Drive';
+    expect(extractTextHours(page)).toBeNull();
+  });
+});

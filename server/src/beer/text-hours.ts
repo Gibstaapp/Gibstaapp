@@ -141,7 +141,9 @@ export function extractTextHours(text: string, strict7 = false): string | null {
   }
   // No "Hours" heading ("SUN - THURS 5 PM TO 12 AM • FRI & SAT 5 PM TO 2 AM" in a footer): accepted only when all seven days are
   // written with clear times, and no happy-hour / kitchen / delivery word sits right before it.
-  if (!strict7) {
+  // A page with several street addresses is a multi-location site: without a heading we cannot tell whose hours they are.
+  const addresses = new Set([...flat.matchAll(/\b\d{2,5}\s+(?:[NSEW]\.?\s+)?[A-Z0-9][A-Za-z0-9]+(?:\s+[A-Z][a-z]+)?\s+(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Hwy|Pkwy)\b/g)].map((m) => m[0].toLowerCase()));
+  if (!strict7 && addresses.size < 3) {
     let tries = 0, last = -1000;
     for (const m of flat.matchAll(ENTRY)) {
       if (m.index! < last + 400 || tries++ >= 25) continue;
