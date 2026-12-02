@@ -79,10 +79,13 @@ const PLACE_HOURS = /\b(?!(?:Business|Store|Opening|Our|Regular|Bar|Normal|Open|
 const DAY_WORD = new RegExp(String.raw`\b${DAY_RE}[a-z]*\b`, 'gi');
 
 /** opening_hours text for the hours block written in this page text, or null when there is no block we are sure of. */
-export function extractTextHours(text: string): string | null {
-  const flat = text.replace(/&amp;/g, '&').replace(/&nbsp;|&ndash;|&mdash;/g, (m) => (m === '&nbsp;' ? ' ' : '–')).replace(/\s+/g, ' ');
+export function extractTextHours(text: string, strict7 = false): string | null {
+  const flat = text.replace(/&amp;/g, '&').replace(/&nbsp;|&ndash;|&mdash;/g, (m) => (m === '&nbsp;' ? ' ' : '–')).replace(/\s+/g, ' ')
+    .replace(/\bnoon\b/gi, '12:00 pm').replace(/\bmidnight\b/gi, '12:00 am'); // "Noon - 4am", "11:30 a.m. - midnight"
   if (new Set([...flat.matchAll(PLACE_HOURS)].map((m) => m[1].toLowerCase())).size >= 2) return null;
   for (const h of flat.matchAll(new RegExp(HEADING, 'gi'))) {
+    // "Kitchen hours", "Delivery hours", "Office hours": a heading for some other kind of hours, not the place's opening hours.
+    if (/(?:kitchen|food|delivery|take-?out|pick-?up|brunch|breakfast|lunch|dinner|office|reservations?|tasting|happy|events?|music)\s*$/i.test(flat.slice(Math.max(0, h.index! - 20), h.index!))) continue;
     let block = flat.slice(h.index! + h[0].length, h.index! + h[0].length + 520);
     block = block.replace(/\([^)]*\)/g, ' '); // "(Kitchen closes at 9pm)" is not the bar's closing time
     const stop = OTHER.exec(block);
@@ -130,11 +133,23 @@ export function extractTextHours(text: string): string | null {
     // a day named inside the block that no entry understood ("Saturday 1pm* - 2am") makes the whole block unsafe
     if ([...block.slice(0, end).matchAll(DAY_WORD)].some((w) => per[DAY_INDEX(w[0])] == null)) continue;
     const open = per.filter((x) => x && x !== 'closed').length, closed = per.filter((x) => x === 'closed').length;
-    const enough = inline ? open + closed === 7 && open >= 1 : open >= 5 || (open >= 3 && open + closed === 7);
+    const enough = strict7 ? open + closed === 7 && open >= 1 : inline ? open + closed === 7 && open >= 1 : open >= 5 || (open >= 3 && open + closed === 7);
     if (!enough) continue;
     const parts: string[] = [];
     for (let d = 0; d < 7; d++) if (per[d] && per[d] !== 'closed') parts.push(`${DAYS[d]} ${per[d]}`);
     return parts.join('; ');
+  }
+  // No "Hours" heading ("SUN - THURS 5 PM TO 12 AM • FRI & SAT 5 PM TO 2 AM" in a footer): accepted only when all seven days are
+  // written with clear times, and no happy-hour / kitchen / delivery word sits right before it.
+  if (!strict7) {
+    let tries = 0, last = -1000;
+    for (const m of flat.matchAll(ENTRY)) {
+      if (m.index! < last + 400 || tries++ >= 25) continue;
+      last = m.index!;
+      if (OTHER.test(flat.slice(Math.max(0, m.index! - 90), m.index!))) continue;
+      const r = extractTextHours('Hours ' + flat.slice(m.index!, m.index! + 420), true);
+      if (r) return r;
+    }
   }
   return null;
 }
