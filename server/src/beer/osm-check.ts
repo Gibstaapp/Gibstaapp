@@ -15,19 +15,32 @@ export function looksGone(tags: Record<string, string> | undefined, now = new Da
   return false;
 }
 
-/** Of the place ids ("osm:node/123"), the ones OpenStreetMap itself says are gone. At most `max` are checked (the rest are kept). */
+/**
+ * Of the place ids ("osm:node/123"), the ones OpenStreetMap itself says are gone. Asked in batches (the API's multi-object reads, 100 ids each),
+ * as its usage policy asks, so 250 places take 3 requests. At most `max` are checked (the rest are kept). An id missing from a batch answer, or
+ * an object marked deleted, is gone; a failed batch keeps all its places.
+ */
 export async function confirmGone(ids: string[], opts: { fetch?: Fetch; max?: number; pauseMs?: number } = {}): Promise<string[]> {
   const f = (opts.fetch ?? (fetch as unknown as Fetch));
   const gone: string[] = [];
-  for (const id of ids.slice(0, opts.max ?? 600)) {
-    const m = /^osm:(node|way|relation)\/(\d+)$/.exec(id);
-    if (!m) continue; // not an OpenStreetMap object we can ask about: keep
+  const byType: Record<string, string[]> = { node: [], way: [], relation: [] };
+  for (const id of ids.slice(0, opts.max ?? 600)) { const m = /^osm:(node|way|relation)\/(\d+)$/.exec(id); if (m) byType[m[1]].push(m[2]); }
+  // One request for a chunk. When the API refuses a whole batch because one object in it is deleted (404/410), split it in halves until the
+  // deleted one stands alone; any other failure keeps the chunk.
+  const check = async (type: string, chunk: string[]): Promise<void> => {
     try {
-      const r = await f(`https://api.openstreetmap.org/api/0.6/${m[1]}/${m[2]}.json`, { headers: { 'User-Agent': 'gibstaapp-refresh/1.0 (place closure check)' }, signal: AbortSignal.timeout(10_000) });
-      if (r.status === 410 || r.status === 404) gone.push(id);
-      else if (r.ok) { const e = (await r.json())?.elements?.[0]; if (e && e.visible !== false && looksGone(e.tags)) gone.push(id); else if (e && e.visible === false) gone.push(id); }
-    } catch { /* unreachable: keep the place */ }
+      const r = await f(`https://api.openstreetmap.org/api/0.6/${type}s.json?${type}s=${chunk.join(',')}`, { headers: { 'User-Agent': 'gibstaapp-refresh/1.0 (place closure check)' }, signal: AbortSignal.timeout(20_000) });
+      if (r.status === 404 || r.status === 410) {
+        if (chunk.length === 1) gone.push(`osm:${type}/${chunk[0]}`);
+        else { const h = chunk.length >> 1; await check(type, chunk.slice(0, h)); await check(type, chunk.slice(h)); }
+        return;
+      }
+      if (!r.ok) return;
+      const seen = new Map(((await r.json())?.elements ?? []).map((e: any) => [String(e.id), e]));
+      for (const n of chunk) { const e: any = seen.get(n); if (!e || e.visible === false || looksGone(e.tags)) gone.push(`osm:${type}/${n}`); }
+    } catch { /* unreachable: keep */ }
     if (opts.pauseMs) await new Promise((res) => setTimeout(res, opts.pauseMs));
-  }
+  };
+  for (const [type, nums] of Object.entries(byType)) for (let i = 0; i < nums.length; i += 100) await check(type, nums.slice(i, i + 100));
   return gone;
 }
