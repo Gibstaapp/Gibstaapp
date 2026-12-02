@@ -136,7 +136,7 @@ export async function readSite(venue: BeerVenue, fetchFn: FetchLike, opts: SiteO
   if (!home) return empty(refused ? 'refused' : 'unreachable');
   const homeText = htmlToText(home);
   if (CLOSED_FOR_GOOD.test(homeText.slice(0, 4000))) return empty('closed');
-  if (venue.websiteSource === 'overture' && !looksLikeVenue(venue.name, homeText)) return empty('wrong-site');
+  if (venue.websiteSource === 'overture' && !looksLikeVenue(venue.name, homeText, venue.website)) return empty('wrong-site');
   let needsBrowser = builtByScript(home, homeText);
 
   // The best pages of the menu bar, side by side, a few at a time; then a tap-list menu the bar links to, if any.

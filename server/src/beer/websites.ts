@@ -123,7 +123,8 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   const ocr = readPdfs && ocrBudget > 0 ? new OcrSession(eur ? 'eng+ell' : 'eng', ocrBudget) : null;
   const renderer = new Renderer(opts.renderPages ?? (deep ? DEEP.renderPages : 40));
   let pdfsRead = 0, pdfsOcr = 0, rendered = 0, pagesRead = 0, foodFound = 0, failedSites = 0, unreachable = 0, done = 0, wrongSite = 0;
-  const targets = venues.filter((v) => v.website && v.kind !== 'store' && !SKIP_HOST.test(v.website));
+  // Liquor stores are read only for their opening hours (a light read below), never for prices.
+  const targets = venues.filter((v) => v.website && !SKIP_HOST.test(v.website));
   const prices: BeerPrice[] = [];
   const happyHours: HappyHour[] = [];
   const hours: Record<string, string> = {};
@@ -141,6 +142,20 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (++done % 100 === 0) log(`${done} of ${targets.length} websites started, ${unreachable} didn't answer`);
       // One odd site (broken address, strange page) is skipped; it never stops the whole crawl.
       try {
+      if (v.kind === 'store') {
+        // A liquor store's site is a shop, not a menu: only its opening hours are read (homepage plus the contact / location / hours
+        // pages it links). It counts as read either way, as before, so old website prices from it still go.
+        readIds.push(v.id);
+        const front = await get(v.website!);
+        if (!front) { unreachable++; continue; }
+        if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, htmlToText(front), v.website)) { wrongSite++; continue; }
+        const shop: [string, string][] = [[v.website!, front]];
+        const more = siteLinks(front, v.website!, 80, 2).filter((u) => /contact|location|hours|visit|find-?us|about|store-?info/i.test(u)).slice(0, 2);
+        for (const u of more) { const h = await get(u); if (h) shop.push([u, h]); }
+        const storeHours = shop.map(([, h]) => pageHours(h, v)).find((h) => !!h);
+        if (storeHours) hours[v.id] = storeHours;
+        continue;
+      }
       let home = await get(v.website!);
       // Sites built in the browser by JavaScript (GoDaddy, Wix...): open the homepage in a real browser.
       let renderedHome: { html: string; text: string } | null = null;
@@ -152,7 +167,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (CLOSED_FOR_GOOD.test((renderedHome?.text ?? htmlToText(home)).slice(0, 4000))) { closedIds.push(v.id); continue; }
       // A website we only know from a match with Overture Maps must be about this place: its page names it.
       // (Otherwise another place's prices would end up here. Skipped like a site that didn't load: nothing is wiped.)
-      if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, renderedHome?.text ?? htmlToText(home))) {
+      if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, renderedHome?.text ?? htmlToText(home), v.website)) {
         wrongSite++;
         // A place only Overture knows, whose website doesn't even name it: nothing shows it exists, so it is not shown.
         if (v.source === 'overture') closedIds.push(v.id);

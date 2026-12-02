@@ -22,8 +22,8 @@ const TIME_RE = String.raw`\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?`;
 const DAYS_RE = String.raw`(?:(?:every\s*day|daily|7\s*days(?:\s*a\s*week)?)|${DAY_RE}(?:${SEP}${DAY_RE})?(?:\s*(?:&|and|,|/)\s*${DAY_RE}(?:${SEP}${DAY_RE})?)*)`;
 const CONTINUE = new RegExp(String.raw`^\s*(?:,|&|and|/)?\s*(${TIME_RE})${SEP}(${TIME_RE})`, 'i');
 const ANY_TIME = /\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)/i;
-const ENTRY = new RegExp(String.raw`(${DAYS_RE})\.?\s*[:\-–—·|]?\s*(?:(closed)|(${TIME_RE})${SEP}(${TIME_RE}|close|late))`, 'gi');
-const HEADING = /\b(?:opening\s+hours|hours\s+of\s+operation|business\s+hours|store\s+hours|hours|we(?:'|’)?re\s+open|open\s+daily|open\s+every\s*day|open\s+(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)\b/i;
+const ENTRY = new RegExp(String.raw`(${DAYS_RE})\.?\s*[:,\-–—·|]?\s*(?:(closed)|(${TIME_RE})${SEP}(${TIME_RE}|close|late))`, 'gi');
+const HEADING = /\b(?:opening\s+hours|hours?\s+of\s+operations?|business\s+hours|store\s+hours|hours|we(?:'|’)?re\s+open|open\s+daily|open\s+every\s*day|open\s+(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)\b/i;
 // Other kinds of hours: where one starts, the block ends (it is not the place's opening hours).
 const OTHER = /\b(?:happy\s*hour|kitchen|brunch|breakfast|lunch|dinner|delivery|take-?out|pick-?up|reservations?|tasting|food\s+service|bar\s+(?:closes|service)|late\s+night|events?|live\s+music|trivia|karaoke)\b/i;
 
@@ -84,7 +84,10 @@ export function extractTextHours(text: string, strict7 = false): string | null {
     .replace(/\bnoon\b/gi, '12:00 pm').replace(/\bmidnight\b/gi, '12:00 am'); // "Noon - 4am", "11:30 a.m. - midnight"
   // Menu and button words are not places ("Toggle Navigation Hours and Location", "Visit Us Hours"): they used to make a one-place page look like a chain.
   const NAV_WORD = /(?:navigation|us|menu|menus|contact|info|page|location|locations|visit|home|about|now|today|here|our|the)$/i;
-  if (new Set([...flat.matchAll(PLACE_HOURS)].filter((m) => !NAV_WORD.test(m[1])).map((m) => m[1].toLowerCase())).size >= 2) return null;
+  // A real "Interbay Hours Monday 2pm..." has a day or a time right after the label; a menu label ("Game Day Hours & Location",
+  // "Order Online Hours See today's hours") does not.
+  const TIMED = new RegExp(String.raw`^.{0,80}?(?:\b${DAY_RE}\b|\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.))`, 'i');
+  if (new Set([...flat.matchAll(PLACE_HOURS)].filter((m) => !NAV_WORD.test(m[1]) && TIMED.test(flat.slice(m.index! + m[0].length, m.index! + m[0].length + 90))).map((m) => m[1].toLowerCase())).size >= 2) return null;
   // A chain's own page says it outright ("Hours vary by location. Check your restaurant's page."): these hours are not this place's.
   if (/\bhours\s+(?:may\s+|can\s+|will\s+)?(?:vary|differ)\b|\bcheck\s+(?:your|the)\s+(?:local\s+)?(?:restaurant|location|store)\b[^.]{0,20}\bhours\b/i.test(flat)) return null;
   for (const h of flat.matchAll(new RegExp(HEADING, 'gi'))) {
@@ -111,7 +114,7 @@ export function extractTextHours(text: string, strict7 = false): string | null {
       }
     }
     const per: (string | 'closed' | null)[] = Array(7).fill(null);
-    let bad = false, any = false, end = 0, from = 0;
+    let bad = false, any = false, end = 0, from = 0, conflict = false;
     for (const m of block.matchAll(ENTRY)) {
       if (m.index! < end) continue; // inside a split shift already read
       // a time between entries that no entry owns ("Open Today 7am-10am Thursday ...") cannot be placed on a day
@@ -130,9 +133,12 @@ export function extractTextHours(text: string, strict7 = false): string | null {
         val += ',' + r2; stop += more[0].length;
       }
       if (bad) break;
-      for (const d of days) { if (per[d] && per[d] !== val) bad = true; per[d] = val; }
+      for (const d of days) { if (per[d] && per[d] !== val) { bad = true; conflict = true; } per[d] = val; }
       any = true; end = stop; from = stop;
     }
+    // The same day given two different times in one block: this page lists more than one set of hours (one per location). Never
+    // fall through to the next "Hours" heading, which would be another location's ("Hours Mon-Sun 9-7" under Yuma, AZ).
+    if (conflict) return null;
     if (bad || !any) continue;
     // a day named inside the block that no entry understood ("Saturday 1pm* - 2am") makes the whole block unsafe
     if ([...block.slice(0, end).matchAll(DAY_WORD)].some((w) => per[DAY_INDEX(w[0])] == null)) continue;
@@ -151,8 +157,13 @@ export function extractTextHours(text: string, strict7 = false): string | null {
     let tries = 0, last = -1000;
     for (const m of flat.matchAll(ENTRY)) {
       if (m.index! < last + 400 || tries++ >= 25) continue;
+      // A happy-hour / kitchen / delivery word within 90 characters before this entry makes it that kind of hours ("Happy Hour! $1 off
+      // EVERYDAY 4 PM-7 PM" is not the bar's opening hours), unless a time range sits between the word and the entry: that range was
+      // the happy hour's own, and what follows is a new block ("HAPPY HOUR TUESDAY - FRIDAY 3PM - 5PM  MONDAY: CLOSED  TUESDAY-...").
+      const back = flat.slice(Math.max(0, m.index! - 90), m.index!);
+      const lastOther = [...back.matchAll(new RegExp(OTHER.source, 'gi'))].pop();
+      if (lastOther && !ANY_TIME.test(back.slice(lastOther.index! + lastOther[0].length))) continue;
       last = m.index!;
-      if (OTHER.test(flat.slice(Math.max(0, m.index! - 90), m.index!))) continue;
       const r = extractTextHours('Hours ' + flat.slice(m.index!, m.index! + 420), true);
       if (r) return r;
     }
@@ -178,7 +189,7 @@ export function hoursNextToAddress(text: string, address: string): string | null
   const hit = new RegExp(String.raw`\b${a[1]}\s+(?:[NSEW]\.?\s+)?${a[2]}`, 'i').exec(flat);
   if (!hit) return null;
   let rest = flat.slice(hit.index + hit[0].length, hit.index + hit[0].length + 700);
-  const next = /\b\d{2,5}\s+(?:[NSEW]\.?\s+)?[A-Z][a-z]+\s+(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Way|Dr|Drive|Pl|Place|Ln|Lane|Hwy)\b/.exec(rest);
+  const next = /\b\d{2,5}\s+(?:[NSEW]\.?\s+)?[A-Z0-9][A-Za-z0-9]+\s+(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Way|Dr|Drive|Pl|Place|Ln|Lane|Hwy)\b/.exec(rest);
   if (next) rest = rest.slice(0, next.index);
   return extractTextHours(`Hours ${rest}`, true);
 }

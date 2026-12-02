@@ -146,3 +146,48 @@ describe('a chain page that says hours vary is not this place\'s hours (Best Piz
     expect(extractTextHours('Hours Sun – Thu 11 AM – 9 PM Fri – Sat 11 AM – 10 PM Hours vary by location. Check your restaurant’s page.')).toBeNull();
   });
 });
+
+// Real page text (Dec 2 2026). Each of these used to give nothing.
+describe('hours the reader used to skip', () => {
+  it.each([
+    // a comma between the days and the times
+    ['Common Theory', 'hour of operations Monday - Thursday , 11:30am - 11pm Friday - Saturday , 11:30am - 1am Sunday, 11:30am - 10pm Map Who We Are', 'Mo 11:30-23:00; Tu 11:30-23:00; We 11:30-23:00; Th 11:30-23:00; Fr 11:30-01:00; Sa 11:30-01:00; Su 11:30-22:00'],
+    ['Beach Shack', 'Hours & Location Tacos & Bar Fri & Sat, 11am - 6pm Sun-Thurs, 11am - 5pm Property Map', 'Mo 11:00-17:00; Tu 11:00-17:00; We 11:00-17:00; Th 11:00-17:00; Fr 11:00-18:00; Sa 11:00-18:00; Su 11:00-17:00'],
+    // a happy-hour line right before the week's hours must not hide Monday ("MONDAY: CLOSED")
+    ['Majorette', 'KITCHEN OPEN OPEN - 9PM HAPPY HOUR TUESDAY - FRIDAY 3PM - 5PM MONDAY: CLOSED TUESDAY-THURSDAY : 3PM – 11PM FRIDAY–SATURDAY: 3PM – 12AM SUNDAY: 1PM - 9PM Get Directions', 'Tu 15:00-23:00; We 15:00-23:00; Th 15:00-23:00; Fr 15:00-24:00; Sa 15:00-24:00; Su 13:00-21:00'],
+  ])('%s', (_n, text, want) => { expect(extractTextHours(text)).toBe(want); });
+
+  it('menu labels that end in "Hours" are not a second location (The Canyon)', () => {
+    const page = 'Wings Game Day Hours & Location Open late, corner of Telegraph and 805. Weekly opening hours for The Canyon Sports Pub & Grill Sunday 12:00 PM – 1:00 AM Monday 3:00 PM – 1:00 AM Tuesday 3:00 PM – 1:00 AM Wednesday 3:00 PM – 2:00 AM Thursday 3:00 PM – 2:00 AM Friday 12:00 PM – 2:00 AM Saturday 12:00 PM – 2:00 AM Order Online Hours See today\'s hours Find Us';
+    expect(extractTextHours(page)).toBe('Mo 15:00-01:00; Tu 15:00-01:00; We 15:00-02:00; Th 15:00-02:00; Fr 12:00-02:00; Sa 12:00-02:00; Su 12:00-01:00');
+  });
+
+  it('two real locations with hours after each label are still ambiguous', () => {
+    expect(extractTextHours('Interbay Hours Monday 2pm-9pm Tuesday 2pm-9pm Wednesday 2pm-9pm Thursday 2pm-9pm Friday 2pm-9pm Saturday 2pm-9pm Sunday 2pm-9pm Phinney Hours Monday 4pm-9pm Tuesday 4pm-9pm Wednesday 4pm-9pm Thursday 4pm-9pm Friday 4pm-9pm Saturday 4pm-9pm Sunday 4pm-9pm')).toBeNull();
+  });
+
+  it('a happy-hour list that does not cover the week is never taken for opening hours', () => {
+    expect(extractTextHours('HAPPY HOUR MONDAY - THURSDAY 4PM - 6PM FRIDAY 3PM - 6PM SATURDAY 12PM - 6PM')).toBeNull();
+  });
+});
+
+describe('a page with one "Hours" heading per location (Kennedy\'s Karne: El Centro and Yuma)', () => {
+  const page = 'El Centro 1239 Adams Ave. El Centro, CA 92243 Hours Sunday to Wednesday, 8 am to 8 pm · Thursday to Saturday, 8 am to 8:30 pm Phone (760) 970-4333 Get directions Yuma 380 E 16th St. Yuma, AZ 85364 Hours Monday to Sunday, 9 am to 7 pm Phone (928) 955-0000 Get directions';
+  it('gives no hours when it cannot tell whose they are (never the last location\'s)', () => {
+    expect(extractTextHours(page)).toBeNull();
+  });
+  it('gives each place its own hours by street address, stopping at an address like "16th St"', () => {
+    expect(hoursNextToAddress(page, '1239 Adams Ave')).toBe('Mo 08:00-20:00; Tu 08:00-20:00; We 08:00-20:00; Th 08:00-20:30; Fr 08:00-20:30; Sa 08:00-20:30; Su 08:00-20:00');
+    expect(hoursNextToAddress(page, '380 E 16th St')).toBe('Mo 09:00-19:00; Tu 09:00-19:00; We 09:00-19:00; Th 09:00-19:00; Fr 09:00-19:00; Sa 09:00-19:00; Su 09:00-19:00');
+  });
+});
+
+describe('a happy-hour line is not opening hours (Whistle Stop)', () => {
+  it('"EVERYDAY 4 PM-7 PM" right after a happy-hour offer gives nothing', () => {
+    expect(extractTextHours('2236 Fern Street, San Diego, 92104 Happy Hour! $1 off Taps & Spirits EVERYDAY 4 PM-7 PM! menu ABOUT US BOOKING INFO CONTACT US')).toBeNull();
+  });
+  it('but a week of hours that follows a happy-hour line with its own times is still read (Majorette)', () => {
+    expect(extractTextHours('KITCHEN OPEN OPEN - 9PM HAPPY HOUR TUESDAY - FRIDAY 3PM - 5PM MONDAY: CLOSED TUESDAY-THURSDAY : 3PM – 11PM FRIDAY–SATURDAY: 3PM – 12AM SUNDAY: 1PM - 9PM Get Directions'))
+      .toBe('Tu 15:00-23:00; We 15:00-23:00; Th 15:00-23:00; Fr 15:00-24:00; Sa 15:00-24:00; Su 13:00-21:00');
+  });
+});

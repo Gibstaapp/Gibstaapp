@@ -130,10 +130,30 @@ export function applyWebsiteHints(venues: BeerVenue[], hints: WebsiteHint[]): Be
 }
 
 /**
+ * The site's own domain carries the place's whole distinctive name ("drinkkove.com" for Kove Brewing, "quadalehouse.com" for
+ * Quad Ale House, "dstreetgrill.com" for D Street Bar and Grill). That is as good as the page naming it: a JavaScript-built front
+ * page often shows no text at all. Not a loose match: all of the name (generic words like bar/grill/brewery dropped) must be in the
+ * domain, and a four-letter name must start or end it. "badboysliquor.com" is not "California Keg and Liquor".
+ */
+export function domainIsName(url: string, name: string): boolean {
+  const key = nameKey(name).replace(/[^a-z0-9]/g, '');
+  let host: string;
+  try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return false; }
+  const labels = host.split('.');
+  const dom = labels.length > 2 && labels[labels.length - 2].length <= 3 ? labels[labels.length - 3] : labels[labels.length - 2] ?? host; // "x.co.uk"
+  const flat = dom.replace(/[^a-z0-9]/g, '');
+  if (key.length < 4 || flat.length < 4) return false;
+  if (flat === key) return true;
+  if (key.length >= 5) return flat.includes(key);
+  return flat.startsWith(key) || flat.endsWith(key);
+}
+
+/**
  * A hinted site must be about this place: its page has to mention the place's name (at least half of the name's
  * distinctive words). A wrong match then fails here instead of putting another place's prices on this one.
  */
-export function looksLikeVenue(name: string, pageText: string): boolean {
+export function looksLikeVenue(name: string, pageText: string, website?: string): boolean {
+  if (website && domainIsName(website, name)) return true;
   const tokens = words(name).filter((w) => !GENERIC.has(w) && w.length >= 3);
   if (!tokens.length) return false;
   const hay = words(pageText.slice(0, 30_000)).join(' ');

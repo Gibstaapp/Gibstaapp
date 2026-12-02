@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BeerVenue } from '@gib/shared';
-import { applyWebsiteHints, looksLikeVenue, matchWebsites, nameKey, usableSite, type OvertureRow, type WebsiteHint } from '../src/beer/hints.ts';
+import { applyWebsiteHints, domainIsName, looksLikeVenue, matchWebsites, nameKey, usableSite, type OvertureRow, type WebsiteHint } from '../src/beer/hints.ts';
 
 const venue = (over: Partial<BeerVenue> = {}): BeerVenue => ({ id: 'osm:node/1', name: "Pete's Place", kind: 'bar', lat: 32.7, lng: -117.1, source: 'osm', ...over });
 const row = (over: Partial<OvertureRow> = {}): OvertureRow => ({ id: 'ov1', name: 'Petes Place', category: 'bar', websites: ['http://www.petesplace.com/'], status: 'open', confidence: 0.9, lat: 32.7, lng: -117.1, ...over });
@@ -115,5 +115,31 @@ describe('a matched website must be about the place', () => {
   });
   it('never trusts a name with no distinctive word', () => {
     expect(looksLikeVenue('The Bar', 'The Bar and grill menu')).toBe(false);
+  });
+});
+
+describe('domainIsName: a site whose domain carries the whole name is the place\'s own', () => {
+  it.each([
+    ['Kove Brewing', 'http://www.drinkkove.com', true],
+    ['CAVU Brewery and Restaurant', 'http://cavubrewing.com', true],
+    ['D Street Bar and Grill', 'http://dstreetgrill.com', true],
+    ['Quad Ale House', 'http://quadalehouse.com', true],
+    ['Yard House', 'https://www.yardhouse.com/locations/ca/carlsbad', true],
+    // sites that are not the place (from the audit sample)
+    ['Inzane Brewing Co.', 'http://www.wavelengthbrewco.com', false],
+    ['California Keg and Liquor', 'http://www.badboysliquor.com', false],
+    ['Salt & Cleaver', 'http://www.enjoysausage.com', false],
+    ['Boardwalk Beer Garden', 'http://zoo.sandiegozoo.org', false],
+    ['Addy\'s Jams & Caramels', 'https://www.addys.com', false],
+    ['Santee Discount Liquor & Beer', 'http://cityofsantee.blogspot.com', false],
+    ['Orfila Beach Side Tasting Room', 'http://www.orfila.com', false],
+    // too short or too loose to trust
+    ['Bar 9', 'http://bar9.com', false],
+    ['The Spot', 'http://www.thespotonline.com', false],
+  ])('%s at %s -> %s', (name, url, want) => { expect(domainIsName(url, name)).toBe(want); });
+
+  it('looksLikeVenue accepts it when the page text is empty, and still rejects a wrong site', () => {
+    expect(looksLikeVenue('Kove Brewing', '', 'http://www.drinkkove.com')).toBe(true);
+    expect(looksLikeVenue('Inzane Brewing Co.', 'Wavelength Brewing', 'http://www.wavelengthbrewco.com')).toBe(false);
   });
 });
