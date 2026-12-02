@@ -85,6 +85,8 @@ export function extractTextHours(text: string, strict7 = false): string | null {
   // Menu and button words are not places ("Toggle Navigation Hours and Location", "Visit Us Hours"): they used to make a one-place page look like a chain.
   const NAV_WORD = /(?:navigation|us|menu|menus|contact|info|page|location|locations|visit|home|about|now|today|here|our|the)$/i;
   if (new Set([...flat.matchAll(PLACE_HOURS)].filter((m) => !NAV_WORD.test(m[1])).map((m) => m[1].toLowerCase())).size >= 2) return null;
+  // A chain's own page says it outright ("Hours vary by location. Check your restaurant's page."): these hours are not this place's.
+  if (/\bhours\s+(?:may\s+|can\s+|will\s+)?(?:vary|differ)\b|\bcheck\s+(?:your|the)\s+(?:local\s+)?(?:restaurant|location|store)\b[^.]{0,20}\bhours\b/i.test(flat)) return null;
   for (const h of flat.matchAll(new RegExp(HEADING, 'gi'))) {
     // "Kitchen hours", "Delivery hours", "Office hours": a heading for some other kind of hours, not the place's opening hours.
     if (/(?:kitchen|food|delivery|take-?out|pick-?up|brunch|breakfast|lunch|dinner|office|reservations?|tasting|happy|events?|music)\s*$/i.test(flat.slice(Math.max(0, h.index! - 20), h.index!))) continue;

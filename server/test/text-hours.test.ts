@@ -140,3 +140,9 @@ describe('several locations on one site: the block next to this place\'s own add
     expect(hoursNextToAddress(page, '999 Nowhere Street')).toBeNull();
   });
 });
+
+describe('a chain page that says hours vary is not this place\'s hours (Best Pizza & Brew)', () => {
+  it('returns nothing', () => {
+    expect(extractTextHours('Hours Sun – Thu 11 AM – 9 PM Fri – Sat 11 AM – 10 PM Hours vary by location. Check your restaurant’s page.')).toBeNull();
+  });
+});
