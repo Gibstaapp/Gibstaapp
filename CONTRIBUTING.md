@@ -4,7 +4,7 @@ There are two of us, each using our own Claude Code. GitHub keeps our changes fr
 
 ## Getting access (one time)
 
-1. Andy (the repo owner) opens the repo on GitHub → **Settings → Collaborators → Add people** and enters the friend's GitHub username.
+1. The repo owner opens the repo on GitHub → **Settings → Collaborators → Add people** and enters the friend's GitHub username.
 2. The friend accepts the invite from the email, or from the notification on github.com.
 3. The friend clones it and sets it up:
    ```bash
@@ -49,11 +49,11 @@ Claude Code is good at this: ask it to "resolve the merge conflicts with main."
 
 - **Never commit `server/data/`.** It holds the passcode, the database and the APK, and it's already gitignored. Don't commit API keys or passwords either.
 - **Each of us runs our own local server for development.** Each has their own database, so test data doesn't mix.
-- **Only Andy's PC serves the shared public link** for now, until we move hosting to the cloud.
+- **Only the owner's PC serves the shared public link** for now, until we move hosting to the cloud.
 - **No made-up data.** Beer prices must come from a real source and say where they came from. Deals we confirm in person go in `server/beer-seed.json` with `"source": "team"`.
 - Run `npm test` before you push.
 
-## Updating the live app on Andy's PC (after merging)
+## Updating the live app on the owner's PC (after merging)
 
 ```powershell
 cd C:\Gibstaapp

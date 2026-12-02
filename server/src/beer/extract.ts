@@ -265,12 +265,13 @@ function withOpenTime(text: string, openTime?: string): string {
   if (!openTime) return text;
   const [h, m] = openTime.split(':').map(Number);
   const spelled = `${h % 12 || 12}:${String(m).padStart(2, '0')}${h >= 12 ? 'pm' : 'am'}`;
-  return text.replace(/\b(?:when we open|open(?:s|ing)?)(?=\s*(?:-|–|—|to|until|til|till)\s*\d)/gi, spelled);
+  // Only when the window ends by 9 PM ("open-6pm", "open until 5"): "happy hour daily, open until 2am" is the opening hours, not a happy hour.
+  return text.replace(/\b(?:when we open|open(?:s|ing)?)(?=\s*(?:-|–|—|to|until|til|till)\s*[1-9](?::\d{2})?\s*(?:p\.?m\.?|p(?![a-z])))/gi, spelled);
 }
 
 /** Find happy-hour windows (and the beer prices near them) in a page's text. `openTime` ("11:00") reads "open-6pm". */
 export function extractHappyHour(pageText: string, opts: { openTime?: string } = {}): { windows: FoundWindow[]; prices: FoundPrice[]; food: FoundFood[] } {
-  const text = squish(withOpenTime(pageText, opts.openTime));
+  const text = squish(pageText); // the stored snippet stays the site's own words
   const windows: FoundWindow[] = [];
   const prices: FoundPrice[] = [];
   const food: FoundFood[] = [];
@@ -280,7 +281,7 @@ export function extractHappyHour(pageText: string, opts: { openTime?: string } =
     const chunk = text.slice(Math.max(0, at - 120), at + 320);
     // Only look right after the words 'happy hour' so nearby events don't leak in, and stop where the site moves on to
     // its opening hours or another menu ("Happy Hour  Events  Hours of Operation Monday 3:00 pm – 12:00 am").
-    let after = text.slice(at, at + 160);
+    let after = withOpenTime(text.slice(at, at + 160), opts.openTime); // only the part read for times has "open" spelled out
     const stop = /\b(?:hours of operation|opening hours|(?<!happy\s?)hours\b|kitchen|dinner|brunch|lunch menu|location|address)/i.exec(after.slice(m[0].length + 2));
     if (stop) after = after.slice(0, m[0].length + 2 + stop.index);
     // "Wednesday December 2nd  HAPPY HOUR ... 12:00 PM - 10:00 PM": an entry in an events calendar for one date, not a weekly window.
@@ -308,7 +309,7 @@ export function extractHappyHour(pageText: string, opts: { openTime?: string } =
     // Prices after a heading that says they are not special ("ALL DAY - EVERYDAY  PBR $5.50 ...", "Regular prices") are not happy-hour prices
     // (Hamms $5.50 showed as a happy-hour price at every hour).
     const block = text.slice(at, at + 400);
-    const notSpecial = /\ball\s*day\s*[,&-–—]*\s*every\s?day\b|\bevery\s?day\s+(?:prices?|menu|low)\b|\b(?:regular|everyday|normal)\s+(?:prices?|menu)\b|\bdaily\s+prices?\b|\byear[- ]round\b/i.exec(block.slice(m[0].length + 10));
+    const notSpecial = /\ball\s*day\s*[,&–—-]*\s*every\s?day\b|\bevery\s?day\s+(?:prices?|menu|low)\b|\b(?:regular|everyday|normal)\s+(?:prices?|menu)\b|\bdaily\s+prices?\b|\byear[- ]round\b/i.exec(block.slice(m[0].length + 10));
     const hhBlock = notSpecial ? block.slice(0, m[0].length + 10 + notSpecial.index) : block;
     for (const p of parsePrices(hhBlock, true)) {
       if (!prices.some((x) => x.price === p.price && x.item === p.item)) prices.push(p);
