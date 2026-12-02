@@ -96,3 +96,18 @@ describe('structured data openingHours written as one comma-separated string (Bl
     expect(t).toContain('Su 10:00-03:00');
   });
 });
+
+describe('hours without an "Hours" heading, and midnight / noon (found by the audit)', () => {
+  it('reads a footer line that gives all seven days (The Cottontail)', () => {
+    expect(extractTextHours('Thanks for submitting! SUN - THURS 5 PM TO 12 AM • FRI & SAT 5 PM TO 2 AM ENTRANCE IN THE ALLEY 2219 4TH AVE SEATTLE')).toBe('Mo 17:00-24:00; Tu 17:00-24:00; We 17:00-24:00; Th 17:00-24:00; Fr 17:00-02:00; Sa 17:00-02:00; Su 17:00-24:00');
+  });
+  it('reads "midnight" and "noon" (Groundswell, Maggie Mae\'s)', () => {
+    expect(extractTextHours('Chula Vista Monday - Tuesday: 11:30 a.m. - 11 p.m. Wednesday - Sunday: 11:30 a.m. - midnight (619) 934-7676')).toContain('We 11:30-24:00');
+    expect(extractTextHours('Hours Monday - Wednesday 4pm - 4am Thursday 3pm-4am Friday - Sunday Noon - 4am')).toContain('Fr 12:00-04:00');
+  });
+  it('never takes happy-hour, kitchen or partial week blocks as opening hours', () => {
+    expect(extractTextHours('Happy Hour Mon-Fri 3pm-6pm Sat-Sun 12pm-6pm')).toBeNull();
+    expect(extractTextHours('Kitchen hours Sun-Thu 11am-9pm Fri-Sat 11am-10pm')).toBeNull();
+    expect(extractTextHours('Resonate $1 off pints Monday – Thursday: 3:00 pm – 5:30 pm Current Pizza Special')).toBeNull();
+  });
+});
