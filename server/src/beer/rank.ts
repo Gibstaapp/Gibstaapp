@@ -169,10 +169,14 @@ export function rankVenues(
   const sort = q.sort ?? 'best';
   for (const r of out) {
     const price = r.best ? comparable(r.best) : typical + 2;
-    const closedPenalty = r.isOpen === false ? 1000 : 0;
+    // Tiers, so the result cap never cuts a place that has prices in favour of one that has none (with "Open now" off, a closed place
+    // with prices used to rank below 200 open places with none and fell off the list): open + priced, closed + priced, open + no
+    // price, closed + no price. A "closest" search stays by distance.
+    const noPricePenalty = sort !== 'closest' && !r.prices.length ? 2000 : 0;
+    const closedPenalty = (r.isOpen === false ? 1000 : 0) + noPricePenalty;
     // "Open now": places we know are open come first; places with no hours listed (most of OpenStreetMap) after them.
     const unknownPenalty = q.openNow && r.isOpen === null ? 100 : 0;
-    r.score = closedPenalty + unknownPenalty +(sort === 'closest' ? r.distanceMiles : sort === 'cheapest' ? price + r.distanceMiles * 0.01 + (r.best ? 0 : 500) : price * 0.5 + r.distanceMiles * 0.5 + (r.happyHourNow ? -0.5 : 0));
+    r.score = closedPenalty + unknownPenalty +(sort === 'closest' ? r.distanceMiles : sort === 'cheapest' ? price + r.distanceMiles * 0.01 + (r.best ? 0 : r.prices.length ? 500 : 0) : price * 0.5 + r.distanceMiles * 0.5 + (r.happyHourNow ? -0.5 : 0));
   }
   out.sort((a, b) => a.score - b.score);
   return out.slice(0, q.limit ?? 150);
