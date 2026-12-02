@@ -29,6 +29,7 @@ import { rankItems } from './pricing/engine.ts';
 import { dropNonBeerWebsitePrices } from './beer/not-beer.ts';
 import { withStatedSize } from './beer/size.ts';
 import { collapseTwins, dedupeSame } from './beer/overture.ts';
+import { coverageLosses, coverageRows } from './beer/coverage.ts';
 import { otherCityPage } from './beer/other-city.ts';
 import { mergeResults } from './normalize.ts';
 import { repairPackWeight } from './sanitize.ts';
@@ -59,7 +60,7 @@ async function fetchSnap(dir: string | undefined): Promise<{ w: WeedSnapshot | n
  *  - PREV_URL: the live website's current data
  *  - PC_DATA_URL: data pushed by the PC to the `data` branch (the PC can reach sources GitHub can't, e.g. Dutchie)
  */
-async function loadPrevious() {
+async function loadPrevious(): Promise<BeerSnapshot | null> {
   const prev = await fetchSnap(process.env.PREV_URL && `${process.env.PREV_URL.replace(/\/+$/, '')}/data`);
   const pc = await fetchSnap(process.env.PC_DATA_URL);
   const w = mergeWeed([prev.w, pc.w].filter((x): x is WeedSnapshot => !!x));
@@ -70,6 +71,7 @@ async function loadPrevious() {
     if (b.venues.length) beerRepo.setStatus(b.status);
     console.log(`[export] starting beer data: ${b.venues.length} places`);
   }
+  return prev.b; // what the live site shows now: the coverage guard compares the new build against it
 }
 
 /** Keep the cheapest products per store and category, ranked as someone in that city sees them. */
@@ -118,7 +120,7 @@ function writeBeerTiles(b: BeerSnapshot): { count: number; maxBytes: number } {
   return { count: index.tiles.length, maxBytes };
 }
 
-await loadPrevious();
+const liveBefore = await loadPrevious();
 // Hand-checked deals (beer-seed.json) always go in, even when nothing is refreshed: the previous snapshot only
 // carries over website-found prices, so without this a code-only deploy dropped them.
 applySeed();
@@ -196,6 +198,15 @@ const beer: BeerSnapshot = {
   // Every area whose places are in this file (home + launch cities like Athens).
   areas: [{ lat: home.lat, lng: home.lng, miles: 25 }, ...LAUNCH_AREAS.map(({ lat, lng, miles }) => ({ lat, lng, miles }))],
 };
+
+// Coverage guard: a build that has lost a large share of the places, prices or hours the live site shows is not published
+// (every regression so far looked fine to the tests and showed up only as less information). ALLOW_COVERAGE_DROP=1 overrides it.
+if (liveBefore && liveBefore.venues.length >= 500) {
+  const losses = coverageLosses(coverageRows(liveBefore.venues, liveBefore.prices, liveBefore.happyHours), coverageRows(beer.venues, beer.prices, beer.happyHours));
+  for (const l of losses) console.error(`[export] coverage: area ${l.area}: ${l.what} ${l.before} -> ${l.after}; e.g. ${l.lostIds.slice(0, 8).map((id) => liveBefore.venues.find((v) => v.id === id)?.name ?? id).join(', ')}`);
+  if (losses.length && process.env.ALLOW_COVERAGE_DROP !== '1') throw new Error(`[export] ${losses.length} area(s) lost more than 15% of their places, prices or hours compared with the live site: not publishing (set ALLOW_COVERAGE_DROP=1 to override)`);
+  console.log(`[export] coverage guard: ok against the live site (${liveBefore.venues.length} places)`);
+}
 
 mkdirSync(outDir, { recursive: true });
 for (const { file, snap } of weedFiles) writeFileSync(resolve(outDir, file), JSON.stringify(snap));
