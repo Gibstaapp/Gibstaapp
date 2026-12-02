@@ -319,11 +319,15 @@ export function extractHappyHour(pageText: string, opts: { openTime?: string } =
     // Days: up to the end of the time range first ("Happy Hour Mon-Fri 3-6pm"), then just before the words ("Monday Happy Hour |
     // 4-6PM": the next heading's day, "Tuesday", comes after the time and is not this window's), then after the time ("3-6pm Mon-Fri").
     const beforeTime = tr ? after.slice(0, tr.endsAt) : after;
-    const afterTime = tr ? after.slice(tr.endsAt).split(/happy\s*hour/i)[0].slice(0, 40) : '';
+    // Days after the time count only while no new "TUESDAY: 8pm Bingo" heading has started: that day is the next entry's, not this window's.
+    const afterTime = tr ? after.slice(tr.endsAt).split(/happy\s*hour/i)[0].split(new RegExp(String.raw`\b${DAY}\s*:`, 'i'))[0].slice(0, 40) : '';
     // The days just before the words belong to this window only when they head it ("Monday Happy Hour | 4-6PM"). After a time or "Closed"
     // they close an opening-hours table ("5pm - close  Sunday to Wednesday | Closed  Happy Hour 5-7pm"): those are other days, not these.
     const pre = text.slice(Math.max(0, at - 40), at);
-    const preDays = /\d\s*(?:a\.?m\.?|p\.?m\.?)\s*[•|·]|\bclosed?\b|\bhours?\b/i.test(pre) ? null : parseDays(pre);
+    // Only what follows the last time range in it ("HAPPY HOUR: Monday-Friday 2-6 MONDAY: " heads this window with Monday, not Monday-Friday).
+    const lastRange = [...pre.matchAll(/\d(?:\s*[ap]\.?m\.?)?\s*[-–]\s*\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?/gi)].pop();
+    const preAfterTime = lastRange ? pre.slice((lastRange.index ?? 0) + lastRange[0].length) : pre;
+    const preDays = /\d\s*(?:a\.?m\.?|p\.?m\.?)\s*[•|·]|\bclosed?\b|(?<!happy\s)\bhours?\b/i.test(pre) ? null : parseDays(preAfterTime);
     // A heading with days just above sets them for what follows ("FRIDAY & SATURDAY NIGHTLY LINE-UP  Doors Open at 7pm  Dive Bar Happy Hour 7pm - 9pm").
     const headingAt = new RegExp(String.raw`((?:${DAY}\W+){1,3})(?:nightly\s+|night\s+)?(?:line-?up|schedule|nights?|events?)\b`, 'i').exec(text.slice(Math.max(0, at - 110), at));
     const headDays = headingAt ? parseDays(headingAt[1]) : null;
