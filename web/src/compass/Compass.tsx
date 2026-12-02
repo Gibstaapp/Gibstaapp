@@ -69,6 +69,13 @@ export default function Compass({ fix, target, side, onPrev, onNext, position, l
 
   return (
     <div className="flex flex-col items-center px-4 pt-4 pb-6 gap-4">
+      {/* iPhones only hand out the compass from a tap: say so at the top, where nobody can miss it. */}
+      {state.status === 'needs-permission' && (
+        <button onClick={requestPermission} className="w-full max-w-sm rounded-2xl px-4 py-3 text-left text-black shadow-lg" style={{ background: accent }}>
+          <div className="text-base font-bold">🧭 Tap here to turn on the compass</div>
+          <div className="text-xs opacity-80">Your phone needs one tap to point the arrow at the place. Choose Allow.</div>
+        </button>
+      )}
       {/* Dial */}
       <div className="relative w-[min(78vw,340px)] aspect-square select-none">
         <div className="absolute inset-0 rounded-full border-2 border-zinc-700 bg-zinc-900/70 shadow-[inset_0_0_40px_rgba(0,0,0,.6)]"
