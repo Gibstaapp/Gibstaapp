@@ -495,3 +495,15 @@ describe('a day heading that starts the next entry is not this happy hour\'s day
     expect(w.some((x) => x.start === '14:00' && x.end === '18:00')).toBe(true);
   });
 });
+
+describe('"DAYS time" pairs that follow the first one are windows too (Here Today Brewery)', () => {
+  it('Monday-Tuesday 4-6 and Wednesday-Friday 2-6 give two windows', () => {
+    const w = extractHappyHour('HAPPY HOUR MONDAY-TUESDAY 4-6 P.M. WEDNESDAY-FRIDAY 2-6 P.M. $6 BEER OF THE WEEK $5.5 BASKET OF FRIES', {}).windows;
+    expect(w.find((x) => x.start === '16:00')?.days).toEqual([1, 2]);
+    expect(w.find((x) => x.start === '14:00')?.days).toEqual([3, 4, 5]);
+  });
+  it('a price after the first window ends the list', () => {
+    const w = extractHappyHour('HAPPY HOUR MONDAY-FRIDAY 4-6 P.M. $5 pints Saturday 2-4 live music', {}).windows;
+    expect(w.length).toBe(1);
+  });
+});
