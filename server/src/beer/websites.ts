@@ -4,25 +4,35 @@ import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
 import { anyTraceOfVenue, looksLikeVenue } from './hints.ts';
 import { addressOnPage, pageHours } from './text-hours.ts';
+// (dropSharedHours is defined below the imports)
 
 /**
- * A site that serves several of our places and gives them all the same hours is showing one block that may be another branch's
- * (Duck Foot's two locations, North Park Beer Co's three). Those hours are kept only where the page printed the place's own address.
- * Removes them from `hours` in place and returns how many went.
+ * Places that share one website address (the same page, not just the same host: /locations/wa/redmond is its own page) and got the
+ * very same hours from it are showing one block that may be a sister branch's (North Park Beer Co's three). The hours stay for a place
+ * only when its page prints its own street address and none of its sisters'. A place with no address on file is "unknown", not
+ * "different": two listings of one business (Varlamos / BARlamos) are not a chain, and a group needs two known addresses.
+ * Removes the refused hours from `hours` in place (and notes them in `rejected`); returns how many went.
+ * `pageText` is the text of the page each place's hours came from.
  */
-export function dropSharedHours(venues: { id: string; website?: string; address?: string }[], hours: Record<string, string>, addressSeen: Set<string>, rejected: Record<string, string> = {}): number {
-  const host = (u?: string) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
+export function dropSharedHours(venues: { id: string; website?: string; address?: string }[], hours: Record<string, string>, pageText: Map<string, string>, rejected: Record<string, string> = {}): number {
+  const page = (u?: string) => { try { if (!u) return ''; const x = new URL(u); return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, ''); } catch { return ''; } };
   const groups = new Map<string, { id: string; address?: string }[]>();
   for (const v of venues) {
-    if (!hours[v.id]) continue;
-    const key = `${host(v.website)}|${hours[v.id]}`;
-    if (!host(v.website)) continue;
+    if (!hours[v.id] || !page(v.website)) continue;
+    const key = `${page(v.website)}|${hours[v.id]}`;
     groups.set(key, [...(groups.get(key) ?? []), v]);
   }
   let dropped = 0;
   for (const group of groups.values()) {
-    if (new Set(group.map((v) => (v.address ?? v.id).toLowerCase())).size < 2) continue; // one place listed twice is not a chain
-    for (const v of group) if (!addressSeen.has(v.id)) { rejected[v.id] = hours[v.id]; delete hours[v.id]; dropped++; }
+    const known = group.filter((v) => v.address);
+    if (new Set(known.map((v) => v.address!.toLowerCase().replace(/[^a-z0-9]/g, ''))).size < 2) continue;
+    for (const v of group) {
+      const text = pageText.get(v.id) ?? '';
+      const own = !!v.address && addressOnPage(text, v.address);
+      const sister = known.some((s) => s.id !== v.id && s.address!.toLowerCase().replace(/[^a-z0-9]/g, '') !== v.address?.toLowerCase().replace(/[^a-z0-9]/g, '') && addressOnPage(text, s.address));
+      if (own && !sister) continue;
+      rejected[v.id] = hours[v.id]; delete hours[v.id]; dropped++;
+    }
   }
   return dropped;
 }
@@ -154,7 +164,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   // Sites we skip on purpose count as read (nothing found), so stale prices from them are cleared.
   const readIds: string[] = venues.filter((v) => v.website && !targets.includes(v)).map((v) => v.id);
   const closedIds: string[] = [];
-  const addressSeen = new Set<string>(); // places whose hours page prints their own street address
+  const hoursText = new Map<string, string>(); // the text of the page each place's hours came from
   const rejectedHours: Record<string, string> = {}; // site hours found and refused (shared by several places): any copy stored earlier must go
   const now = new Date().toISOString();
   let i = 0;
@@ -178,7 +188,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         for (const u of more) { const h = await get(u); if (h) shop.push([u, h]); }
         const storePage = shop.find(([, h]) => pageHours(h, v));
         const storeHours = storePage ? pageHours(storePage[1], v) : null;
-        if (storeHours) { hours[v.id] = storeHours; if (addressOnPage(htmlToText(storePage![1]), v.address)) addressSeen.add(v.id); }
+        if (storeHours) { hours[v.id] = storeHours; hoursText.set(v.id, htmlToText(storePage![1]).slice(0, 200_000)); }
         continue;
       }
       let home = await get(v.website!);
@@ -196,7 +206,8 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         wrongSite++;
         // A place only Overture knows, whose website doesn't even name it: nothing shows it exists, so it is not shown.
         // Only when the site shows no trace of the name at all: a branch name with location words ("Old Town") fails the strict check yet is real.
-        if (v.source === 'overture' && !anyTraceOfVenue(v.name, renderedHome?.text ?? htmlToText(home), v.website)) closedIds.push(v.id);
+        // (a site that turned our visit away, e.g. Pendry's 403, says nothing about the place: kept)
+        if (v.source === 'overture' && !refused.has(v.website!) && !anyTraceOfVenue(v.name, renderedHome?.text ?? htmlToText(home), v.website)) closedIds.push(v.id);
         continue;
       }
       const pages: [string, string, string?][] = [[v.website!, home, renderedHome?.text]];
@@ -270,7 +281,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       const read = readDocs(v, docs, { eur, deep, now });
       const hoursPage = pages.find(([, h]) => pageHours(h, v));
       const siteHours = hoursPage ? pageHours(hoursPage[1], v) : null;
-      if (siteHours) { hours[v.id] = siteHours; if (addressOnPage(htmlToText(hoursPage![1]), v.address)) addressSeen.add(v.id); }
+      if (siteHours) { hours[v.id] = siteHours; hoursText.set(v.id, htmlToText(hoursPage![1]).slice(0, 200_000)); }
       prices.push(...read.prices);
       happyHours.push(...read.happyHours);
       foodFound += read.foodFound;
@@ -287,7 +298,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
     await ocr?.close();
     await renderer.close();
   }
-  const sharedDropped = dropSharedHours(targets, hours, addressSeen, rejectedHours);
+  const sharedDropped = dropSharedHours(targets, hours, hoursText, rejectedHours);
   if (sharedDropped) log(`${sharedDropped} site hours dropped: one site serves several places with the same hours and its page doesn't print this place's address`);
   const beerCount = prices.filter(isBeerPrice).length;
   log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}, ${unreachable} didn't answer`);

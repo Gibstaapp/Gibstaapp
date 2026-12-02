@@ -160,10 +160,11 @@ export function ensureArea(lat: number, lng: number, wantMiles: number): Promise
  * cannot place, anything unclear), so a null there leaves the map's hours alone.
  */
 export function applySiteHours(venues: BeerVenue[], hours: Record<string, string>, rejected: Record<string, string> = {}): number {
-  const fill = venues.filter((v) => hours[v.id] && v.openingHours !== hours[v.id]).map((v) => ({ ...v, openingHours: hours[v.id] }));
-  // Hours stored from an earlier read that the rules now refuse: the all-day placeholder, or the block one site shares between several
-  // places (a map's own hours never equal it). Cleared, so they stop showing; the map's hours, if any, come back at the next map read.
-  const clear = venues.filter((v) => !hours[v.id] && v.openingHours && (v.openingHours === rejected[v.id] || /\b00:00-23:59/.test(v.openingHours))).map((v) => { const { openingHours: _h, ...rest } = v; return rest as BeerVenue; });
+  const fill = venues.filter((v) => hours[v.id] && v.openingHours !== hours[v.id]).map((v) => ({ ...v, openingHours: hours[v.id], hoursFrom: 'site' as const }));
+  // Hours stored from an earlier site read that the rules now refuse: the all-day placeholder, or the block one site shares between
+  // several places. Only hours the crawl itself stored (`hoursFrom: 'site'`) are cleared: a chain's map hours may well equal its
+  // shared block (Oggi's, Protector) and are the best evidence there is. The map's hours come back at the next map read anyway.
+  const clear = venues.filter((v) => !hours[v.id] && v.openingHours && v.hoursFrom === 'site' && (v.openingHours === rejected[v.id] || /\b00:00-23:59/.test(v.openingHours))).map((v) => { const { openingHours: _h, hoursFrom: _f, ...rest } = v; return rest as BeerVenue; });
   if (fill.length || clear.length) beerRepo.upsertVenues([...fill, ...clear]);
   return fill.length + clear.length;
 }

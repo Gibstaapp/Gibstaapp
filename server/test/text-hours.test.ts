@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { anyTraceOfVenue } from '../src/beer/hints.ts';
 import { addressConflict, extractTextHours, hoursNextToAddress, pageHours, plausibleHours } from '../src/beer/text-hours.ts';
 
 // Real page text from live sites (Dec 1 2026): bars that print their hours as plain words.
@@ -294,22 +295,42 @@ describe('site markup: "00:00-00:00" is a closed day, not open all day (The Dand
 
 import { dropSharedHours } from '../src/beer/websites.ts';
 import { addressOnPage } from '../src/beer/text-hours.ts';
-describe('one site, several places, identical hours (Duck Foot, North Park Beer Co)', () => {
+describe('places sharing one page and identical hours (Duck Foot, North Park Beer Co, Varlamos)', () => {
   const week = 'Mo 14:00-21:00; Tu 13:00-21:00; We 12:00-22:00; Th 12:00-22:00; Fr 12:00-22:00';
-  const v = (id: string, address: string, website = 'https://duckfootbeer.com') => ({ id, address, website });
+  const A = '978 N Coast Hwy 101', B = '8920 Kenamar Dr';
+  const v = (id: string, address?: string, website = 'https://duckfootbeer.com') => ({ id, address, website });
+  const txt = (...a: string[]) => `Hours ${week} Find us at ${a.join(' | ')}`;
   it('drops both when neither page prints its address', () => {
     const hours = { a: week, b: week };
-    expect(dropSharedHours([v('a', '978 N Coast Hwy 101'), v('b', '8920 Kenamar Dr')], hours, new Set())).toBe(2);
+    expect(dropSharedHours([v('a', A), v('b', B)], hours, new Map())).toBe(2);
     expect(hours).toEqual({});
   });
-  it('keeps the one whose page prints its address', () => {
-    const hours = { a: week, b: week };
-    expect(dropSharedHours([v('a', '978 N Coast Hwy 101'), v('b', '8920 Kenamar Dr')], hours, new Set(['b']))).toBe(1);
-    expect(Object.keys(hours)).toEqual(['b']);
+  it('keeps the one whose page prints only its own address', () => {
+    const hours = { a: week, b: week }, rejected: Record<string, string> = {};
+    const pages = new Map([['a', txt('978 N Coast Highway 101')], ['b', txt('8920 Kenamar Drive')]]);
+    expect(dropSharedHours([v('a', A), v('b', B)], hours, pages, rejected)).toBe(0);
   });
-  it('leaves different hours, a lone place, and one place listed twice alone', () => {
+  it('drops a place whose page prints its own address AND a sister\'s (one page, three addresses)', () => {
+    const hours = { a: week, b: week };
+    const both = txt('978 N Coast Highway 101', '8920 Kenamar Drive');
+    expect(dropSharedHours([v('a', A), v('b', B)], hours, new Map([['a', both], ['b', both]]))).toBe(2);
+  });
+  it('different pages of one host are not grouped (a location page of its own)', () => {
+    const hours = { a: week, b: week };
+    expect(dropSharedHours([v('a', A, 'https://x.com/redmond'), v('b', B, 'https://x.com/lynnwood')], hours, new Map())).toBe(0);
+  });
+  it('a twin with no address is unknown, not a different place', () => {
+    const hours = { a: week, b: week };
+    expect(dropSharedHours([v('a', '3617 NE 45th St', 'https://varlamospizza.com'), v('b', undefined, 'https://varlamospizza.com/')], hours, new Map())).toBe(0);
+  });
+  it('leaves different hours and one place listed twice alone', () => {
     const hours = { a: week, b: 'Mo 11:00-22:00; Tu 11:00-22:00; We 11:00-22:00; Th 11:00-22:00', c: week, d: week };
-    expect(dropSharedHours([v('a', '1 A St'), v('b', '2 B St'), v('c', '5 Solo Ave', 'https://solo.com'), v('d', '5 Solo Ave', 'https://solo.com')], hours, new Set())).toBe(0);
+    expect(dropSharedHours([v('a', '1 A St'), v('b', '2 B St'), v('c', '5 Solo Ave', 'https://solo.com'), v('d', '5 Solo Ave', 'https://solo.com')], hours, new Map())).toBe(0);
+  });
+  it('reports what it refused', () => {
+    const hours = { a: week, b: week }, rejected: Record<string, string> = {};
+    dropSharedHours([v('a', A), v('b', B)], hours, new Map(), rejected);
+    expect(rejected).toEqual({ a: week, b: week });
   });
   it('addressOnPage needs the number and the street', () => {
     expect(addressOnPage('Visit us at 8920 Kenamar Drive, San Diego', '8920 Kenamar Dr')).toBe(true);
@@ -318,11 +339,6 @@ describe('one site, several places, identical hours (Duck Foot, North Park Beer 
   });
 });
 
-describe('dropSharedHours reports what it refused so stored copies can be cleared', () => {
-  it('fills the rejected map', () => {
-    const w = 'Mo 14:00-21:00; Tu 13:00-21:00; We 12:00-22:00; Th 12:00-22:00';
-    const hours = { a: w, b: w }, rejected: Record<string, string> = {};
-    dropSharedHours([{ id: 'a', address: '1 A St', website: 'https://x.com' }, { id: 'b', address: '2 B St', website: 'https://x.com' }], hours, new Set(), rejected);
-    expect(rejected).toEqual({ a: w, b: w });
-  });
+describe('anyTraceOfVenue: a domain that starts the name is a trace (Lost Abbey)', () => {
+  it('lostabbey.com for Lostabbeychurch', () => { expect(anyTraceOfVenue('Lostabbeychurch', 'Tasting room', 'http://lostabbey.com')).toBe(true); });
 });

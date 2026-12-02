@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import type { BeerPrice, BeerVenue } from '@gib/shared';
 import { readSite, type FetchLike, type SiteRead } from '../../server/src/beer/site-fetch.ts';
 import { htmlToText } from '../../server/src/beer/extract.ts';
-import { addressOnPage } from '../../server/src/beer/text-hours.ts';
 import { dropSharedHours } from '../../server/src/beer/websites.ts';
 import { ensureHoursLibrary, openState } from '../../server/src/hours.ts';
 
@@ -95,7 +94,7 @@ async function score() {
   const m = { places: venues.length, readOk: 0, hoursFromSite: 0, hoursChecked: 0, hoursAgree: 0, priceCount: 0, priceBadSnippet: 0, priceBadRange: 0, hhCount: 0, hhBad: 0, hhNoDays: 0 };
   const rows: Record<string, { hours?: string; prices: number; hh: number }> = {};
   const problems: string[] = [];
-  const sharedHours: Record<string, string> = {}, addrSeen = new Set<string>();
+  const sharedHours: Record<string, string> = {}, addrText = new Map<string, string>();
   for (const v of venues) {
     const touched = new Set<string>();
     const r: SiteRead = await readSite(v, pageFetch(false, touched), { concurrency: 1, eur: isEur(v), retryMs: 0 });
@@ -112,7 +111,7 @@ async function score() {
       }
     }
     const text = [...touched].map((u) => htmlToText(load(u)?.body ?? '').replace(/\s+/g, ' ')).join(' ').toLowerCase();
-    if (r.openingHours) { sharedHours[v.id] = r.openingHours; if (addressOnPage(text, v.address)) addrSeen.add(v.id); }
+    if (r.openingHours) { sharedHours[v.id] = r.openingHours; addrText.set(v.id, text); }
     for (const p of r.prices.filter((x) => !x.category || x.category === 'beer')) {
       m.priceCount++;
       const snip = (p.snippet ?? '').replace(/\s+/g, ' ').toLowerCase().slice(0, 50);
@@ -131,7 +130,7 @@ async function score() {
   }
   // Wrong-location check: one site serving several places with identical hours and no page printing their own address. The crawl drops
   // these (dropSharedHours); this counts what the drop catches in the corpus, so a rise shows the parsers letting chain hours through.
-  const wouldDrop = dropSharedHours(venues, { ...sharedHours }, addrSeen);
+  const wouldDrop = dropSharedHours(venues, { ...sharedHours }, addrText);
   console.log('WRONG-LOCATION RISK (shared-host identical hours, own address not on the page; the crawl drops these):', wouldDrop);
   const prevF = resolve(dir, 'last-score.json');
   const prev = existsSync(prevF) ? JSON.parse(readFileSync(prevF, 'utf8')) as { rows: typeof rows; m: typeof m } : null;

@@ -161,6 +161,9 @@ export function anyTraceOfVenue(name: string, pageText: string, website?: string
   const hay = words(pageText.slice(0, 30_000)).join(' ');
   let host = '';
   try { host = website ? new URL(website).hostname.toLowerCase().replace(/[^a-z0-9]/g, '') : ''; } catch { /* no host */ }
+  // the domain's own name starts the place's name ("lostabbey.com" for "Lostabbeychurch")
+  const dom = host.replace(/(?:com|net|org|co|us|biz)$/, '');
+  if (dom.length >= 6 && nameKey(name).startsWith(dom)) return true;
   const flatHay = squash(hay.replace(/ /g, ''));
   return tokens.some((t) => flatHay.includes(squash(t)) || (host && squash(host).includes(squash(t))));
 }

@@ -165,7 +165,7 @@ export function fillFromStored(fresh: BeerVenue[], stored: BeerVenue[]): BeerVen
     const old = byId.get(v.id);
     if (!old) return v;
     const out: BeerVenue = { ...v };
-    if (!out.openingHours && old.openingHours) out.openingHours = old.openingHours;
+    if (!out.openingHours && old.openingHours) { out.openingHours = old.openingHours; if (old.hoursFrom) out.hoursFrom = old.hoursFrom; }
     if (!out.phone && old.phone) out.phone = old.phone;
     if (!out.city && old.city) out.city = old.city;
     if (!out.address && old.address) out.address = old.address;
