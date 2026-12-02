@@ -37,6 +37,7 @@ export function parseDays(text: string): number[] | null {
       return out;
     }
   }
+  if (/(?<![a-z])m\s*[-–]\s*f(?![a-z])/.test(t)) return [1, 2, 3, 4, 5]; // "3PM-6PM M-F"
   if (/\bweekdays?\b/.test(t)) return [1, 2, 3, 4, 5];
   if (/\bweekends?\b/.test(t)) return [0, 6];
   const singles = [...t.matchAll(new RegExp(String.raw`\b(${DAY})\b`, 'gi'))].map((m) => dayIndex(m[1])).filter((d): d is number => d != null);
@@ -268,6 +269,9 @@ export function extractHappyHour(pageText: string): { windows: FoundWindow[]; pr
     if (stop) after = after.slice(0, m[0].length + 2 + stop.index);
     // "Wednesday December 2nd  HAPPY HOUR ... 12:00 PM - 10:00 PM": an entry in an events calendar for one date, not a weekly window.
     if (new RegExp(String.raw`\b${DAY}\W+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?\W{0,6}$`, 'i').test(text.slice(Math.max(0, at - 40), at))) continue;
+    // "01 Dec Happy Hour 3:30pm-5pm": one dated event, not a weekly window. "corporate happy hours", "host a party or happy hour": party-booking copy.
+    if (/\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\W{0,4}$/i.test(text.slice(Math.max(0, at - 24), at))) continue;
+    if (/\b(?:corporate|private|host\w*|book\w*|parties|party|celebrat\w*)\b[^.!?]{0,50}$/i.test(text.slice(Math.max(0, at - 60), at))) continue;
     let tr = timeRangeAt(after);
     // "Happy Hour Sunday-Thursday! Live DJ Fridays and Saturdays 9pm-2am": a sentence or an event sits between the words and the time,
     // so the time belongs to the event, not to the happy hour (U31 showed a 9 PM - 2 AM happy hour). No time is better than a wrong one.

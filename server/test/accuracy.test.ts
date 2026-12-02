@@ -404,3 +404,15 @@ describe('happy-hour days and times seen wrong in a sample of the live data', ()
     expect(extractHappyHour('Happy Hour Mon-Fri 3-6pm $5 drafts').windows[0]).toMatchObject({ days: [1, 2, 3, 4, 5], start: '15:00', end: '18:00' });
   });
 });
+
+describe('happy-hour false positives and day forms found by the 40-row audit', () => {
+  it('"M-F" after the time is Monday to Friday (As Is: FOOD HAPPY HOUR 3PM-6PM M-F)', () => {
+    expect(extractHappyHour('FOOD HAPPY HOUR 3PM-6PM M-F half off appetizers').windows[0]).toMatchObject({ start: '15:00', end: '18:00', days: [1, 2, 3, 4, 5] });
+  });
+  it('party-booking copy is not a happy hour (Rosa\'s: Private Room 18-22 Guests ... corporate happy hours)', () => {
+    expect(extractHappyHour('Private Room 18-22 Guests perfect for corporate happy hours 18-22 guests').windows).toEqual([]);
+  });
+  it('a dated one-off event is not a weekly window (California Wild Ales: 01 Dec Happy Hour 3:30pm-5:00pm)', () => {
+    expect(extractHappyHour('01 Dec Happy Hour 3:30pm-5:00pm with live music').windows).toEqual([]);
+  });
+});
