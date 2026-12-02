@@ -25,7 +25,7 @@ export function PrivacyNote({ onClose }: { onClose: () => void }) {
         <h3 className="font-semibold text-zinc-100 pt-1">Data sources</h3>
         <p>Map data © OpenStreetMap contributors, available under the Open Database License (ODbL). Some place details come from Overture Maps Foundation data (see overturemaps.org for its license and attribution). Prices also come from bars' own websites and menus and from people's reports.</p>
         <h3 className="font-semibold text-zinc-100 pt-1">Contact</h3>
-        <p>Corrections, removal requests or privacy questions: open an issue at <a className="underline" href="https://github.com/Gibstaapp/Gibstaapp/issues" target="_blank" rel="noopener noreferrer">github.com/Gibstaapp/Gibstaapp/issues</a>.</p>
+        <p>Corrections, removal requests or privacy questions: email <a className="underline" href="mailto:penjingtoncity@gmail.com">penjingtoncity@gmail.com</a>.</p>
       </div>
     </div>
   );
