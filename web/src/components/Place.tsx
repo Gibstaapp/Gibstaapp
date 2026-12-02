@@ -87,40 +87,59 @@ export function Chips<T extends string>({ accent, items, value, onChange }: { ac
   );
 }
 
-/** Small segmented control (Pickup | Delivery, List | Map | Compass, …). */
-export function Segmented<T extends string>({ items, value, onChange }: { items: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void }) {
+/** Segmented control (Pickup | Delivery, Compass | List | Map, ...). `block` stretches it across the screen: the page's main view switch. */
+export function Segmented<T extends string>({ items, value, onChange, block }: { items: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; block?: boolean }) {
   return (
-    <div className="flex rounded-lg overflow-hidden border border-zinc-700">
+    <div className={`flex rounded-xl overflow-hidden border border-zinc-700 ${block ? 'w-full' : ''}`}>
       {items.map(([id, label]) => (
-        <button key={id} onClick={() => onChange(id)} className={`px-3 py-1 ${value === id ? 'bg-zinc-200 text-black' : 'text-zinc-300'}`}>{label}</button>
+        <button key={id} onClick={() => onChange(id)} className={`${block ? 'flex-1' : ''} px-3 py-1.5 text-sm ${value === id ? 'bg-zinc-200 text-black font-semibold' : 'text-zinc-300'}`}>{label}</button>
       ))}
     </div>
   );
 }
 
+/** The one-line filter strip under the chips: pills that scroll sideways instead of wrapping into rows. */
+export function FilterRow({ children }: { children: ReactNode }) {
+  return <div className="flex items-center gap-2 overflow-x-auto px-4 pb-2 text-sm no-scrollbar [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]">{children}<span className="shrink-0 w-4" aria-hidden /></div>;
+}
+
+const PILL = 'shrink-0 h-8 inline-flex items-center rounded-full border px-2.5 text-[13px] whitespace-nowrap';
+
+/** An on/off filter as a pill (replaces the little checkboxes). */
+export function TogglePill({ accent = 'beer', value, onChange, children }: { accent?: Accent; value: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <button role="switch" aria-checked={value} onClick={() => onChange(!value)}
+      className={`${PILL} gap-1 ${value ? `${ACCENT[accent].chip} font-semibold` : 'border-zinc-700 text-zinc-300'}`}>
+      {value && <span aria-hidden>✓</span>}{children}
+    </button>
+  );
+}
+
+/** A choice among a few options as a pill with the phone's own picker inside (sort, distance, drink). */
+export function SelectPill<T extends string | number>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
+  const text = options.find(([v]) => v === value)?.[1] ?? '';
+  return (
+    <label className={`${PILL} relative gap-1 border-zinc-700 text-zinc-100`}>
+      {text}<span aria-hidden className="text-zinc-400 text-xs">▾</span>
+      <select aria-label={label} value={value} onChange={(e) => { const o = options.find(([v]) => String(v) === e.target.value); if (o) onChange(o[0]); }}
+        className="absolute inset-0 w-full h-full opacity-0 text-base">
+        {options.map(([v, l]) => <option key={String(v)} value={v}>{l}</option>)}
+      </select>
+    </label>
+  );
+}
+
 /** Distance filter. `choices` are [miles, label] in the region's units (see distanceChoices); the value is always miles. */
 export function MilesSelect({ value, choices, onChange }: { value: number; choices: [number, string][]; onChange: (n: number) => void }) {
-  return (
-    <select value={value} onChange={(e) => onChange(Number(e.target.value))} className="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1">
-      {choices.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
-    </select>
-  );
+  return <SelectPill label="Distance" value={value} options={choices} onChange={onChange} />;
 }
 
-export function OpenNowToggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex items-center gap-1 text-zinc-300">
-      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> Open now
-    </label>
-  );
+export function OpenNowToggle({ value, onChange, accent }: { value: boolean; onChange: (v: boolean) => void; accent?: Accent }) {
+  return <TogglePill accent={accent} value={value} onChange={onChange}>Open now</TogglePill>;
 }
 
-export function PricedToggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex items-center gap-1 text-zinc-300">
-      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> With prices
-    </label>
-  );
+export function PricedToggle({ value, onChange, accent }: { value: boolean; onChange: (v: boolean) => void; accent?: Accent }) {
+  return <TogglePill accent={accent} value={value} onChange={onChange}>With prices</TogglePill>;
 }
 
 export type PlaceView = 'list' | 'map' | 'compass';

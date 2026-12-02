@@ -11,7 +11,7 @@ import { haversine } from '../geo.ts';
 import Compass, { type CompassTarget } from '../compass/Compass.tsx';
 import { directionsUrl, useLocation } from '../compass/sensors.ts';
 import RefreshBar from '../components/RefreshBar.tsx';
-import { ACCENT, CardLink, Chips, EmptyState, LoadBar, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, BEER_VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
+import { ACCENT, CardLink, Chips, EmptyState, FilterRow, LoadBar, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, SelectPill, BEER_VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
 
 const KINDS: readonly (readonly [BeerVenueKind | 'all', string])[] = [['all', 'All'], ['bar', '🍻 Bars'], ['brewery', '🏭 Breweries'], ['restaurant', '🍔 Restaurants'], ['store', '🏪 Stores']];
 const SORTS: readonly (readonly [BeerSort, string])[] = [['best', 'Best'], ['cheapest', 'Cheapest'], ['closest', 'Closest']];
@@ -254,15 +254,14 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
           <RefreshBar onRefreshed={load} statusFn={statusFn} refreshFn={refreshFn} accent="beer" />
         </div>
         <Chips accent="beer" items={KINDS} value={kind} onChange={setKind} />
-        <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-sm">
-          <Segmented items={SORTS} value={sort} onChange={setSort} />
+        <div className="px-4 pb-2"><Segmented block items={BEER_VIEWS} value={view} onChange={setView} /></div>
+        <FilterRow>
+          <OpenNowToggle accent="beer" value={openNow} onChange={setOpenNow} />
+          <PricedToggle accent="beer" value={withPrices} onChange={setWithPrices} />
+          <SelectPill label="Sort" value={sort} options={SORTS} onChange={setSort} />
           <MilesSelect value={maxMiles} choices={choices} onChange={setMaxMiles} />
-          <OpenNowToggle value={openNow} onChange={setOpenNow} />
-          <PricedToggle value={withPrices} onChange={setWithPrices} />
-          <Segmented items={DRINKS} value={drink} onChange={setDrink} />
-          <div className="flex-1" />
-          <Segmented items={BEER_VIEWS} value={view} onChange={setView} />
-        </div>
+          <SelectPill label="Drink" value={drink} options={DRINKS} onChange={setDrink} />
+        </FilterRow>
       </header>
 
       {!located && !error && <LoadBar accent="beer" label="Finding where you are…" />}
@@ -276,7 +275,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       )}
       {loadingNote && <LoadBar accent="beer" label={loadingNote} />}
       {lookup && <LoadBar accent="beer" label={`Looking up prices on the bars' websites… ${lookup.checked} of ${lookup.total} places checked. Places with prices come first.`} progress={lookup.total ? lookup.checked / lookup.total : undefined} />}
-      {showingAll && !hideNote && (
+      {showingAll && !hideNote && view !== 'map' && (
         <div className="mx-4 mt-3 flex items-start justify-between gap-3 rounded-xl bg-zinc-800 px-3 py-2 text-xs text-zinc-300">
           <span>Few prices are known around here yet, so other places are shown too (priced ones first). Saw a price? Tap a place, then "Report a price".</span>
           <button className="shrink-0 text-base leading-none text-zinc-400" aria-label="Dismiss" onClick={() => setHideNote(true)}>×</button>
