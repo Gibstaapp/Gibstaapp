@@ -40,7 +40,7 @@ describe('reading one site with nothing but fetch (what the Worker does)', () =>
     served.length = 0;
     const r = await readSite(venue(SITES[0]), fromFixtures);
     expect(r.prices.filter((p) => p.category !== 'food').length).toBeGreaterThanOrEqual(15);
-    expect(r.happyHours.length).toBeGreaterThanOrEqual(1);
+    expect(r.happyHours).toEqual([]); // "host a party or happy hour get-together at Earls? ... Open 1pm-12am" is a party-hire line and the opening hours, not a happy hour
     expect(served.length).toBeLessThanOrEqual(10);
   });
 

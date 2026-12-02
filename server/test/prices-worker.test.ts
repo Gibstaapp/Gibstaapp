@@ -82,7 +82,7 @@ describe('on-demand prices: reading a place for the first time', () => {
     const earls = body.venues[EARLS.id];
     expect(earls.status).toBe('ok');
     expect(beerPrices(earls).length).toBeGreaterThanOrEqual(15);
-    expect(earls.happyHours.length).toBeGreaterThanOrEqual(1);
+    expect(earls.happyHours).toEqual([]); // no real happy hour on Earl's pages (the old 1 PM - 12 AM "happy hour" was its opening hours)
     expect(earls.fetchedAt).toBe(NOW);
     expect(earls.needsBrowser).toBe(false);
     expect(earls.prices[0].venueId).toBe(EARLS.id);

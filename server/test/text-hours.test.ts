@@ -58,10 +58,24 @@ describe('split shifts and times no day owns (Mountainside Bar & Grill showed 7-
     expect(extractTextHours('HOURS Monday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Tuesday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Wednesday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Thursday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Friday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Saturday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Sunday 7:00 AM–10:00 AM 4:00 PM–10:00 PM'))
       .toBe('Mo 07:00-10:00,16:00-22:00; Tu 07:00-10:00,16:00-22:00; We 07:00-10:00,16:00-22:00; Th 07:00-10:00,16:00-22:00; Fr 07:00-10:00,16:00-22:00; Sa 07:00-10:00,16:00-22:00; Su 07:00-10:00,16:00-22:00');
   });
-  it('"Open Today" has times but no day: the block is not used (the real page)', () => {
-    expect(extractTextHours('HOURS Open Today 7:00 AM–10:00 AM 4:00 PM–10:00 PM Thursday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Friday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Saturday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Sunday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Monday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Tuesday 7:00 AM–10:00 AM 4:00 PM–10:00 PM')).toBeNull();
+  it('"Open Today" with six other days is read (see the "Today" tests below)', () => {
+    expect(extractTextHours('HOURS Open Today 7:00 AM–10:00 AM 4:00 PM–10:00 PM Thursday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Friday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Saturday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Sunday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Monday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Tuesday 7:00 AM–10:00 AM 4:00 PM–10:00 PM')).not.toBeNull();
   });
   it('a dangling second range with no way to place it rejects the block', () => {
     expect(extractTextHours('Hours Mon-Fri 11am-10pm and some other text 4pm-8pm Sat-Sun 9am-11pm')).toBeNull();
+  });
+});
+
+describe('"Today" instead of one day name (Mammoth: Mountainside Bar & Grill, Yodler)', () => {
+  it('Open Today + six other days: Today is the seventh day, split shifts kept', () => {
+    const t = 'HOURS Open Today 7:00 AM–10:00 AM 4:00 PM–10:00 PM Thursday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Friday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Saturday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Sunday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Monday 7:00 AM–10:00 AM 4:00 PM–10:00 PM Tuesday 7:00 AM–10:00 AM 4:00 PM–10:00 PM ADDRESS';
+    expect(extractTextHours(t)).toBe('Mo 07:00-10:00,16:00-22:00; Tu 07:00-10:00,16:00-22:00; We 07:00-10:00,16:00-22:00; Th 07:00-10:00,16:00-22:00; Fr 07:00-10:00,16:00-22:00; Sa 07:00-10:00,16:00-22:00; Su 07:00-10:00,16:00-22:00');
+  });
+  it('Closed Today + six other days: Today is the closed one', () => {
+    const t = 'HOURS Closed Today Thursday 11:00 AM–5:00 PM Friday 11:00 AM–5:00 PM Saturday 11:00 AM–5:00 PM Sunday 11:00 AM–5:00 PM Monday Closed Tuesday Closed ADDRESS Yodler';
+    expect(extractTextHours(t)).toBe('Th 11:00-17:00; Fr 11:00-17:00; Sa 11:00-17:00; Su 11:00-17:00');
+  });
+  it('Today with fewer than six other days stays unsafe (no guessing)', () => {
+    expect(extractTextHours('HOURS Open Today 7:00 AM–10:00 AM Thursday 7:00 AM–10:00 AM Friday 7:00 AM–10:00 AM')).toBeNull();
   });
 });

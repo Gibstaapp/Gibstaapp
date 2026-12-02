@@ -917,23 +917,6 @@
  ],
  "happyHours": [
   {
-   "venueId": "osm:node/9001",
-   "days": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    6
-   ],
-   "start": "13:00",
-   "end": "00:00",
-   "text": "Rotating Microbrew $6 SUnday Purple Gecko $6 Kill the Keg $4 Contact Us INTERESTED IN HOSTING A PARTY, CELEBRATION, OR HAPPY HOUR GET-TOGETHER AT EARLS? 206.525.4493 • University Way NE Seattle, WA 98105 • Open Everyday 12P-12A *(currently 1pm-12am due to Covid restrictions) Welc",
-   "source": "website",
-   "sourceUrl": "https://www.earlsontheave.com/"
-  },
-  {
    "venueId": "osm:node/9003",
    "days": [
     4
