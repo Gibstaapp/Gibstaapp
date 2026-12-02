@@ -471,3 +471,18 @@ describe('days written in ways we missed (found by the audit)', () => {
   it('the repeat of a window without days is dropped (Hennessey\'s)', () => expect(days('Wednesday Hump Day Happy Hour Wednesday Hump Happy Hour | 4–7 PM with 23 oz Coors Light drafts')).toEqual(['3']));
   it('"Happy Hour! Live music Friday 9pm-1am" is still an event, not a happy hour', () => expect(days('Happy Hour! Live music Friday 9pm-1am')).toEqual([]));
 });
+
+describe('a discount amount is never a beer price (audit of live data, 2 Dec 2026)', () => {
+  it.each([
+    'Draft Beer $2 off draft beer 7',
+    'Specials $2 off select pints from 3pm-5pm!',
+    'Draft Beer $2 OFF Well Drinks',
+    'Draft Beer $2 off All 1 Liter Steins',
+  ])('%s', (t) => {
+    expect(parsePrices(t, true).filter((p) => p.price === 2)).toEqual([]);
+    expect(parsePrices(t, false).filter((p) => p.price === 2)).toEqual([]);
+  });
+  it('a real price next to an offer still counts', () => {
+    expect(parsePrices('Draft Beer $5', false).map((p) => p.price)).toContain(5);
+  });
+});

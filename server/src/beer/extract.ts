@@ -154,6 +154,10 @@ export function parsePrices(text: string, happyHour: boolean): FoundPrice[] {
     const itemEnd = end >= 0 ? end : text.indexOf(item, at) + item.length;
     const ctxEnd = end >= 0 ? end + 12 : itemEnd + (/\$/.exec(text.slice(itemEnd, itemEnd + 12))?.index ?? 12);
     if (SKIP_WORD.test(item) || NOT_BEER_CONTEXT.test(text.slice(Math.max(0, at - 30), ctxEnd)) || /\$\s?\d+(?:\.\d{2})?\s*off/i.test(ctx.slice(20, 45))) return;
+    // "Draft Beer $2 off", "Specials $2 off select pints", "$2 OFF Well Drinks": the amount is a discount, not what a beer costs.
+    const near = text.slice(Math.max(0, at - 6), at + item.length + 30);
+    const offRe = new RegExp(String.raw`\$\s?${price.toString().replace('.', String.raw`\.`)}(?:\.0+)?\s*(?:off|discount)\b`, 'i');
+    if (offRe.test(near)) return;
     if (price < 1.5 || price > 15) return;
     const lead = text.slice(Math.max(0, at - 24), at);
     // Text right after the price (name-then-price) or right after the name ("$5 drafts"-style).
