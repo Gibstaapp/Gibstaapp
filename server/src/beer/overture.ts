@@ -117,6 +117,26 @@ export function mergeOverture(existing: BeerVenue[], places: Gated[]): { add: Be
 }
 
 /**
+ * The Overture places that belong in ONE map square and that this square's OpenStreetMap list does not already have (same rules as
+ * the daily data: gated, OpenStreetMap wins every tie, two Overture records for one place give one). Used when the PC stores a square
+ * for the Worker, so a place with no OpenStreetMap entry (most of a small resort town) is in the square from the start.
+ * A twin just across a square's edge is dropped when the list is shown (`withoutOvertureTwins`).
+ */
+export function overtureForSquare(inSquare: (lat: number, lng: number) => boolean, gated: Gated[], osm: BeerVenue[]): BeerVenue[] {
+  return mergeOverture(osm, gated.filter((g) => inSquare(g.lat, g.lng))).add;
+}
+
+/**
+ * A square that is re-read from OpenStreetMap keeps the Overture places it already had, unless OpenStreetMap lists them now
+ * (the fresh answer would otherwise wipe them out at the first refresh).
+ */
+export function withKeptOverture(fresh: BeerVenue[], old: BeerVenue[]): BeerVenue[] {
+  const kept = old.filter((v) => v.source === 'overture');
+  if (!kept.length) return fresh;
+  return [...fresh, ...mergeOverture(fresh, kept as unknown as Gated[]).add];
+}
+
+/**
  * Overture places are re-added on every rebuild of the data. A place already stored keeps what was learned about it since (opening
  * hours read from its own website, phone, city, address): the plain Overture record has none of those and would wipe them out.
  */

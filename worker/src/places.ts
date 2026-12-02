@@ -20,6 +20,7 @@
 import type { BeerVenue } from '../../shared/beer.ts';
 import { tileBounds, tileId } from '../../shared/tiles.ts';
 import { fetchOsmVenuesIn } from '../../server/src/beer/osm.ts';
+import { withKeptOverture } from '../../server/src/beer/overture.ts';
 import type { CacheLike, Env } from './index.ts';
 
 const HOUR = 3_600_000, DAY = 86_400_000;
@@ -176,6 +177,9 @@ export async function getPlaces(input: PlacesInput): Promise<PlacesResult> {
       if (!(await spend(env, dayKey, L.coldPerDay, at))) { await refund(env, ipKey); return { kind: 'capped' }; }
       let venues: BeerVenue[];
       try { venues = await fetchTile(tile); } catch (e) { await refund(env, ipKey); await refund(env, dayKey); throw e; }
+      // Overture places the PC stored in this square stay (a plain OpenStreetMap answer would erase them).
+      const old = await env.DB.prepare('SELECT json FROM places WHERE tile = ?1').bind(tile).first<{ json: string }>();
+      if (old) { try { venues = withKeptOverture(venues, JSON.parse(old.json) as BeerVenue[]); } catch { /* an unreadable old row is simply replaced */ } }
       const value: PlaceTile = { venues, fetchedAt: now };
       await env.DB.prepare('INSERT INTO places (tile, json, fetched_at, venue_count) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(tile) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at, venue_count = excluded.venue_count')
         .bind(tile, JSON.stringify(venues), now, venues.length).run();

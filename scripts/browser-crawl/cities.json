@@ -1,6 +1,9 @@
 {
   "_": "Cities the overnight seeding fills in (npm run seed:cities). Order = priority. radius = miles around the center. Add or remove freely; beer only (weed needs a verified tax rule per state first).",
   "cities": [
+    { "name": "Mammoth Lakes", "lat": 37.6485, "lng": -118.9721, "radius": 12 },
+    { "name": "Lake Tahoe", "lat": 38.9399, "lng": -119.9772, "radius": 12 },
+    { "name": "Palm Springs", "lat": 33.8303, "lng": -116.5453, "radius": 12 },
     { "name": "Seattle", "lat": 47.6062, "lng": -122.3321, "radius": 12 },
     { "name": "Portland", "lat": 45.5152, "lng": -122.6784, "radius": 12 },
     { "name": "Denver", "lat": 39.7392, "lng": -104.9903, "radius": 12 },

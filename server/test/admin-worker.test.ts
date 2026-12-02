@@ -577,7 +577,15 @@ describe('admin: storing map squares the PC fetched (seeding)', () => {
     const row = s.sqlite.prepare('SELECT json, venue_count FROM places WHERE tile = ?').get(T) as any;
     expect(row.venue_count).toBe(2);
     expect(JSON.parse(row.json)[0]).toEqual({ ...good(1), website: 'https://a.example' }); // "junk" is gone
-    expect(await (await s.call(`/admin/places-have?tiles=${T},1_1,not-a-tile`)).json()).toEqual({ have: { [T]: NOW } });
+    expect(await (await s.call(`/admin/places-have?tiles=${T},1_1,not-a-tile`)).json()).toEqual({ have: { [T]: NOW }, withOverture: [] });
+  });
+  it('says which stored squares already include Overture places (so seeding adds them once)', async () => {
+    const s = setup();
+    const o = good(5, { id: 'overture:abc', source: 'overture', website: 'https://o.example', websiteSource: 'overture' });
+    await s.call('/admin/places', { body: { tiles: { [T]: [good(1), o] } } });
+    const have = await (await s.call(`/admin/places-have?tiles=${T}`)).json() as any;
+    expect(have.withOverture).toEqual([T]);
+    expect(JSON.parse((s.sqlite.prepare('SELECT json FROM places WHERE tile = ?').get(T) as any).json)[1]).toMatchObject({ id: 'overture:abc', source: 'overture', websiteSource: 'overture' });
   });
   it('rejects a square where most places are unusable (a bad answer is not a quiet square) and keeps what it had', async () => {
     const s = setup();

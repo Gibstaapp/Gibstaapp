@@ -212,6 +212,18 @@ describe('places edge cache: stale and old squares', () => {
     expect(s.asked).toEqual([]);
   });
 
+  it('a refresh keeps the Overture places the PC stored in the square, and drops one OpenStreetMap lists now', async () => {
+    const s = setup();
+    const ov = (id: number, name: string): BeerVenue => ({ id: `overture:${id}`, name, kind: 'bar', lat: SD.lat, lng: SD.lng, source: 'overture' });
+    s.sqlite.prepare('INSERT INTO places (tile, json, fetched_at, venue_count) VALUES (?, ?, ?, ?)').run(A, JSON.stringify([venue(100, 'Old bar'), ov(1, 'Ski Tavern'), ov(2, 'Now Listed')]), NOW - 20 * DAY, 3);
+    s.setFetch(async () => [venue(100, 'Old bar'), venue(7, 'Now Listed')]);
+    await s.call(A); await s.settle();
+    const stored = JSON.parse(rows(s, 'places')[0].json) as BeerVenue[];
+    expect(stored.map((v) => v.name).sort()).toEqual(['Now Listed', 'Old bar', 'Ski Tavern']);
+    expect(stored.find((v) => v.name === 'Now Listed')!.source).toBe('osm');
+    expect(stored.find((v) => v.name === 'Ski Tavern')!.source).toBe('overture');
+  });
+
   it('a failed refresh keeps the old data', async () => {
     const s = setup();
     seed(s, A, NOW - 20 * DAY);
