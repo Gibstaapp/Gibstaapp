@@ -10,6 +10,7 @@ import { crawlVenueSites, deepCrawl } from './websites.ts';
 import { applyWebsiteHints, type HintsFile, type WebsiteHint } from './hints.ts';
 import { fillFromStored, keepKnown, mergeOverture, type Gated } from './overture.ts';
 import { inGreece } from '../hours.ts';
+import { confirmGone } from './osm-check.ts';
 
 /**
  * Beer data is location-based: wherever someone opens the beer tab, we load the places around
@@ -241,8 +242,10 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
         const before = beerRepo.venues().filter((v) => v.source === 'osm' && inArea(a, v));
         const gone = before.filter((v) => !ids.has(v.id));
         if (before.length && fresh.length >= before.length * 0.6 && gone.length) {
-          beerRepo.removeVenues(gone.map((v) => v.id));
-          log(tag)(`removed ${gone.length} places OpenStreetMap no longer lists (closed or gone)`);
+          // The answer missing a place does not mean it is gone (a mirror can drop ~5% of a busy area): OpenStreetMap itself must say so.
+          const confirmed = await confirmGone(gone.map((v) => v.id), { pauseMs: 150 });
+          if (confirmed.length) beerRepo.removeVenues(confirmed);
+          log(tag)(`${gone.length} places missing from the answer; removed ${confirmed.length} that OpenStreetMap itself says are closed or gone, kept ${gone.length - confirmed.length}`);
         }
         beerRepo.upsertVenues(fillFromStored(fresh, beerRepo.venues())); // the map's record, plus what we learned since (site hours, hinted website)
         a.fetchedAt = at();
