@@ -4,6 +4,7 @@ import { nearestAreaCode } from '../../../shared/here.ts';
 import { api } from '../api.ts';
 import { reportPosition } from '../here.ts';
 import { Logo } from '../components/Place.tsx';
+import { AgeAndPrivacy } from '../components/PrivacyNote.tsx';
 
 /** iPhones only hand out the compass from a tap, so it is asked for first, straight from the button. */
 async function askForCompass() {
@@ -63,6 +64,7 @@ export default function Welcome({ profile, onDone }: { profile: UserProfile; onD
       <button onClick={go} disabled={busy} className="w-full rounded-2xl bg-amber-500 text-black text-lg font-bold py-4 disabled:opacity-60">
         {busy ? 'Sniffing out your area…' : "Let's go 🧭"}
       </button>
+      <AgeAndPrivacy />
     </div>
   );
 }
