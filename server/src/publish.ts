@@ -6,6 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
+
+ * (Weed only: the PC job never publishes beer.json, its beer data is a stub next to the daily GitHub refresh.)
  * Push this PC's current data to the repo's `data` branch. The GitHub Pages build merges it in,
  * which matters for sources that block GitHub's servers (Dutchie). The branch only ever holds
  * one commit (force-pushed), so it doesn't bloat the repo.
@@ -29,7 +31,7 @@ export function publishData(): { ok: boolean; message: string } {
     execFileSync('git', ['worktree', 'add', '--detach', wt], { cwd: ROOT, stdio: 'pipe' });
     git('checkout', '--orphan', 'data-publish');
     git('rm', '-rf', '--quiet', '.');
-    const files = ['beer.json', 'meta.json', ...Object.values(WEED_FILES) as string[]].filter((f) => existsSync(join(out, f)));
+    const files = ['meta.json', ...Object.values(WEED_FILES) as string[]].filter((f) => existsSync(join(out, f)));
     for (const f of files) cpSync(join(out, f), join(wt, f));
     git('add', ...files);
     git('-c', 'user.name=Gibstaapp PC', '-c', 'user.email=gibstaapp-pc@users.noreply.github.com', 'commit', '--quiet', '-m', `PC data ${new Date().toISOString()}`);
