@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Popup, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, CircleMarker, Popup, Rectangle, useMap, useMapEvents } from 'react-leaflet';
 import { fmtDistance, type RankedVenue } from '@gib/shared';
+import { tileBounds } from '../../../shared/tiles.ts';
+import { listCachedTiles, STALE_MS } from '../areaCache.ts';
 import { haversine } from '../geo.ts';
 import { OpenBadge, openText } from './Place.tsx';
 import { money, venueOpen } from '../beerFormat.ts';
@@ -35,6 +37,10 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
   const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
   const here = center ?? searchedAt;
   const moved = haversine(here.lat, here.lng, searchedAt.lat, searchedAt.lng) > 0.5;
+  // Map squares saved on this phone (areas you have searched), shown as faint boxes so zooming out shows where you have already looked.
+  // Green = saved within a week; amber = older (still used at once, refreshed in the background).
+  const [saved, setSaved] = useState<{ id: string; ageMs: number; places: number }[]>([]);
+  useEffect(() => { let live = true; listCachedTiles().then((t) => { if (live) setSaved(t); }); return () => { live = false; }; }, [list]);
   const [detent, setDetent] = useState<Detent>('peek');
   const [flyTo, setFlyTo] = useState<{ lat: number; lng: number; n: number } | null>(null);
   const drag = useRef<number | null>(null);
@@ -79,6 +85,10 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
         <MapWatcher onMove={setCenter} />
         <FlyTo to={flyTo} />
         <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        {saved.map((t) => {
+          const b = tileBounds(t.id), fresh = t.ageMs < STALE_MS, c = fresh ? '#22c55e' : '#f59e0b';
+          return <Rectangle key={t.id} bounds={[[b.south, b.west], [b.north, b.east]]} interactive={false} pathOptions={{ color: c, weight: 1, opacity: 0.5, fillColor: c, fillOpacity: 0.07 }} />;
+        })}
         <CircleMarker center={[fix.lat, fix.lng]} radius={7} pathOptions={{ color: '#fff', fillColor: '#3b82f6', fillOpacity: 1 }}><Popup>You</Popup></CircleMarker>
         {list.map((r) => (
           <CircleMarker key={r.venue.id} center={[r.venue.lat, r.venue.lng]} radius={r.best ? 10 : 6}
@@ -104,7 +114,7 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
           <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-zinc-600" />
           <div className="flex items-center justify-between gap-2 text-sm">
             <span className="font-semibold text-zinc-100">{list.length} places <span className="font-normal text-zinc-400">· {priced} with a price</span></span>
-            <span className="text-[10px] text-zinc-500">© OpenStreetMap contributors</span>
+            <span className="text-[10px] text-zinc-500">{saved.length ? `${saved.length} saved squares · ` : ''}© OpenStreetMap contributors</span>
           </div>
         </div>
         {detent !== 'peek' && (

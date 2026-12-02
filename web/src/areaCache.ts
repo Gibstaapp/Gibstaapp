@@ -90,6 +90,21 @@ export async function loadCachedTiles(ids: string[], now = Date.now()): Promise<
   });
 }
 
+/** Which map squares are saved on this phone and how old each is (for the "saved areas" overlay on the map). Never throws. */
+export async function listCachedTiles(now = Date.now()): Promise<{ id: string; ageMs: number; places: number }[]> {
+  const db = await open();
+  if (!db) return [];
+  return new Promise((resolve) => {
+    try {
+      const req = db.transaction(TILES, 'readonly').objectStore(TILES).getAll();
+      req.onsuccess = () => resolve((req.result as CachedTile[])
+        .filter((t) => now - t.fetchedAt < MAX_AGE_MS && Array.isArray(t.venues))
+        .map((t) => ({ id: t.id, ageMs: now - t.fetchedAt, places: t.venues.length })));
+      req.onerror = () => resolve([]);
+    } catch { resolve([]); }
+  });
+}
+
 export async function saveCachedTiles(rows: CachedTile[]): Promise<void> {
   const db = await open();
   if (!db || !rows.length) return;
