@@ -108,12 +108,13 @@ function writeBeerTiles(b: BeerSnapshot): { count: number; maxBytes: number } {
   for (const p of b.prices) { const id = tileOf.get(p.venueId); if (id) slot(id).prices.push(p); }
   for (const h of b.happyHours) { const id = tileOf.get(h.venueId); if (id) slot(id).happyHours.push(h); }
   mkdirSync(resolve(outDir, TILE_DIR), { recursive: true });
-  const index: TileIndex<RefreshStatus> = { v: 1, builtAt: new Date().toISOString(), tiles: [], areas: circles, venues: b.venues.length, status: b.status };
+  const index: TileIndex<RefreshStatus> = { v: 1, builtAt: new Date().toISOString(), tiles: [], sizes: {}, areas: circles, venues: b.venues.length, status: b.status };
   let maxBytes = 0;
   for (const [id, t] of byTile) {
     index.tiles.push(id);
     const json = JSON.stringify(t);
     maxBytes = Math.max(maxBytes, json.length);
+    index.sizes![id] = Buffer.byteLength(json);
     writeFileSync(resolve(outDir, tileFile(id)), json);
   }
   writeFileSync(resolve(outDir, TILE_INDEX), JSON.stringify(index));
