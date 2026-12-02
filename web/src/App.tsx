@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { LoadGuard, lazyPage } from './components/LazyGuard.tsx';
 import { localRules, regionOf, type Region, type UserProfile } from '@gib/shared';
 import { useHere } from './here.ts';
+import LocationPrompt, { restoreManualPlace } from './components/LocationPrompt.tsx';
 import { RegionContext } from './region.ts';
 import { api, needsServerUrl, AuthError, STATIC } from './api.ts';
 import PasscodeScreen from './pages/PasscodeScreen.tsx';
@@ -65,6 +66,8 @@ export default function App() {
   // The website follows where you are; the PC version keeps to the saved ZIP (its server does the searching).
   const here = useHere(STATIC && !!profile?.onboarded);
   const region = STATIC && here ? localRules(here) : regionOf(profile?.homeZip);
+  const onboarded = !!profile?.onboarded;
+  useEffect(() => { if (STATIC && onboarded) restoreManualPlace(); }, [onboarded]);
 
   const loadProfile = useCallback(() => {
     setError(null);
@@ -105,6 +108,7 @@ export default function App() {
 
   return (
     <RegionContext.Provider value={region}>
+    {STATIC && <LocationPrompt here={here} />}
     <div className="min-h-full flex flex-col max-w-3xl mx-auto">
       <main className="flex-1 pb-20">
         <LoadGuard><Suspense fallback={<div className="p-8 text-center text-sm text-zinc-400">Loading…</div>}>
