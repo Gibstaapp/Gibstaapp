@@ -236,17 +236,6 @@
    "reportedAt": "NOW"
   },
   {
-   "id": "web:osm:node/9001:reg:Stella Rosa:2",
-   "venueId": "osm:node/9001",
-   "item": "Stella Rosa",
-   "price": 2,
-   "kind": "regular",
-   "source": "website",
-   "sourceUrl": "https://www.earlsontheave.com/happy-hour-university-district",
-   "snippet": "Stella Rosa $2 or 3/$5 WINE",
-   "reportedAt": "NOW"
-  },
-  {
    "id": "web:osm:node/9002:sp:Draft Beers:7:0",
    "venueId": "osm:node/9002",
    "item": "Draft Beers",
