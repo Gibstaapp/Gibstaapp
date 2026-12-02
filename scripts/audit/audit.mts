@@ -100,7 +100,7 @@ async function score() {
     rows[v.id] = { hours: r.openingHours, prices: r.prices.length, hh: r.happyHours.length };
     if (r.openingHours) {
       m.hoursFromSite++;
-      if (v.openingHours && !isEur(v) && v.lng < -115) { // Pacific places only (probe times are Pacific)
+      if (v.openingHours) { // both strings are read by the same function at the same instants, so any time zone compares fairly
         m.hoursChecked++;
         const a = probes.map((p) => openState(r.openingHours, p, v).isOpen), b = probes.map((p) => openState(v.openingHours, p, v).isOpen);
         const same = a.filter((x, k) => x === b[k]).length / probes.length;
@@ -127,6 +127,7 @@ async function score() {
   }
   const prevF = resolve(dir, 'last-score.json');
   const prev = existsSync(prevF) ? JSON.parse(readFileSync(prevF, 'utf8')) as { rows: typeof rows; m: typeof m } : null;
+  console.log('SCOPE: pages read by plain fetch only (readSite); PDF menus, JavaScript-built sites and the browser crawl are NOT covered here.');
   console.log(JSON.stringify(m));
   console.log(`hours from site ${m.hoursFromSite}/${m.places}; agree with OSM ${m.hoursAgree}/${m.hoursChecked}; prices ${m.priceCount} (bad snippet ${m.priceBadSnippet}, bad range ${m.priceBadRange}); happy hours ${m.hhCount} (suspect times ${m.hhBad}, days not stated ${m.hhNoDays})`);
   if (prev) {
