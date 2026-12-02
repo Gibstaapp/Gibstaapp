@@ -20,7 +20,8 @@
  * happy hour is checked and rebuilt field by field (so a mistake in the job can't put odd data in front of every phone).
  */
 import type { BeerPrice, BeerPriceKind, BeerVenue, HappyHour } from '../../shared/beer.ts';
-import type { Env } from './index.ts';
+import type { CacheLike, Env } from './index.ts';
+import { dropEdge } from './places.ts';
 import { READER_VERSION } from '../../server/src/beer/site-fetch.ts';
 import { takeLease } from './prices.ts';
 import { tileId } from '../../shared/tiles.ts';
@@ -317,6 +318,7 @@ export async function handleAdmin(req: Request, env: Env, url: URL, path: string
         if (list.length > 0 && clean.length < list.length * 0.8) { rejected++; continue; }
         await env.DB.prepare('INSERT INTO places (tile, json, fetched_at, venue_count) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(tile) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at, venue_count = excluded.venue_count')
           .bind(tile, JSON.stringify(clean), now, clean.length).run();
+        await dropEdge((globalThis as { caches?: { default?: CacheLike } }).caches?.default ?? null, tile);
         stored++; places += clean.length;
       }
       return json({ stored, rejected, places });

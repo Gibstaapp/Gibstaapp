@@ -40,7 +40,7 @@ export const PLACE_LIMITS = {
   /** One OpenStreetMap query: mirrors are started two seconds apart, each given 25 s. */
   overpassTimeoutMs: 25_000, overpassStaggerMs: 2000,
   /** How long the edge cache may keep a square (freshness is judged from the square's own fetchedAt, not from this). */
-  edgeCacheSeconds: 86_400,
+  edgeCacheSeconds: 3_600, // short: places the PC stores (/admin/places) reach other data centres only when their copy expires
 };
 
 export interface PlacesOptions {
@@ -90,6 +90,10 @@ async function readEdge(cache: CacheLike | null, tile: string): Promise<PlaceTil
     const v = (await hit.json()) as PlaceTile;
     return Array.isArray(v?.venues) && typeof v.fetchedAt === 'number' ? v : null;
   } catch { return null; }
+}
+/** Forget this data centre's copy of a square (the PC just stored a newer one). Other data centres drop theirs within `edgeCacheSeconds`. */
+export async function dropEdge(cache: CacheLike | null, tile: string): Promise<void> {
+  try { await cache?.delete(edgeKey(tile)); } catch { /* only a speed-up */ }
 }
 async function writeEdge(cache: CacheLike | null, tile: string, value: PlaceTile, seconds: number): Promise<void> {
   try { await cache?.put(edgeKey(tile), new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${seconds}` } })); } catch { /* the cache is only a speed-up */ }
