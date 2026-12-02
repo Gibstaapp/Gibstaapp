@@ -32,6 +32,8 @@ export default function DealsPage({ profile, onProfile, top }: { profile: UserPr
   const [view, setView] = useState<PlaceView>(() => (pref.get('gib.view') as PlaceView) || 'list');
   const [compassStore, setCompassStore] = useState<string | undefined>();
   const [items, setItems] = useState<PricedItem[] | null>(null);
+  // true when there are no shops at all for this place (so "nothing is open" would be untrue)
+  const [noShops, setNoShops] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [onePerStore, setOnePerStore] = useState(false);
 
@@ -50,7 +52,13 @@ export default function DealsPage({ profile, onProfile, top }: { profile: UserPr
       .then((s) => setOldSources(new Map(s.sources.filter((x) => sourceHealth(x) === 'stale').map((x) => [x.source, x.finishedAt]))))
       .catch(() => { /* the deals still show */ });
     api.items({ category, mode, maxMiles, search: search || undefined, openNow })
-      .then((r) => { if (mine === latestLoad.current) setItems(r); })
+      .then((r) => {
+        if (mine !== latestLoad.current) return;
+        setItems(r);
+        if (r.length === 0 && openNow && !search) {
+          api.items({ mode, maxMiles, openNow: false }).then((all) => { if (mine === latestLoad.current) setNoShops(all.length === 0); }).catch(() => {});
+        } else setNoShops(false);
+      })
       .catch((e) => { if (mine === latestLoad.current) setError(String(e.message ?? e)); });
   }, [category, mode, maxMiles, search, openNow, statusFn, profile.lat, profile.lng]);
 
@@ -103,9 +111,9 @@ export default function DealsPage({ profile, onProfile, top }: { profile: UserPr
       {error && <p className="m-4 p-3 rounded-lg bg-red-950 text-red-200 text-sm">{error}</p>}
       {!shown && !error && <p className="p-6 text-zinc-400">Loading deals…</p>}
       {shown && shown.length === 0 && (
-        <EmptyState accent="weed" openNow={openNow} onShowClosed={() => setOpenNow(false)}>
-          No {mode} results{openNow ? ' open right now' : ''} for this category{mode === 'pickup' ? ` within ${fmtDistance(maxMiles, region.units, 0)}` : ''}.
-          {openNow ? ' The deals will still be there in the morning.' : ' Try a wider distance or another category.'}
+        <EmptyState accent="weed" openNow={openNow && !noShops} onShowClosed={() => setOpenNow(false)}>
+          {noShops ? "We haven't loaded shops for this area yet. Prices appear once a refresh has run for it." : <>No {mode} results{openNow ? ' open right now' : ''} for this category{mode === 'pickup' ? ` within ${fmtDistance(maxMiles, region.units, 0)}` : ''}.
+          {openNow ? ' The deals will still be there in the morning.' : ' Try a wider distance or another category.'}</>}
         </EmptyState>
       )}
 
