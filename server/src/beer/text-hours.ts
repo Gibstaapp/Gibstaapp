@@ -5,7 +5,8 @@
  * Wrong hours are worse than none (a place shown open that is shut), so this is strict. It accepts a block only when:
  *  - it starts at a heading word (Hours, Opening hours, Open daily, We're open...),
  *  - it stops at the first happy-hour / kitchen / brunch / delivery word (those are other hours),
- *  - every entry is "days + a clear time range", with no day given two different times,
+ *  - every entry is "days + a clear time range" (a second range right after it is a split shift: "7-10am 4-10pm"), with no day given two different times,
+ *  - every time written in the block belongs to an entry (a time with no day, as in "Open Today 7am-10am", makes the block unsafe),
  *  - it covers at least 5 days, or 3 days plus the rest named as Closed.
  * Anything else gives null and the place keeps "hours unknown".
  */
@@ -19,6 +20,8 @@ const SEP = String.raw`\s*(?:-|–|—|to|through|thru)\s*`;
 const TIME_RE = String.raw`\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?`;
 // A day or a range of days ("Mon", "Mon-Fri", "Fri & Sat", "Sat, Sun") or "daily", then an optional colon/dash, then times or "closed".
 const DAYS_RE = String.raw`(?:(?:every\s*day|daily|7\s*days(?:\s*a\s*week)?)|${DAY_RE}(?:${SEP}${DAY_RE})?(?:\s*(?:&|and|,|/)\s*${DAY_RE}(?:${SEP}${DAY_RE})?)*)`;
+const CONTINUE = new RegExp(String.raw`^\s*(?:,|&|and|/)?\s*(${TIME_RE})${SEP}(${TIME_RE})`, 'i');
+const ANY_TIME = /\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)/i;
 const ENTRY = new RegExp(String.raw`(${DAYS_RE})\.?\s*[:\-–—·|]?\s*(?:(closed)|(${TIME_RE})${SEP}(${TIME_RE}|close|late))`, 'gi');
 const HEADING = /\b(?:opening\s+hours|hours\s+of\s+operation|business\s+hours|store\s+hours|hours|we(?:'|’)?re\s+open|open\s+daily|open\s+every\s*day|open\s+(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)\b/i;
 // Other kinds of hours: where one starts, the block ends (it is not the place's opening hours).
@@ -90,14 +93,27 @@ export function extractTextHours(text: string): string | null {
     const inline = /^open|^we(?:'|’)?re\s+open/i.test(h[0]);
     if (inline || /^(?:daily|every\s*day|mon|tue|wed|thu|fri|sat|sun)/i.test(h[0])) block = h[0].replace(/^(?:we(?:'|’)?re\s+)?open\s*/i, '') + ' ' + block;
     const per: (string | 'closed' | null)[] = Array(7).fill(null);
-    let bad = false, any = false, end = 0;
+    let bad = false, any = false, end = 0, from = 0;
     for (const m of block.matchAll(ENTRY)) {
+      if (m.index! < end) continue; // inside a split shift already read
+      // a time between entries that no entry owns ("Open Today 7am-10am Thursday ...") cannot be placed on a day
+      if (ANY_TIME.test(block.slice(from, m.index!))) { bad = true; break; }
       const days = daysOf(m[1]);
       if (!days) { bad = true; break; }
-      const val = m[2] ? 'closed' : range(m[3], m[4]);
+      let val = m[2] ? 'closed' : range(m[3], m[4]);
       if (!val) { bad = true; break; }
+      let stop = m.index! + m[0].length;
+      // a split shift: more ranges straight after ("7:00 AM-10:00 AM 4:00 PM-10:00 PM")
+      while (val !== 'closed') {
+        const more = CONTINUE.exec(block.slice(stop));
+        if (!more) break;
+        const r2 = range(more[1], more[2]);
+        if (!r2) { bad = true; break; }
+        val += ',' + r2; stop += more[0].length;
+      }
+      if (bad) break;
       for (const d of days) { if (per[d] && per[d] !== val) bad = true; per[d] = val; }
-      any = true; end = m.index! + m[0].length;
+      any = true; end = stop; from = stop;
     }
     if (bad || !any) continue;
     // a day named inside the block that no entry understood ("Saturday 1pm* - 2am") makes the whole block unsafe
