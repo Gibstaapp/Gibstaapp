@@ -1,0 +1,69 @@
+# Fills in towns people searched in the app, with no PC needed: asks the Worker which map squares phones searched that nobody
+# has filled in yet, loads their places (OpenStreetMap + Overture Maps), stores them in the Worker's database (so the next phone
+# nearby gets them at once), and, when it stored anything, reads those places' websites for prices and happy hours.
+# Needs the same two repository secrets as the Browser crawl workflow (REPORTS_URL, ADMIN_KEY); without them it does nothing.
+# Same job as `npm run seed:demand` + `npm run crawl:loop` on a PC. Both can run: a square is never filled twice at once
+# in a harmful way (storing is a replace, and the website reads are claimed per place for 45 minutes).
+name: Demand seeding
+
+on:
+  schedule:
+    - cron: '20 * * * *'   # hourly; the job ends in a minute when nothing was searched
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'Most map squares to fill in this run (1-60)'
+        default: '30'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demand-seed
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      REPORTS_URL: ${{ secrets.REPORTS_URL }}
+      ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+    steps:
+      - name: Check the secrets are set
+        id: ready
+        run: |
+          if [ -n "$REPORTS_URL" ] && [ -n "$ADMIN_KEY" ]; then echo "go=true" >> "$GITHUB_OUTPUT"
+          else echo "REPORTS_URL and/or ADMIN_KEY are not set: nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.go == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.go == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - name: Anything searched and not filled in yet?
+        id: wanted
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          n=$(curl -fsS -H "X-Admin-Key: $ADMIN_KEY" "$REPORTS_URL/admin/wanted-squares?limit=1" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).tiles.length))")
+          echo "squares wanted (at least): $n"
+          if [ "$n" -gt 0 ]; then echo "any=true" >> "$GITHUB_OUTPUT"; else echo "any=false" >> "$GITHUB_OUTPUT"; fi
+      - run: npm ci
+        if: steps.wanted.outputs.any == 'true'
+      - name: Install the Overture reader (DuckDB)
+        if: steps.wanted.outputs.any == 'true'
+        working-directory: scripts/overture-websites
+        run: npm ci
+      - name: Fill in the searched squares
+        id: seed
+        if: steps.wanted.outputs.any == 'true'
+        run: |
+          npx tsx scripts/browser-crawl/seed-demand.ts --limit "${{ github.event.inputs.limit || '30' }}" | tee seed.log
+          if grep -q "squares stored" seed.log; then echo "stored=true" >> "$GITHUB_OUTPUT"; else echo "stored=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Install the browser
+        if: steps.seed.outputs.stored == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Read the websites of the new places
+        if: steps.seed.outputs.stored == 'true'
+        run: npx tsx scripts/browser-crawl/run.ts --worker "$REPORTS_URL" --limit 150
