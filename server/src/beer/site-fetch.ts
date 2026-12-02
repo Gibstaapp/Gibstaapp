@@ -19,7 +19,7 @@ import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, si
  * read from an older version counts as stale: it is still served at once, and re-read in the background, so a parser fix reaches
  * places that were already read instead of waiting a week for their results to expire.
  */
-export const READER_VERSION = 4; // 4: plain-text opening hours; 3: happy-hour sections, cocktail and wine prices
+export const READER_VERSION = 5; // 5: split-shift hours, no day-less times; 4: plain-text opening hours; 3: happy-hour sections, cocktail and wine prices
 
 export type SiteStatus =
   | 'ok'           // read; `found` says whether it held anything
