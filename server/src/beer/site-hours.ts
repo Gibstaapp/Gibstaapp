@@ -32,7 +32,9 @@ function clock(raw: unknown): string | null {
 type Spans = string[][]; // per day, "HH:MM-HH:MM" spans
 
 function add(spans: Spans, day: number, open: string, close: string) {
-  if (open === close && open !== '00:00') return; // "11:00-11:00" says nothing
+  // "11:00-11:00" says nothing; "00:00-00:00" is how Squarespace and others print a CLOSED day (read as all day it made The Dandy
+  // and 5 Star look open on their closed days). A place that is really open 24 hours writes 00:00-23:59 or 00:00-24:00.
+  if (open === close) return;
   const span = `${open}-${close === '00:00' && open !== '00:00' ? '24:00' : close}`;
   if (!spans[day].includes(span)) spans[day].push(span);
 }

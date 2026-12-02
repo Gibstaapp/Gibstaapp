@@ -201,10 +201,33 @@ export function addressConflict(text: string, address?: string): boolean {
   return !(onStreet.some((m) => m[1] === mine[1]) || new Set(onStreet.map((m) => m[1])).size === 1);
 }
 
+/**
+ * Hours that can be real. A site's hours replace the map's, so values a template or a typo could have made are refused:
+ *  - a day open 22 hours or more ("00:00-23:59" every day is the placeholder some site builders print), or an overnight day that
+ *    closes between 5 and 11 AM ("Fr 13:00-08:00" is a typo). A bar that opens at 6 AM and closes at 2 AM is real (Silver Fox).
+ *  - fewer than 4 days written (the other days would show as closed: "Mo-We 11:00-23:00" for a place open all week).
+ * Found in the first published San Diego refresh (Keg N Bottle, Yard House, Fathom Bistro).
+ */
+export function plausibleHours(hours: string): boolean {
+  if (new Set(hours.match(/\b(?:Mo|Tu|We|Th|Fr|Sa|Su)\b/g) ?? []).size < 4) return false;
+  for (const m of hours.matchAll(/(\d\d):(\d\d)-(\d\d):(\d\d)/g)) {
+    const from = +m[1] * 60 + +m[2];
+    let to = +m[3] * 60 + +m[4];
+    const overnight = to <= from;
+    if (overnight) to += 1440;
+    if (to - from >= 22 * 60) return false;
+    if (overnight && to - 1440 >= 5 * 60 && to - 1440 <= 11 * 60) return false;
+    // closing at "12:00" after a morning start: sites write 12 for 12 AM, so it may be midnight (Tradewinds "Fr 08:00-12:00")
+    if (m[3] === '12' && m[4] === '00' && from < 12 * 60) return false;
+  }
+  return true;
+}
+
 /** The hours a page publishes: structured markup first, then a clearly written hours block. Nothing when the page is about another address. */
 export function pageHours(html: string, venue?: { address?: string }): string | null {
   const text = htmlToText(html);
   const got = extractSiteHours(html) ?? extractTextHours(text) ?? (venue?.address ? hoursNextToAddress(text, venue.address) : null);
+  if (got && !plausibleHours(got)) return null;
   if (got && venue && addressConflict(text, venue.address)) return null;
   return got;
 }

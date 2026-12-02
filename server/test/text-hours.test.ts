@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addressConflict, extractTextHours, hoursNextToAddress, pageHours } from '../src/beer/text-hours.ts';
+import { addressConflict, extractTextHours, hoursNextToAddress, pageHours, plausibleHours } from '../src/beer/text-hours.ts';
 
 // Real page text from live sites (Dec 1 2026): bars that print their hours as plain words.
 describe('plain-text hours blocks', () => {
@@ -246,5 +246,48 @@ describe('addressConflict: the same address spelled differently is not a conflic
   });
   it('another branch\'s address still conflicts (Uli\'s at Pike Place vs Rainier Ave)', () => {
     expect(addressConflict('Uli\'s Famous Sausage 843 Rainier Ave S', '1511 Pike Place, Seattle')).toBe(true);
+  });
+});
+
+describe('plausibleHours: values a template or typo could have made (first San Diego refresh, Dec 2)', () => {
+  it.each([
+    ['all-day placeholder (Keg N Bottle)', 'Mo 00:00-23:59; Tu 00:00-23:59; We 00:00-23:59; Th 00:00-23:59; Fr 00:00-23:59; Sa 00:00-23:59; Su 00:00-23:59', false],
+    ['three days only (Yard House)', 'Mo 11:00-23:00; Tu 11:00-23:00; We 11:00-23:00', false],
+    ['a 19-hour day (Fathom Bistro)', 'Tu 13:00-20:00; We 13:00-20:00; Th 13:00-20:00; Fr 13:00-08:00; Sa 10:00-08:00; Su 10:00-20:00', false],
+    ['a normal bar week', 'Mo 15:00-01:00; Tu 15:00-01:00; We 15:00-02:00; Th 15:00-02:00; Fr 12:00-02:00; Sa 12:00-02:00; Su 12:00-01:00', true],
+    ['a bakery', 'Mo 05:30-22:00; Tu 05:30-22:00; We 05:30-22:00; Th 05:30-22:00; Fr 05:30-22:00; Sa 06:00-22:00; Su 06:00-21:00', true],
+    ['closed Monday, six days', 'Tu 15:00-23:00; We 15:00-23:00; Th 15:00-23:00; Fr 15:00-24:00; Sa 15:00-24:00; Su 13:00-21:00', true],
+    ['a split shift', 'Mo 11:00-14:00,17:00-23:00; Tu 11:00-14:00,17:00-23:00; We 11:00-14:00,17:00-23:00; Th 11:00-14:00,17:00-23:00', true],
+  ])('%s', (_n, h, want) => { expect(plausibleHours(h)).toBe(want); });
+  it('pageHours refuses a markup placeholder', () => {
+    const ld = '<script type="application/ld+json">{"@type":"LocalBusiness","openingHours":["Mo-Su 00:00-23:59"]}</script>';
+    expect(pageHours(`<html>${ld}<body>Keg N Bottle</body></html>`)).toBeNull();
+  });
+});
+
+describe('plausibleHours: a close at exactly 12:00 is ambiguous (Tradewinds)', () => {
+  it('"08:00-12:00" is refused, "12:00-24:00" and "11:00-02:00" are fine', () => {
+    expect(plausibleHours('Mo 08:00-23:30; Tu 08:00-23:30; We 08:00-23:30; Th 08:00-23:30; Fr 08:00-12:00; Sa 08:00-12:00; Su 08:00-23:30')).toBe(false);
+    expect(plausibleHours('Mo 12:00-24:00; Tu 12:00-24:00; We 12:00-24:00; Th 12:00-24:00; Fr 11:00-02:00')).toBe(true);
+  });
+});
+
+describe('plausibleHours: early-opening bars are real (Silver Fox, Baba Yaga)', () => {
+  it('06:00-02:00 and 07:00-02:00 and 11:00-04:00 pass', () => {
+    expect(plausibleHours('Mo 06:00-02:00; Tu 06:00-02:00; We 06:00-02:00; Th 06:00-02:00; Fr 06:00-02:00; Sa 06:00-02:00; Su 06:00-02:00')).toBe(true);
+    expect(plausibleHours('Mo 07:00-02:00; Tu 07:00-02:00; We 07:00-02:00; Th 07:00-02:00; Fr 07:00-02:00')).toBe(true);
+    expect(plausibleHours('Mo 11:00-04:00; Tu 11:00-04:00; We 11:00-04:00; Th 11:00-04:00; Fr 11:00-04:00')).toBe(true);
+  });
+  it('a 22-hour day and an overnight close at 8 AM are refused', () => {
+    expect(plausibleHours('Mo 02:00-24:00; Tu 02:00-24:00; We 02:00-24:00; Th 02:00-24:00')).toBe(false);
+    expect(plausibleHours('Mo 13:00-08:00; Tu 13:00-08:00; We 13:00-08:00; Th 13:00-08:00')).toBe(false);
+  });
+});
+
+describe('site markup: "00:00-00:00" is a closed day, not open all day (The Dandy, 5 Star)', () => {
+  it('leaves Monday and Sunday out', () => {
+    const ld = (v: string) => `<script type="application/ld+json">{"@type":"LocalBusiness","openingHours":"${v}"}</script>`;
+    const t = extractSiteHours(ld('Mo 00:00-00:00, Tu 16:00-20:00, We 16:00-20:00, Th 16:00-21:00, Fr 16:00-21:00, Sa 16:00-21:00, Su 00:00-00:00'));
+    expect(t).toBe('Tu 16:00-20:00; We 16:00-20:00; Th 16:00-21:00; Fr 16:00-21:00; Sa 16:00-21:00');
   });
 });
