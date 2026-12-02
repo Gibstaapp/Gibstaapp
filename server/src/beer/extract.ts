@@ -345,14 +345,17 @@ export function extractHappyHour(pageText: string, opts: { openTime?: string } =
       let rest = after.slice(tr.endsAt);
       for (let k = 0; k < 3; k++) {
         const nx = new RegExp(String.raw`^[\s,;.&|•·-]*((?:${DAY}[\s,&/-]*(?:(?:to|thru|through|and)\s+)?){1,4})(?:from\s+)?`, 'i').exec(rest);
-        if (!nx) break;
-        const r2 = timeRangeAt(rest.slice(nx[0].length));
+        // "every day open to 5pm and from 8pm until close": a second time with no day of its own keeps the first one's days.
+        const same = nx ? null : /^\s*(?:,|;|and|&)\s+(?:again\s+)?(?:from\s+)?/i.exec(rest);
+        if (!nx && !same) break;
+        const lead = (nx ?? same)![0].length;
+        const r2 = timeRangeAt(rest.slice(lead));
         if (!r2 || r2.from > 1) break;
-        const d2 = parseDays(nx[1]);
+        const d2 = nx ? parseDays(nx[1]) : days;
         if (d2?.length && !windows.some((w) => w.start === r2.start && w.end === r2.end && w.days.join() === d2.join())) {
           windows.push({ start: r2.start, end: r2.end, days: d2, text: squish(chunk) });
         }
-        rest = rest.slice(nx[0].length + r2.endsAt);
+        rest = rest.slice(lead + r2.endsAt);
       }
     }
     // Prices after a heading that says they are not special ("ALL DAY - EVERYDAY  PBR $5.50 ...", "Regular prices") are not happy-hour prices

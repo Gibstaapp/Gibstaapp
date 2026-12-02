@@ -507,3 +507,10 @@ describe('"DAYS time" pairs that follow the first one are windows too (Here Toda
     expect(w.length).toBe(1);
   });
 });
+
+describe('a second time with no day of its own keeps the first one\'s days (Camp West)', () => {
+  it('"every day open to 5pm and from 8pm until close" is two daily windows', () => {
+    const w = extractHappyHour('Camp West runs the best happy hour every day – open to 5pm and from 8pm until close . That’s $2 off all food items', { openTime: '12:00' }).windows;
+    expect(w.map((x) => [x.start, x.end, x.days.length])).toEqual([['12:00', '17:00', 7], ['20:00', '02:00', 7]]);
+  });
+});
