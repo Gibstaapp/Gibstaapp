@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Store } from '@gib/shared';
 import { checkIn, earnedBadges, placeBadge, visitsToNext, type VisitLog } from '@gib/shared';
-import { extractHappyHour, extractSpecials, parseEuroPrices, parseFoodPrices, parseMenuSections, parsePrices } from '../src/beer/extract.ts';
+import { extractHappyHour, extractSpecials, parseEuroPrices, parseFoodPrices, parseMenuSections, parsePrices, parseTimeRange } from '../src/beer/extract.ts';
 import { mergeResults, parseGrams } from '../src/normalize.ts';
 import { menuHostLinks, siteLinks } from '../src/beer/websites.ts';
 import { repairPackWeight } from '../src/sanitize.ts';
@@ -414,5 +414,20 @@ describe('happy-hour false positives and day forms found by the 40-row audit', (
   });
   it('a dated one-off event is not a weekly window (California Wild Ales: 01 Dec Happy Hour 3:30pm-5:00pm)', () => {
     expect(extractHappyHour('01 Dec Happy Hour 3:30pm-5:00pm with live music').windows).toEqual([]);
+  });
+});
+
+describe('times written with a single letter ("4p-6p")', () => {
+  it('reads Understory Bar\'s happy hour (4p-6p weekdays)', () => {
+    const r = extractHappyHour("DEL MARTIAN HAPPY HOUR 50% Off Cocktails Mon – Fri 4p-6p Late Night | Fri & Sat 10p-12a OLD OAK Old Fashioned WINES $3 OFF Chardonnay BEERS $3 OFF Follow");
+    expect(r.windows[0]).toMatchObject({ start: '16:00', end: '18:00', days: [1, 2, 3, 4, 5] });
+  });
+  it('parseTimeRange: 4p-6p, 10p-12a, 4:30p-6:30p', () => {
+    expect(parseTimeRange('Happy Hour 4p-6p')).toEqual({ start: '16:00', end: '18:00' });
+    expect(parseTimeRange('4:30p-6:30p')).toEqual({ start: '16:30', end: '18:30' });
+  });
+  it('does not read words as am/pm (an "a" or "p" that starts a word)', () => {
+    expect(parseTimeRange('Open 5 and 7 to pay')).toBeNull();
+    expect(parseTimeRange('2 pints - 4 pints')).toBeNull();
   });
 });

@@ -63,7 +63,8 @@ export function parseTimeRange(text: string): { start: string; end: string } | n
 
 /** parseTimeRange, plus where in the text the range ends (so days can be read from before it only). */
 function timeRangeAt(text: string): { start: string; end: string; endsAt: number; from: number } | null {
-  const re = /(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*(?:-|–|—|to|until|til|'til|till)\s*(?:(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?|(close|closing))/i;
+  // "4p-6p" and "10p-12a": a single letter counts as am/pm (when no letter follows it).
+  const re = /(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|[ap](?![a-z]))?\s*(?:-|–|—|to|until|til|'til|till)\s*(?:(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|[ap](?![a-z]))?|(close|closing))/i;
   const m = re.exec(text);
   if (!m) return null;
   const endAp = m[6];
