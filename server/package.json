@@ -14,7 +14,8 @@
     "beer:athens": "tsx src/cli-beer.ts --region europe",
     "beer:sandiego": "tsx src/cli-beer.ts --region us",
     "beer:newyork": "tsx src/cli-beer.ts --region nyc",
-    "publish-data": "tsx src/publish.ts"
+    "publish-data": "tsx src/publish.ts",
+    "pc-daily": "tsx src/pc-daily.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.2",
