@@ -103,3 +103,13 @@ Two developers each work with their own Claude Code on this repo. Use a branch +
 - **Weedmaps menus** page with `limit` + `offset` (`menuQuery` in `sources/weedmaps.ts`); the old `page` + `page_size` answers HTTP 406 since Nov 2026. An empty 406 also means it has stopped answering this computer after many requests: don't retry in a loop or work around it. The adapter stops asking for menus at the first refusal (`isRefusal`).
 - **Jane specials** of unknown types (`bulk_pricing`, brand...) cover only the products their title names (category words, the store's brands); one whose products can't be told is skipped, never applied to the whole menu.
 - Don't commit anything under `server/data/`, `tools/`, APKs or logs.
+
+## Working well: leave alone, or change carefully (added 2 Dec 2026, v1.2)
+- **Night window** (`alcoholOpenState`, `server/src/beer/alcohol-hours.ts`): no-sale hours also close places with unknown hours. Tests: `alcohol-hours.test.ts`. Don't loosen without checking "Open now" at 2:45 AM in San Diego.
+- **Not beer** (`not-beer.ts`): audit of live data found 0 false rejections. Add words; don't remove. Check any change against real prices (`isNotBeer` over `data/beer.json`).
+- **"$N off" is a discount** (`parsePrices`, `offRe` in `extract.ts`). Keep.
+- **Hours parsing** (`text-hours.ts`, `site-hours.ts`) and **happy-hour days** (`parseDays`): fixed from real pages; run `npm run audit` before and after edits.
+- **Compass** (`web/src/compass/`): works, don't touch.
+- **Loading bar** (`loadProgress.ts`): weighted parts, no jumps; keep monotonic.
+- **Pushing:** gate on `npm test` exit status, never a grep. Golden fixtures (`sites.expected.json`) change only for deliberate fixes.
+- **Versions:** tag each major merge v1.2, v1.3... (revert with `git checkout vX`).
