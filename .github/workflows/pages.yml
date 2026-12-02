@@ -11,6 +11,8 @@
 #     Athens (beer, euros)            05:00 UTC = 7-8 AM in Athens
 #     New York (weed + beer, dollars) 12:00 UTC = 7-8 AM in New York
 #     San Diego (weed + beer, dollars) 13:00 UTC = 5-6 AM in San Diego
+#     Los Angeles / San Francisco / Seattle / Mammoth (weed only) 15:00 / 17:00 / 18:00 / 19:00 UTC = 7-11 AM Pacific
+#   (spaced two hours apart: only one run can wait in the queue, a third would replace the second)
 # - On every push to main the tests run first; a failing test stops the deploy.
 # - A source that fails keeps its last good data.
 name: Website
@@ -20,6 +22,10 @@ on:
     - cron: '0 13 * * *'   # 13:00 UTC = 5-6 AM in San Diego: San Diego refresh (weed + beer)
     - cron: '0 12 * * *'   # 12:00 UTC = 7-8 AM in New York: New York refresh (weed + beer)
     - cron: '0 5 * * *'    # 05:00 UTC = 7-8 AM in Athens: Athens beer refresh (euros)
+    - cron: '0 15 * * *'   # 15:00 UTC = 7-8 AM Pacific: Los Angeles weed
+    - cron: '0 17 * * *'   # 17:00 UTC = 9-10 AM Pacific: San Francisco weed
+    - cron: '0 18 * * *'   # 18:00 UTC = 10-11 AM Pacific: Seattle weed
+    - cron: '0 19 * * *'   # 19:00 UTC = 11 AM-12 PM Pacific: Mammoth weed
     - cron: '20 * * * *'   # hourly: quick merge of the PC's latest data (no scraping)
   push:
     branches: [main]
@@ -96,13 +102,13 @@ jobs:
             echo "refresh=newyork" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "0 13 * * *" ] || { [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "san-diego" ]; }; then
             echo "refresh=sandiego" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "los-angeles" ]; then
+          elif [ "${{ github.event.schedule }}" = "0 15 * * *" ] || { [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "los-angeles" ]; }; then
             echo "refresh=losangeles" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "san-francisco" ]; then
+          elif [ "${{ github.event.schedule }}" = "0 17 * * *" ] || { [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "san-francisco" ]; }; then
             echo "refresh=sanfrancisco" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "seattle" ]; then
+          elif [ "${{ github.event.schedule }}" = "0 18 * * *" ] || { [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "seattle" ]; }; then
             echo "refresh=seattle" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "mammoth" ]; then
+          elif [ "${{ github.event.schedule }}" = "0 19 * * *" ] || { [ "${{ github.event.inputs.refresh }}" = "true" ] && [ "${{ github.event.inputs.city }}" = "mammoth" ]; }; then
             echo "refresh=mammoth" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.inputs.refresh }}" = "true" ]; then
             echo "refresh=true" >> "$GITHUB_OUTPUT"
