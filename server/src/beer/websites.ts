@@ -3,7 +3,7 @@ import { htmlToText } from './extract.ts';
 import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
 import { anyTraceOfVenue, looksLikeVenue } from './hints.ts';
-import { addressKey, addressOnPage, pageAddressKeys, pageHours } from './text-hours.ts';
+import { addressKey, addressOnPage, pageAddressKeys, pageHours, structuredAddressProves } from './text-hours.ts';
 /**
  * Of a site's pages that give hours, the one that is about THIS place: it prints the place's own address and no other (a branch's own
  * page on a multi-location site), else the first that gives hours. North Park Beer Co's home page names three locations; its location
@@ -23,7 +23,7 @@ export function pickHoursPage<T extends [string, string, ...unknown[]]>(pages: T
  * Removes the refused hours from `hours` in place (and notes them in `rejected`); returns how many went.
  * `pageText` is the text of the page each place's hours came from.
  */
-export function dropSharedHours(venues: { id: string; website?: string; address?: string }[], hours: Record<string, string>, pageText: Map<string, string>, rejected: Record<string, string> = {}): number {
+export function dropSharedHours(venues: { id: string; website?: string; address?: string }[], hours: Record<string, string>, pageText: Map<string, string>, rejected: Record<string, string> = {}, proven: Set<string> = new Set()): number {
   const page = (u?: string) => { try { if (!u) return ''; const x = new URL(u); return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, ''); } catch { return ''; } };
   const groups = new Map<string, { id: string; address?: string }[]>();
   for (const v of venues) {
@@ -36,6 +36,7 @@ export function dropSharedHours(venues: { id: string; website?: string; address?
     const known = group.filter((v) => v.address);
     if (new Set(known.map((v) => addressKey(v.address))).size < 2) continue;
     for (const v of group) {
+      if (proven.has(v.id)) continue; // structured data names this place's own address beside its hours
       const text = pageText.get(v.id) ?? '';
       const own = !!v.address && addressOnPage(text, v.address);
       const sister = known.some((s) => s.id !== v.id && addressKey(s.address) !== addressKey(v.address) && addressOnPage(text, s.address));
@@ -173,6 +174,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   // Sites we skip on purpose count as read (nothing found), so stale prices from them are cleared.
   const readIds: string[] = venues.filter((v) => v.website && !targets.includes(v)).map((v) => v.id);
   const closedIds: string[] = [];
+  const ldProof = new Set<string>(); // the hours page's structured data names this place's own address beside its hours
   const hoursText = new Map<string, string>(); // the text of the page each place's hours came from
   const rejectedHours: Record<string, string> = {}; // site hours found and refused (shared by several places): any copy stored earlier must go
   const now = new Date().toISOString();
@@ -197,7 +199,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         for (const u of more) { const h = await get(u); if (h) shop.push([u, h]); }
         const storePage = pickHoursPage(shop, v);
         const storeHours = storePage ? pageHours(storePage[1], v) : null;
-        if (storeHours) { hours[v.id] = storeHours; hoursText.set(v.id, htmlToText(storePage![1]).slice(0, 200_000)); }
+        if (storeHours) { hours[v.id] = storeHours; hoursText.set(v.id, htmlToText(storePage![1]).slice(0, 200_000)); if (structuredAddressProves(storePage![1], v.address)) ldProof.add(v.id); }
         continue;
       }
       let home = await get(v.website!);
@@ -290,7 +292,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       const read = readDocs(v, docs, { eur, deep, now });
       const hoursPage = pickHoursPage(pages, v);
       const siteHours = hoursPage ? pageHours(hoursPage[1], v) : null;
-      if (siteHours) { hours[v.id] = siteHours; hoursText.set(v.id, htmlToText(hoursPage![1]).slice(0, 200_000)); }
+      if (siteHours) { hours[v.id] = siteHours; hoursText.set(v.id, htmlToText(hoursPage![1]).slice(0, 200_000)); if (structuredAddressProves(hoursPage![1], v.address)) ldProof.add(v.id); }
       prices.push(...read.prices);
       happyHours.push(...read.happyHours);
       foodFound += read.foodFound;
@@ -307,11 +309,11 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
     await ocr?.close();
     await renderer.close();
   }
-  const sharedDropped = dropSharedHours(targets, hours, hoursText, rejectedHours);
+  const sharedDropped = dropSharedHours(targets, hours, hoursText, rejectedHours, ldProof);
   if (sharedDropped) log(`${sharedDropped} site hours dropped: one site serves several places with the same hours and its page doesn't print this place's address`);
   // Proof kept with the hours: the page they came from prints this place's own address and no other (see withoutUnprovenSharedHours).
   const addrOk: Record<string, boolean> = {};
-  for (const v of targets) { const t = hoursText.get(v.id); if (hours[v.id] && t && addressOnPage(t, v.address) && pageAddressKeys(t).size <= 1) addrOk[v.id] = true; }
+  for (const v of targets) { const t = hoursText.get(v.id); if (hours[v.id] && ((t && addressOnPage(t, v.address) && pageAddressKeys(t).size <= 1) || ldProof.has(v.id))) addrOk[v.id] = true; }
   const beerCount = prices.filter(isBeerPrice).length;
   log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}, ${unreachable} didn't answer`);
   const turnedAway = targets.filter((v) => refused.has(v.website!));

@@ -428,3 +428,23 @@ describe('export check groups by host (Duck Foot: own page + home page, both pri
     expect(r.dropped).toBe(1);
   });
 });
+
+import { structuredAddressProves } from '../src/beer/text-hours.ts';
+describe('structured data proof (Applebee\'s location pages)', () => {
+  const ld = (street: string, withHours = true) => `<html><script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Restaurant', name: "Applebee's", address: { '@type': 'PostalAddress', streetAddress: street }, ...(withHours ? { openingHoursSpecification: [{ dayOfWeek: 'Monday', opens: '11:00', closes: '23:00' }] } : {}) })}</script><body>Nearby: 107 Fletcher Parkway, 3030 Plaza Bonita Road</body></html>`;
+  it('proves a page whose markup names the venue\'s own address beside its hours', () => {
+    expect(structuredAddressProves(ld('9480 East Mira Mesa Blvd. '), '9480 Mira Mesa Boulevard, San Diego')).toBe(true);
+  });
+  it('does not prove another address, or an address without hours', () => {
+    expect(structuredAddressProves(ld('3030 Plaza Bonita Road'), '9480 Mira Mesa Boulevard')).toBe(false);
+    expect(structuredAddressProves(ld('9480 East Mira Mesa Blvd.', false), '9480 Mira Mesa Boulevard')).toBe(false);
+    expect(structuredAddressProves('<html>no markup</html>', '9480 Mira Mesa Boulevard')).toBe(false);
+  });
+  it('dropSharedHours keeps a place proven by markup although its text lists sisters', () => {
+    const week = 'Mo 11:00-23:00; Tu 11:00-23:00; We 11:00-23:00; Th 11:00-23:00; Fr 11:00-24:00';
+    const hours = { a: week, b: week };
+    const both = 'Mira Mesa 9480 East Mira Mesa Blvd. Nearby 107 Fletcher Parkway';
+    const venues = [{ id: 'a', address: '9480 Mira Mesa Boulevard', website: 'https://r.applebees.com' }, { id: 'b', address: '107 Fletcher Parkway', website: 'https://r.applebees.com' }];
+    expect(dropSharedHours(venues, hours, new Map([['a', both], ['b', both]]), {}, new Set(['a']))).toBe(1);
+  });
+});

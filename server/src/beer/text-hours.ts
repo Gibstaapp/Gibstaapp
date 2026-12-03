@@ -297,3 +297,26 @@ export function withoutUnprovenSharedHours<T extends { id: string; website?: str
   }
   return { venues: venues.map((v) => { if (!drop.has(v.id)) return v; const { openingHours: _h, hoursFrom: _f, hoursAddrOk: _a, mapHours, ...rest } = v; return (mapHours ? { ...rest, openingHours: mapHours } : rest) as T; }), dropped: drop.size };
 }
+
+/**
+ * Structured data proof: the page's JSON-LD names a street address that is this place's own, in the same record as its opening hours
+ * (Applebee's location pages: their text also lists nearby restaurants, but the markup says whose hours these are).
+ */
+export function structuredAddressProves(html: string, address?: string): boolean {
+  if (!address) return false;
+  for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data: unknown;
+    try { data = JSON.parse(m[1]); } catch { continue; }
+    const stack: unknown[] = [data];
+    while (stack.length) {
+      const o = stack.pop();
+      if (Array.isArray(o)) { stack.push(...o); continue; }
+      if (!o || typeof o !== 'object') continue;
+      const r = o as Record<string, unknown>;
+      const street = (r.address as { streetAddress?: unknown } | undefined)?.streetAddress;
+      if (typeof street === 'string' && (r.openingHours || r.openingHoursSpecification) && addressOnPage(street, address)) return true;
+      stack.push(...Object.values(r));
+    }
+  }
+  return false;
+}
