@@ -310,6 +310,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
     await renderer.close();
   }
   const sharedDropped = dropSharedHours(targets, hours, hoursText, rejectedHours, ldProof);
+  log(`${ldProof.size} places' hours proven by structured data (their page's markup names their own address); ${Object.keys(hours).length} places got hours this run`);
   if (sharedDropped) log(`${sharedDropped} site hours dropped: one site serves several places with the same hours and its page doesn't print this place's address`);
   // Proof kept with the hours: the page they came from prints this place's own address and no other (see withoutUnprovenSharedHours).
   const addrOk: Record<string, boolean> = {};
