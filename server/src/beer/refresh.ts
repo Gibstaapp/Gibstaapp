@@ -273,6 +273,8 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
     // READ_ALL_RESTAURANTS=1 (the workflow's "all restaurants" box) reads every one this run, e.g. after a filter bug lost their prices.
     const skipRest = new Set(deepCrawl() || process.env.READ_ALL_RESTAURANTS === '1' ? [] : rest.filter((v, i) => i >= MAX_RESTAURANTS || (v.source === 'osm' && !shown.has(v.id) && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
     inUse = inUse.filter((v) => !skipRest.has(v.id));
+    // So a city whose restaurants fall past the cap (never re-read) shows up in the log: count, cap, how many shown today, how many read now.
+    log(region === 'nyc' ? 'nyc' : region === 'europe' ? 'athens' : 'osm')(`${rest.length} restaurants in the area (read cap ${MAX_RESTAURANTS}, ${shown.size} show prices or a happy hour): reading ${rest.length - rest.filter((v) => skipRest.has(v.id)).length} today, ${rest.filter((v, i) => i >= MAX_RESTAURANTS).length} past the cap`);
     statuses.push({ source: placesSrc, ok: !osmFail, stores: inUse.length, products: 0, error: osmFail, finishedAt: at() });
 
     // 2. (Hand-entered places/prices were applied above, before the list of places to read.)
