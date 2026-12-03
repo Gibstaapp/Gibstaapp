@@ -20,6 +20,8 @@ export interface BeerVenue {
   hoursFrom?: 'site';
   /** The crawl saw the hours page print this place's own address and no other: proof the hours are this branch's (see withoutUnprovenSharedHours). */
   hoursAddrOk?: boolean;
+  /** The map's own hours, kept while the website's hours are shown instead, so they can come back if the site's are later refused. */
+  mapHours?: string;
   /** 'overture' = listed by Overture Maps and not by OpenStreetMap (server/overture-places.json, gated in server/src/beer/overture.ts). */
   source: 'osm' | 'seed' | 'user' | 'overture';
 }

@@ -160,11 +160,11 @@ export function ensureArea(lat: number, lng: number, wantMiles: number): Promise
  * cannot place, anything unclear), so a null there leaves the map's hours alone.
  */
 export function applySiteHours(venues: BeerVenue[], hours: Record<string, string>, rejected: Record<string, string> = {}, addrOk: Record<string, boolean> = {}): number {
-  const fill = venues.filter((v) => hours[v.id] && (v.openingHours !== hours[v.id] || (v.hoursFrom === 'site' && !!v.hoursAddrOk !== !!addrOk[v.id]))).map((v) => ({ ...v, openingHours: hours[v.id], hoursFrom: 'site' as const, hoursAddrOk: addrOk[v.id] ? true : undefined }));
+  const fill = venues.filter((v) => hours[v.id] && (v.openingHours !== hours[v.id] || (v.hoursFrom === 'site' && !!v.hoursAddrOk !== !!addrOk[v.id]))).map((v) => ({ ...v, openingHours: hours[v.id], hoursFrom: 'site' as const, hoursAddrOk: addrOk[v.id] ? true : undefined, mapHours: v.hoursFrom === 'site' ? v.mapHours : v.openingHours }));
   // Hours stored from an earlier site read that the rules now refuse: the all-day placeholder, or the block one site shares between
   // several places. Only hours the crawl itself stored (`hoursFrom: 'site'`) are cleared: a chain's map hours may well equal its
   // shared block (Oggi's, Protector) and are the best evidence there is. The map's hours come back at the next map read anyway.
-  const clear = venues.filter((v) => !hours[v.id] && v.openingHours && (v.hoursFrom === 'site' || v.source === 'overture') && (v.openingHours === rejected[v.id] || /\b00:00-23:59/.test(v.openingHours))).map((v) => { const { openingHours: _h, hoursFrom: _f, ...rest } = v; return rest as BeerVenue; });
+  const clear = venues.filter((v) => !hours[v.id] && v.openingHours && (v.hoursFrom === 'site' || v.source === 'overture') && (v.openingHours === rejected[v.id] || /\b00:00-23:59/.test(v.openingHours))).map((v) => { const { openingHours: _h, hoursFrom: _f, hoursAddrOk: _a, mapHours, ...rest } = v; return (mapHours ? { ...rest, openingHours: mapHours } : rest) as BeerVenue; });
   if (fill.length || clear.length) beerRepo.upsertVenues([...fill, ...clear]);
   return fill.length + clear.length;
 }

@@ -379,3 +379,26 @@ describe('export-time check of shared site hours (Mr. B\'s, Pocket Bar)', () => 
     expect(pageAddressKeys('455 West 48th St | 455 West 48th Street').size).toBe(1);
   });
 });
+
+import { pickHoursPage } from '../src/beer/websites.ts';
+describe('keeping the map\'s hours while the site\'s are shown (Local Tide)', () => {
+  const week = 'Mo 12:00-23:00; Tu 12:00-23:00; We 12:00-23:00; Th 12:00-23:00; Fr 12:00-24:00';
+  it('export-time drop puts the map hours back instead of leaving none', () => {
+    const v = (id: string, address: string, extra: object = {}) => ({ id, address, website: 'https://x.com/', openingHours: week, hoursFrom: 'site' as const, mapHours: 'Mo-Su 11:00-22:00', ...extra });
+    const r = withoutUnprovenSharedHours([v('a', '455 West 48th St'), v('b', '462 West 49th St')]);
+    expect(r.venues.map((x) => x.openingHours)).toEqual(['Mo-Su 11:00-22:00', 'Mo-Su 11:00-22:00']);
+    expect(r.venues[0].hoursFrom).toBeUndefined();
+  });
+});
+describe('pickHoursPage: a multi-location site\'s own page for the place (North Park Beer Co)', () => {
+  const block = 'Hours Mon 3pm-10pm Tue 12pm-10pm Wed 12pm-10pm Thu 12pm-10pm Fri 12pm-11pm Sat 12pm-11pm Sun 12pm-9pm';
+  const home = `<html><body>${block} Locations 3095 5th Avenue and 3801 Ingraham Street and 3038 University Avenue</body></html>`;
+  const tab = `<html><body>${block} Visit 3801 Ingraham Street San Diego</body></html>`;
+  it('prefers the page printing only its own address', () => {
+    const got = pickHoursPage([['https://x.com/', home], ['https://x.com/pb', tab]] as [string, string][], { address: '3801 Ingraham St' });
+    expect(got?.[0]).toBe('https://x.com/pb');
+  });
+  it('falls back to the first page that gives hours', () => {
+    expect(pickHoursPage([['https://x.com/', home]] as [string, string][], { address: '3801 Ingraham St' })?.[0]).toBe('https://x.com/');
+  });
+});

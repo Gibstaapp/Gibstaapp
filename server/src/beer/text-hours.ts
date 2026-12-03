@@ -279,7 +279,7 @@ export function pageAddressKeys(text: string): Set<string> {
  * address, keep those hours only when the crawl recorded page evidence (`hoursAddrOk`: the page prints their own address and no other).
  * The rest lose the hours (the map's own come back at the next map read). Returns the places to publish and how many lost hours.
  */
-export function withoutUnprovenSharedHours<T extends { id: string; website?: string; address?: string; openingHours?: string; hoursFrom?: 'site'; hoursAddrOk?: boolean }>(venues: T[]): { venues: T[]; dropped: number } {
+export function withoutUnprovenSharedHours<T extends { id: string; website?: string; address?: string; openingHours?: string; hoursFrom?: 'site'; hoursAddrOk?: boolean; mapHours?: string }>(venues: T[]): { venues: T[]; dropped: number } {
   const page = (u?: string) => { try { if (!u) return ''; const x = new URL(u); return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, ''); } catch { return ''; } };
   const groups = new Map<string, T[]>();
   for (const v of venues) {
@@ -292,5 +292,5 @@ export function withoutUnprovenSharedHours<T extends { id: string; website?: str
     if (new Set(g.filter((v) => v.address).map((v) => addressKey(v.address))).size < 2) continue;
     for (const v of g) if (!v.hoursAddrOk) drop.add(v.id);
   }
-  return { venues: venues.map((v) => { if (!drop.has(v.id)) return v; const { openingHours: _h, hoursFrom: _f, hoursAddrOk: _a, ...rest } = v; return rest as T; }), dropped: drop.size };
+  return { venues: venues.map((v) => { if (!drop.has(v.id)) return v; const { openingHours: _h, hoursFrom: _f, hoursAddrOk: _a, mapHours, ...rest } = v; return (mapHours ? { ...rest, openingHours: mapHours } : rest) as T; }), dropped: drop.size };
 }

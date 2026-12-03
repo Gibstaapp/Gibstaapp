@@ -4,7 +4,16 @@ import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
 import { anyTraceOfVenue, looksLikeVenue } from './hints.ts';
 import { addressKey, addressOnPage, pageAddressKeys, pageHours } from './text-hours.ts';
-// (dropSharedHours is defined below the imports)
+/**
+ * Of a site's pages that give hours, the one that is about THIS place: it prints the place's own address and no other (a branch's own
+ * page on a multi-location site), else the first that gives hours. North Park Beer Co's home page names three locations; its location
+ * tabs each name one.
+ */
+export function pickHoursPage<T extends [string, string, ...unknown[]]>(pages: T[], v: { address?: string }): T | undefined {
+  const withHours = pages.filter(([, h]) => pageHours(h, v));
+  const own = withHours.find(([, h]) => { const t = htmlToText(h); return addressOnPage(t, v.address) && pageAddressKeys(t).size <= 1; });
+  return own ?? withHours[0];
+}
 
 /**
  * Places that share one website address (the same page, not just the same host: /locations/wa/redmond is its own page) and got the
@@ -186,7 +195,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
         const shop: [string, string][] = [[v.website!, front]];
         const more = siteLinks(front, v.website!, 80, 2).filter((u) => /contact|location|hours|visit|find-?us|about|store-?info/i.test(u) && !otherCityPage(u, regionAt(v).id, v.website, v)).slice(0, 2);
         for (const u of more) { const h = await get(u); if (h) shop.push([u, h]); }
-        const storePage = shop.find(([, h]) => pageHours(h, v));
+        const storePage = pickHoursPage(shop, v);
         const storeHours = storePage ? pageHours(storePage[1], v) : null;
         if (storeHours) { hours[v.id] = storeHours; hoursText.set(v.id, htmlToText(storePage![1]).slice(0, 200_000)); }
         continue;
@@ -279,7 +288,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (!pdfFailed && !tabsFailed) readIds.push(v.id);
       // Pages -> prices and happy hours: one shared step (site-docs.ts), also used by the Worker that prices new areas.
       const read = readDocs(v, docs, { eur, deep, now });
-      const hoursPage = pages.find(([, h]) => pageHours(h, v));
+      const hoursPage = pickHoursPage(pages, v);
       const siteHours = hoursPage ? pageHours(hoursPage[1], v) : null;
       if (siteHours) { hours[v.id] = siteHours; hoursText.set(v.id, htmlToText(hoursPage![1]).slice(0, 200_000)); }
       prices.push(...read.prices);
