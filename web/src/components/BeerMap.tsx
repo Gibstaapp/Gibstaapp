@@ -13,8 +13,8 @@ import { useRegion } from '../region.ts';
 
 /** The beer map. Its own file so the map library (the biggest part of the page) is only downloaded when someone opens the Map view. */
 /** Tells the page where the map's centre is after every pan or zoom. */
-function MapWatcher({ onMove }: { onMove: (c: { lat: number; lng: number }) => void }) {
-  const map = useMapEvents({ moveend: () => { const c = map.getCenter(); onMove({ lat: c.lat, lng: c.lng }); } });
+function MapWatcher({ onMove, onZoom }: { onMove: (c: { lat: number; lng: number }) => void; onZoom: (z: number) => void }) {
+  const map = useMapEvents({ moveend: () => { const c = map.getCenter(); onMove({ lat: c.lat, lng: c.lng }); onZoom(map.getZoom()); } });
   return null;
 }
 
@@ -54,6 +54,9 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
   const { units } = useRegion();
   // Where the map is looking now: "Search here" always shows, and searches the middle of the map as it is now.
   const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
+  // Zoomed out, the big result markers pile into one blob: they shrink with the zoom (full size from street level).
+  const [zoom, setZoom] = useState(13);
+  const scale = Math.max(0.4, Math.min(1, (zoom - 5) / 8));
   const here = center ?? searchedAt;
   const moved = haversine(here.lat, here.lng, searchedAt.lat, searchedAt.lng) > 0.5;
   // Map squares saved on this phone (areas you have searched), shown as faint boxes so zooming out shows where you have already looked.
@@ -113,8 +116,8 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
         {busy ? 'Searching…' : '🔍 Search here'}
       </button>
       {picked && <button className="absolute top-2 left-2 z-[1000] h-8 rounded-full border border-zinc-700 bg-zinc-900/90 px-3 text-xs text-zinc-200" onClick={onBack}>📍 My location</button>}
-      <MapContainer center={[searchedAt.lat, searchedAt.lng]} zoom={13} zoomControl={false} attributionControl={false} className="h-full w-full">
-        <MapWatcher onMove={setCenter} />
+      <MapContainer center={[searchedAt.lat, searchedAt.lng]} zoom={13} zoomControl={false} attributionControl={false} minZoom={5} className="h-full w-full">
+        <MapWatcher onMove={setCenter} onZoom={setZoom} />
         <FlyTo to={flyTo} />
         <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         {saved.map((t) => {
@@ -124,7 +127,7 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
         <RememberedDots hide={shown} />
         <CircleMarker center={[fix.lat, fix.lng]} radius={7} pathOptions={{ color: '#fff', fillColor: '#3b82f6', fillOpacity: 1 }}><Popup>You</Popup></CircleMarker>
         {list.map((r) => (
-          <CircleMarker key={r.venue.id} center={[r.venue.lat, r.venue.lng]} radius={r.best ? 10 : 6}
+          <CircleMarker key={r.venue.id} center={[r.venue.lat, r.venue.lng]} radius={Math.max(3, (r.best ? 10 : 6) * scale)}
             pathOptions={{ color: '#000', weight: 1, fillColor: color(r), fillOpacity: r.isOpen === false ? 0.35 : 0.95 }}>
             <Popup>
               <div className="text-sm">

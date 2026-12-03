@@ -355,6 +355,8 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
   const [reporting, setReporting] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => { sheet.current?.scrollTo(0, 0); }, [r.venue.id]);
+  // Escape closes the sheet (a keyboard or desktop user has no other way besides the x)
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   return (
     <div className="fixed inset-0 z-40 bg-black/60 flex items-end sm:items-center justify-center" onClick={onClose}>
       <div ref={sheet} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-zinc-950 border border-zinc-800 p-5 space-y-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
