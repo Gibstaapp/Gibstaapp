@@ -279,11 +279,12 @@ export function pageAddressKeys(text: string): Set<string> {
  * address, keep those hours only when the crawl recorded page evidence (`hoursAddrOk`: the page prints their own address and no other).
  * The rest lose the hours (the map's own come back at the next map read). Returns the places to publish and how many lost hours.
  */
-export function withoutUnprovenSharedHours<T extends { id: string; website?: string; address?: string; openingHours?: string; hoursFrom?: 'site'; hoursAddrOk?: boolean; mapHours?: string }>(venues: T[]): { venues: T[]; dropped: number } {
+export function withoutUnprovenSharedHours<T extends { id: string; website?: string; address?: string; openingHours?: string; hoursFrom?: 'site'; hoursAddrOk?: boolean; mapHours?: string; source?: string }>(venues: T[]): { venues: T[]; dropped: number } {
   const page = (u?: string) => { try { if (!u) return ''; const x = new URL(u); return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, ''); } catch { return ''; } };
   const groups = new Map<string, T[]>();
   for (const v of venues) {
-    if (v.hoursFrom !== 'site' || !v.openingHours || !page(v.website)) continue;
+    // (an Overture-only place's hours can only be the site's: Overture supplies none)
+    if ((v.hoursFrom !== 'site' && v.source !== 'overture') || !v.openingHours || !page(v.website)) continue;
     const k = `${page(v.website)}|${v.openingHours}`;
     groups.set(k, [...(groups.get(k) ?? []), v]);
   }

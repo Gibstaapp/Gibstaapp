@@ -147,7 +147,8 @@ export function keepKnown(add: BeerVenue[], existing: BeerVenue[]): BeerVenue[] 
     if (!old) return a;
     return {
       ...a,
-      ...(old.openingHours ? { openingHours: old.openingHours } : {}),
+      // Overture supplies no hours, so any stored hours are the site's: marked as such (and keep the proof the crawl recorded).
+      ...(old.openingHours ? { openingHours: old.openingHours, hoursFrom: 'site' as const, ...(old.hoursAddrOk ? { hoursAddrOk: true } : {}) } : {}),
       ...(old.phone ? { phone: old.phone } : {}),
       ...(old.city ? { city: old.city } : {}),
       ...(old.address && !a.address ? { address: old.address } : {}),

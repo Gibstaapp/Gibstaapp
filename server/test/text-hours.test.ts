@@ -402,3 +402,17 @@ describe('pickHoursPage: a multi-location site\'s own page for the place (North 
     expect(pickHoursPage([['https://x.com/', home]] as [string, string][], { address: '3801 Ingraham St' })?.[0]).toBe('https://x.com/');
   });
 });
+
+import { keepKnown } from '../src/beer/overture.ts';
+describe('Overture-only places: carried hours are the site\'s (Duck Foot)', () => {
+  const week = 'Mo 14:00-21:00; Tu 13:00-21:00; We 12:00-22:00; Th 12:00-22:00; Fr 12:00-22:00';
+  it('keepKnown flags carried-over hours as the site\'s', () => {
+    const [out] = keepKnown([{ id: 'overture:1', name: 'D', lat: 1, lng: 1, kind: 'brewery', source: 'overture' } as any], [{ id: 'overture:1', openingHours: week, hoursAddrOk: true } as any]);
+    expect(out.hoursFrom).toBe('site');
+    expect(out.hoursAddrOk).toBe(true);
+  });
+  it('the export check judges Overture-only places even without the flag', () => {
+    const v = (id: string, address: string) => ({ id, address, website: 'https://duckfootbeer.com', openingHours: week, source: 'overture' });
+    expect(withoutUnprovenSharedHours([v('a', '978 N Coast Hwy 101'), v('b', '8920 Kenamar Dr')]).dropped).toBe(2);
+  });
+});
