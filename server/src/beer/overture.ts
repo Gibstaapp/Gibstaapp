@@ -168,7 +168,15 @@ export function fillFromStored(fresh: BeerVenue[], stored: BeerVenue[]): BeerVen
     const out: BeerVenue = { ...v };
     // Hours the fresh map record lacks can only have come from the crawl (the map would have supplied its own), so they are marked as the
     // site's; hours stored before the mark existed get it here and become judgeable. Seed and team hours stay unmarked.
-    if (!out.openingHours && old.openingHours) { out.openingHours = old.openingHours; if (old.hoursFrom === 'site' || (old.source === 'osm' && out.source === 'osm')) out.hoursFrom = 'site'; }
+    if (!out.openingHours && old.openingHours) {
+      out.openingHours = old.openingHours;
+      if (old.hoursFrom === 'site' || (old.source === 'osm' && out.source === 'osm')) out.hoursFrom = 'site';
+      // Stored hours with no mark were the map's (or older than the mark): when the rules later refuse the site's version they fall back to these,
+      // never to nothing (Dec 3: Local Tide and Mr. B's Meadery, both tagged on OpenStreetMap, ended up with no hours at all).
+      if (old.hoursFrom !== 'site' && old.source === 'osm' && !old.mapHours) out.mapHours = old.openingHours;
+    }
+    // The map's own hours, remembered while the site's are shown, must survive a re-read of the place.
+    if (old.mapHours && !out.mapHours && out.openingHours !== old.mapHours) out.mapHours = old.mapHours;
     if (!out.phone && old.phone) out.phone = old.phone;
     if (!out.city && old.city) out.city = old.city;
     if (!out.address && old.address) out.address = old.address;
