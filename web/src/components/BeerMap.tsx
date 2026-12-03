@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import { allDots, rememberDots } from '../mapMemory.ts';
 import { MapContainer, TileLayer, CircleMarker, Popup, Rectangle, useMap, useMapEvents } from 'react-leaflet';
 import { fmtDistance, type RankedVenue } from '@gib/shared';
 import { tileBounds } from '../../../shared/tiles.ts';
@@ -21,6 +23,22 @@ function FlyTo({ to }: { to: { lat: number; lng: number; n: number } | null }) {
   const map = useMap();
   const done = useRef(0);
   if (to && done.current !== to.n) { done.current = to.n; map.flyTo([to.lat, to.lng], Math.max(map.getZoom(), 15), { duration: 0.6 }); }
+  return null;
+}
+
+/** Every place the map has ever shown, as small dots on one canvas layer (cheap even with thousands). Places in the current list are drawn bigger on top. */
+function RememberedDots({ hide }: { hide: Set<string> }) {
+  const map = useMap();
+  useEffect(() => {
+    const canvas = L.canvas({ padding: 0.3 });
+    const layer = L.layerGroup();
+    for (const d of allDots()) {
+      if (hide.has(d.id)) continue;
+      L.circleMarker([d.lat, d.lng], { renderer: canvas, radius: 4, weight: 0, fillColor: d.p ? '#f59e0b' : '#71717a', fillOpacity: 0.55 }).bindTooltip(d.n).addTo(layer);
+    }
+    layer.addTo(map);
+    return () => { layer.remove(); };
+  }, [map, hide]);
   return null;
 }
 
@@ -70,6 +88,9 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
     const t = setInterval(fit, 1500); // notes above the map appear and go
     return () => { window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); clearInterval(t); };
   }, []);
+  // Remember what the list shows; the dots of earlier searches stay on the map underneath.
+  useEffect(() => { rememberDots(list.map((r) => ({ id: r.venue.id, lat: r.venue.lat, lng: r.venue.lng, name: r.venue.name, priced: !!r.best }))); }, [list]);
+  const shown = useMemo(() => new Set(list.map((r) => r.venue.id)), [list]);
   const prices = list.filter((r) => r.best).map((r) => r.best!.price);
   const min = Math.min(...prices), max = Math.max(...prices);
   const color = (r: RankedVenue) => {
@@ -100,6 +121,7 @@ export default function BeerMap({ list, fix, searchedAt, picked, busy, onPick, o
           const b = tileBounds(t.id), fresh = t.ageMs < STALE_MS, c = fresh ? '#22c55e' : '#f59e0b';
           return <Rectangle key={t.id} bounds={[[b.south, b.west], [b.north, b.east]]} interactive={false} pathOptions={{ color: c, weight: 1, opacity: 0.5, fillColor: c, fillOpacity: 0.07 }} />;
         })}
+        <RememberedDots hide={shown} />
         <CircleMarker center={[fix.lat, fix.lng]} radius={7} pathOptions={{ color: '#fff', fillColor: '#3b82f6', fillOpacity: 1 }}><Popup>You</Popup></CircleMarker>
         {list.map((r) => (
           <CircleMarker key={r.venue.id} center={[r.venue.lat, r.venue.lng]} radius={r.best ? 10 : 6}
