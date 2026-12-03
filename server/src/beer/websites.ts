@@ -176,6 +176,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   const closedIds: string[] = [];
   const ldProof = new Set<string>(); // the hours page's structured data names this place's own address beside its hours
   const hoursText = new Map<string, string>(); // the text of the page each place's hours came from
+  const closedNotes: string[] = []; // names + the sentence that said so, for the log: a wrong "closed" deletes a live place
   const rejectedHours: Record<string, string> = {}; // site hours found and refused (shared by several places): any copy stored earlier must go
   const now = new Date().toISOString();
   let i = 0;
@@ -210,7 +211,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (renderedHome) { rendered++; home = renderedHome.html; }
       if (!home) { unreachable++; continue; }
       // Closed for good, says their own homepage: the place goes.
-      if (CLOSED_FOR_GOOD.test((renderedHome?.text ?? htmlToText(home)).slice(0, 4000))) { closedIds.push(v.id); continue; }
+      { const homeText = (renderedHome?.text ?? htmlToText(home)).slice(0, 4000); if (CLOSED_FOR_GOOD.test(homeText)) { closedIds.push(v.id); closedNotes.push(`${v.name} (${v.id}): ${homeText.replace(/s+/g, ' ').match(/.{0,50}(?:permanently closed|closed permanently|closed (?:our|its|the) doors|closed for good|now (?:permanently )?closed).{0,40}/i)?.[0] ?? '?'}`); continue; } }
       // A website we only know from a match with Overture Maps must be about this place: its page names it.
       // (Otherwise another place's prices would end up here. Skipped like a site that didn't load: nothing is wiped.)
       if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, renderedHome?.text ?? htmlToText(home), v.website)) {
@@ -318,7 +319,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
   log(`checked ${targets.length} websites (${pagesRead} pages, ${rendered} opened in a browser, ${pdfsRead} PDF menus, ${pdfsOcr} read with OCR), found info on ${withInfo}: ${happyHours.length} happy hours, ${beerCount} beer prices, ${foodFound} food prices${failedSites ? `, ${failedSites} sites skipped after an error` : ''}, ${unreachable} didn't answer`);
   const turnedAway = targets.filter((v) => refused.has(v.website!));
   if (turnedAway.length) log(`${turnedAway.length} websites refuse automated visits (their menus need entering by hand), e.g. ${turnedAway.slice(0, 8).map((v) => v.name).join(', ')}`);
-  if (closedIds.length) log(`${closedIds.length} places say on their website that they've closed for good`);
+  if (closedIds.length) log(`${closedIds.length} places say on their website that they've closed for good: ${closedNotes.slice(0, 12).join(' | ')}`);
   if (wrongSite) log(`${wrongSite} matched websites skipped: the page doesn't mention the place's name`);
   return { prices, happyHours, sitesTried: targets.length, sitesWithInfo: withInfo, readIds, closedIds, hours, rejectedHours, addrOk };
 }
