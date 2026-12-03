@@ -37,6 +37,26 @@ export function restaurantsPastCap(rest: { id: string; lat: number; lng: number 
 }
 /** Restaurants are read in turns: each one every RESTAURANT_DAYS days. Hand-checked ones (seed) every day. */
 export const RESTAURANT_DAYS = 4;
+/** Restaurants past the read cap (a big city) are still read, just more slowly: each one every PAST_CAP_DAYS days. */
+export const PAST_CAP_DAYS = 8;
+const idHash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/**
+ * Ids of the restaurants NOT read today. One rule for every restaurant: one that shows prices or a happy hour is read every day, cap or not
+ * (people see it, so an old mistake or a changed menu must not wait); the rest take turns, every RESTAURANT_DAYS days inside the cap and
+ * every PAST_CAP_DAYS days past it (it used to be never, so a big city's far restaurants kept stale or missing hours and prices forever).
+ * Inside the cap, places that are not from OpenStreetMap (seed, hand-added) are read every day.
+ */
+export function restaurantsSkippedToday(rest: { id: string; source?: string }[], pastCap: Set<string>, shown: Set<string>, day: number): Set<string> {
+  const skip = new Set<string>();
+  for (const v of rest) {
+    if (shown.has(v.id)) continue;
+    const past = pastCap.has(v.id);
+    if (!past && v.source !== 'osm') continue;
+    const days = past ? PAST_CAP_DAYS : RESTAURANT_DAYS;
+    if (idHash(v.id) % days !== day % days) skip.add(v.id);
+  }
+  return skip;
+}
 
 export const LAUNCH_AREAS = [
   { name: 'Athens', lat: 37.9838, lng: 23.7275, miles: 25 },
@@ -272,20 +292,19 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
     let inUse = beerRepo.venues().filter((v) => mine(v) && areas.some((a) => inArea(a, v)));
     // Restaurants: in EACH area (San Diego and Seattle share one job) the nearest MAX_RESTAURANTS to that area's center get their websites read
     // (a big city has thousands). Measured from one shared center, Dec 3 run: 2,146 of San Diego's 2,157 restaurants fell past the cap, so they
-    // were never read again (Applebee's hours, Jewel of India...).
+    // were never read again (Applebee's hours, Jewel of India...). Past the cap they are now read on a slow rotation (PAST_CAP_DAYS).
     const rest = inUse.filter((v) => v.kind === 'restaurant');
     const pastCap = restaurantsPastCap(rest, areas, MAX_RESTAURANTS);
     // and a quarter of them each day (they keep their last prices in between), so the daily run stays short.
     const day = Math.floor(Date.now() / 86400_000);
-    const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
     // A restaurant that shows prices or a happy hour today is read EVERY day (those are the ones people see, so an old mistake or a
     // changed menu must not wait its turn); only restaurants with nothing to show rotate.
     const shown = new Set([...beerRepo.prices().filter((x) => x.source === 'website').map((x) => x.venueId), ...beerRepo.happyHours().filter((x) => x.source === 'website').map((x) => x.venueId)]);
     // A deep sweep reads every restaurant at once.
     // READ_ALL_RESTAURANTS=1 (the workflow's "all restaurants" box) reads every one this run, e.g. after a filter bug lost their prices.
-    const skipRest = new Set(deepCrawl() || process.env.READ_ALL_RESTAURANTS === '1' ? [] : rest.filter((v) => pastCap.has(v.id) || (v.source === 'osm' && !shown.has(v.id) && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
+    const skipRest = deepCrawl() || process.env.READ_ALL_RESTAURANTS === '1' ? new Set<string>() : restaurantsSkippedToday(rest, pastCap, shown, day);
     inUse = inUse.filter((v) => !skipRest.has(v.id));
-    // So a city whose restaurants fall past the cap (never re-read) shows up in the log: per area, how many restaurants and how many sit past the cap.
+    // So a city whose restaurants fall past the cap (slow rotation) shows up in the log: per area, how many restaurants and how many sit past the cap.
     const perArea = areas.map((a) => { const inA = rest.filter((v) => inArea(a, v)); return `${a.lat.toFixed(2)},${a.lng.toFixed(2)}: ${inA.length} (${inA.filter((v) => pastCap.has(v.id)).length} past the cap)`; });
     log(region === 'nyc' ? 'nyc' : region === 'europe' ? 'athens' : 'osm')(`${rest.length} restaurants (read cap ${MAX_RESTAURANTS}, ${shown.size} show prices or a happy hour), reading ${rest.length - rest.filter((v) => skipRest.has(v.id)).length} today; by area, ${perArea.join('; ')}`);
     statuses.push({ source: placesSrc, ok: !osmFail, stores: inUse.length, products: 0, error: osmFail, finishedAt: at() });
