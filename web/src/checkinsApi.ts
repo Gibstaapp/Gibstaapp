@@ -1,5 +1,6 @@
 import type { BeerVenueKind } from '@gib/shared';
 import { deviceId, reportsBase, reportsEnabled, timedFetch } from './reportsApi.ts';
+import { OFFENSIVE_NICK_MESSAGE, isOffensiveNick } from '../../shared/nickname.ts';
 
 /**
  * Shared check-ins (the Cloudflare Worker's /people and /checkins): a nickname, "first person here", who goes most.
@@ -26,6 +27,7 @@ export const getNickCode = (): string => get(CODE_KEY) ?? '';
 /** Pick or change the nickname (with `code`: take back a name from before this phone was cleared). Returns the saved name, or why not. */
 export async function claimNick(nick: string, code?: string): Promise<{ ok: true; nick: string } | { ok: false; message: string }> {
   if (!checkinsEnabled) return { ok: false, message: 'Sharing is not switched on here' };
+  if (!code && isOffensiveNick(nick)) return { ok: false, message: OFFENSIVE_NICK_MESSAGE }; // the service checks again
   try {
     const res = await timedFetch(`${reportsBase}/people`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId() }, body: JSON.stringify({ nick, ...(code ? { code } : {}) }) });
     const body = await res.json().catch(() => ({})) as { nick?: string; code?: string; error?: string };

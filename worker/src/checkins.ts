@@ -11,6 +11,7 @@
  * Append-only like the reports: a check-in is one row per (place, phone, day), so a retry can't count twice.
  */
 import type { Env } from './index.ts';
+import { OFFENSIVE_NICK_MESSAGE, isOffensiveNick } from '../../shared/nickname.ts';
 
 export const CHECKIN_LIMITS = {
   /** Check-ins one phone can make per hour / per day, and one network address per day. */
@@ -115,6 +116,8 @@ async function claimNick(req: Request, env: Env, reply: Reply, now: number): Pro
     await env.DB.prepare('UPDATE people SET device_hash = ?2 WHERE nick_lc = ?1').bind(lc, device).run();
     return done(taken.created_at);
   }
+  // A slur or swear word is refused for a new name or a change (a name that already exists is never re-judged: recovery and lookups skip this).
+  if (isOffensiveNick(c.nick)) return reply({ error: OFFENSIVE_NICK_MESSAGE }, 400);
   // A phone may rename itself at most once a day (stops name-swapping to dodge a ban or confuse the lists).
   if (mine) {
     const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM people WHERE device_hash = ?1 AND renamed_at > ?2').bind(device, now - DAY).first<{ n: number }>();

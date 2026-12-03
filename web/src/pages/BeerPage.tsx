@@ -12,7 +12,7 @@ import Compass, { type CompassTarget } from '../compass/Compass.tsx';
 import { directionsUrl, useLocation } from '../compass/sensors.ts';
 import RefreshBar from '../components/RefreshBar.tsx';
 import PlaceCommunity from '../components/PlaceCommunity.tsx';
-import { ACCENT, CardLink, Chips, EmptyState, FilterRow, LoadBar, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, SelectPill, BEER_VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
+import { ACCENT, CardLink, Chips, EmptyState, FilterRow, HiddenNote, LoadBar, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, SelectPill, BEER_VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
 
 const KINDS: readonly (readonly [BeerVenueKind | 'all', string])[] = [['all', 'All'], ['bar', '🍻 Bars'], ['brewery', '🏭 Breweries'], ['restaurant', '🍔 Restaurants'], ['store', '🏪 Stores']];
 const SORTS: readonly (readonly [BeerSort, string])[] = [['best', 'Best'], ['cheapest', 'Cheapest'], ['closest', 'Closest']];
@@ -211,6 +211,29 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       });
   }, [at, area, kind, sort, openNow, maxMiles, withPrices, located, drink]);
   useEffect(load, [load]);
+  // Places the filters hide, counted by cause, so a saved chip or Open now never makes a place vanish without a word.
+  const [hidden, setHidden] = useState<{ closed: number; wrongKind: number; unpriced: number } | null>(null);
+  useEffect(() => {
+    setHidden(null);
+    if (!list || !located || (kind === 'all' && !openNow && !withPrices)) return;
+    let live = true;
+    api.beer.venues({ lat: at.lat, lng: at.lng, kind: 'all', sort, openNow: false, maxMiles, limit: 400, drink, withPrices: false, ...(area ? { from: { lat: fixRef.current.lat, lng: fixRef.current.lng } } : {}) })
+      .then((r) => {
+        if (!live) return;
+        const shown = new Set(list.map((x) => x.venue.id));
+        let closed = 0, wrongKind = 0, unpriced = 0;
+        for (const x of r.venues) {
+          if (shown.has(x.venue.id)) continue;
+          if (kind !== 'all' && x.venue.kind !== kind) wrongKind++;
+          else if (openNow && x.isOpen === false) closed++;
+          else if (withPrices && !x.best) unpriced++;
+        }
+        setHidden({ closed, wrongKind, unpriced });
+      })
+      .catch(() => { /* the note is a courtesy: no note on failure */ });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list]);
   // More places arrived in the background (a new area's farther squares): search again, quietly. A search still running is
   // left to finish first: while prices trickle in these come every second or two, and starting over each time would mean no
   // search ever got to show its list.
@@ -293,6 +316,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
         </FilterRow>
       </header>
 
+      {hidden && <HiddenNote accent="beer" closed={hidden.closed} wrongKind={hidden.wrongKind} kindWord={(KINDS.find((k) => k[0] === kind)?.[1] ?? '').replace(/^[^ ]+ /, '').toLowerCase()} unpriced={hidden.unpriced} onShowAll={() => { setKind('all'); setOpenNow(false); setWithPrices(false); }} />}
       {!located && !error && <LoadBar accent="beer" label="Finding where you are…" />}
       {waiting && <LoadBar accent="beer" label={slow ? 'Still looking. The first visit to a new area can take a couple of minutes…' : area ? 'Finding beer in this area…' : 'Finding beer near you…'} />}
       {searchingArea && list && <LoadBar accent="beer" label="Searching this area…" />}

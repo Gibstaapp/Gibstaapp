@@ -187,6 +187,22 @@ export function Logo({ size = 32 }: { size?: number }) {
   );
 }
 
+/**
+ * Places your own filters are hiding, said out loud (a saved Bars chip or Open now once hid a place its owner stood in, with no hint why).
+ * Counts by cause; "Show all" clears those filters (and so their saved values). Same on the weed and beer sides.
+ */
+export function HiddenNote({ accent, closed, wrongKind, kindWord, unpriced, onShowAll }: { accent: Accent; closed: number; wrongKind: number; kindWord: string; unpriced: number; onShowAll: () => void }) {
+  const total = closed + wrongKind + unpriced;
+  if (total <= 0) return null;
+  const parts = [closed ? `${closed} closed now` : '', wrongKind ? `${wrongKind} not ${kindWord}` : '', unpriced ? `${unpriced} with no price yet` : ''].filter(Boolean);
+  return (
+    <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-xl bg-zinc-800 px-3 py-2 text-xs text-zinc-300" role="status" data-testid="hidden-note">
+      <span>{total} {total === 1 ? 'place is' : 'places are'} hidden by your filters: {parts.join(', ')}</span>
+      <button className={`shrink-0 font-semibold underline ${ACCENT[accent].text ?? ''}`} onClick={onShowAll}>Show all</button>
+    </div>
+  );
+}
+
 /** Nothing to show. When "Open now" is the reason, offer one tap to see closed places with their opening times. */
 export function EmptyState({ accent, openNow, onShowClosed, children }: { accent: Accent; openNow: boolean; onShowClosed: () => void; children: ReactNode }) {
   return (

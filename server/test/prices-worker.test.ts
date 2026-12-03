@@ -342,6 +342,25 @@ describe('on-demand prices: stale and failing sites', () => {
     expect(s.fetched.filter((u) => u.includes('synth1')).length).toBeGreaterThan(before); // a day later: tried again
   });
 
+  it('a good stored read is kept when its renewal fails (site down), and the retry waits the usual day', async () => {
+    const s = setup();
+    s.addPlaces([synth(1)]);
+    const old = { v: READER_VERSION, prices: [{ id: 'web:osm:node/1001:reg:Keep:5', venueId: synth(1).id, item: 'Keep Lager', price: 5, kind: 'regular', source: 'website', reportedAt: 'x' }], happyHours: [] };
+    s.sqlite.prepare('INSERT INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?, ?, ?, ?, ?, ?)').run(synth(1).id, T, JSON.stringify(old), 'ok', 0, NOW - 8 * DAY);
+    s.state.failHosts.add('synth1.example.com');
+    const body = await json(await s.call(T)); await s.settle();
+    expect(body.venues[synth(1).id].prices[0].item).toBe('Keep Lager');
+    const row = rows(s, 'site_reads')[0];
+    expect(row.status).toBe('ok');
+    expect(JSON.parse(row.json).prices[0].item).toBe('Keep Lager');
+    const tried = s.fetched.filter((u) => u.includes('synth1')).length;
+    await s.call(T, { now: NOW + 20 * HOUR }); await s.settle();
+    expect(s.fetched.filter((u) => u.includes('synth1')).length).toBe(tried); // inside the day: not tried again
+    await s.call(T, { now: NOW + 26 * HOUR }); await s.settle();
+    expect(s.fetched.filter((u) => u.includes('synth1')).length).toBeGreaterThan(tried);
+    expect(JSON.parse(rows(s, 'site_reads')[0].json).prices[0].item).toBe('Keep Lager');
+  });
+
   it('a site that turns visitors away is remembered for six hours (many "refusals" are only a burst tripping a rate limit)', async () => {
     const s = setup();
     s.addPlaces([synth(1)]);

@@ -60,6 +60,8 @@ export interface PricesOptions {
   limits?: Partial<Omit<typeof PRICE_LIMITS, 'freshMs'>> & { freshMs?: Partial<typeof PRICE_LIMITS.freshMs> };
 }
 
+/** Does a stored read hold anything worth keeping (prices, happy hours or hours)? */
+const hasData = (json: string): boolean => { try { const b = JSON.parse(json) as { prices?: unknown[]; happyHours?: unknown[]; openingHours?: string }; return !!(b.prices?.length || b.happyHours?.length || b.openingHours); } catch { return false; } };
 export interface VenuePrices { prices: BeerPrice[]; happyHours: HappyHour[]; status: SiteStatus; needsBrowser: boolean; fetchedAt: number; /** hours the place's own site publishes (opening_hours text) */ openingHours?: string }
 export interface PricesResult { venues: Record<string, VenuePrices>; pending: string[]; total: number; checked: number }
 
@@ -189,6 +191,14 @@ export async function getPrices(input: PricesInput): Promise<PricesResult> {
       const hour = Math.floor(now / HOUR), day = new Date(now).toISOString().slice(0, 10);
       if (!(await spend(env, `rip:${ipHash}:${hour}`, L.readsPerIpHour, now)) || !(await spend(env, `rday:${day}`, L.readsPerDay, now))) return;
       const r = await readSite(c.venue, doFetch, { concurrency: 2, now: new Date(now).toISOString() });
+      // A good stored read is never replaced by a failed one (site down, turned us away): the old prices stay, and the next try waits as long as
+      // that kind of failure normally does (confirmed places stay unless better data replaces them).
+      const prev = have.get(c.venue.id);
+      if (prev && prev.status === 'ok' && (r.status === 'unreachable' || r.status === 'refused') && hasData(prev.json)) {
+        const retry = L.freshMs[r.status] ?? 0;
+        await env.DB.prepare('UPDATE site_reads SET fetched_at = ?1 WHERE venue_id = ?2').bind(now - Math.max(0, (L.freshMs.ok ?? 0) - retry), c.venue.id).run();
+        return;
+      }
       await store(c, r);
     } catch (e) {
       console.error('[prices]', c.venue.id, (e as Error).message); // not stored: the place is simply pending until the next request
