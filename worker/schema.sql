@@ -100,3 +100,29 @@ CREATE TABLE IF NOT EXISTS place_counters (
   n   INTEGER NOT NULL,
   at  INTEGER NOT NULL               -- epoch milliseconds, for the nightly clean-up
 );
+
+-- ---- Shared check-ins and nicknames (worker/src/checkins.ts) ----
+-- A nickname is public and unique (case-insensitive); the phone is only a salted hash. Not expired: history is the point.
+CREATE TABLE IF NOT EXISTS people (
+  nick_lc     TEXT PRIMARY KEY,
+  nick        TEXT NOT NULL,
+  device_hash TEXT NOT NULL UNIQUE,
+  ip_hash     TEXT NOT NULL,
+  created_at  INTEGER NOT NULL,
+  renamed_at  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS people_ip ON people (ip_hash, created_at);
+-- One row per place, phone and day (a retry can't count twice). Beer places only.
+CREATE TABLE IF NOT EXISTS checkins (
+  venue_id    TEXT NOT NULL,
+  device_hash TEXT NOT NULL,
+  day         TEXT NOT NULL,          -- the phone's calendar day, "2026-12-02"
+  name        TEXT NOT NULL,
+  kind        TEXT NOT NULL,          -- bar | brewery | store | restaurant
+  ip_hash     TEXT NOT NULL,
+  created_at  INTEGER NOT NULL,       -- epoch milliseconds
+  PRIMARY KEY (venue_id, device_hash, day)
+);
+CREATE INDEX IF NOT EXISTS checkins_device ON checkins (device_hash, created_at);
+CREATE INDEX IF NOT EXISTS checkins_venue  ON checkins (venue_id, created_at);
+CREATE INDEX IF NOT EXISTS checkins_ip     ON checkins (ip_hash, created_at);

@@ -9,6 +9,8 @@ import type { BeerPrice } from '@gib/shared';
  */
 const BASE = ((import.meta.env.VITE_REPORTS_URL as string | undefined) ?? '').trim().replace(/\/+$/, '');
 export const reportsEnabled = BASE !== '';
+/** The service's address, for the other files that talk to it (check-ins). */
+export const reportsBase = BASE;
 
 /**
  * Currencies the deployed service understands. An older service saves any other one as dollars, so those stay on the
@@ -26,7 +28,7 @@ const read = <T>(key: string, fallback: T): T => { try { const v = localStorage.
 const write = (key: string, v: unknown) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage full or blocked: carry on */ } };
 
 /** Random, made once per phone: lets the service limit one phone without knowing who it is. */
-function deviceId(): string {
+export function deviceId(): string {
   const have = read<string>(DEVICE_KEY, '');
   if (/^[A-Za-z0-9-]{16,64}$/.test(have)) return have;
   const id = crypto.randomUUID();
@@ -35,7 +37,7 @@ function deviceId(): string {
 }
 
 /** fetch with a time limit (older phones have no AbortSignal.timeout). */
-async function timedFetch(url: string, init: RequestInit = {}, ms = 8000): Promise<Response> {
+export async function timedFetch(url: string, init: RequestInit = {}, ms = 8000): Promise<Response> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
   try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(timer); }

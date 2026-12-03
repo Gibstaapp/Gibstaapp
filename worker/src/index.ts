@@ -11,6 +11,7 @@
  *   DELETE /reports/:id          remove one (reporter's token, or the admin key)
  *   GET    /places?tiles=a,b,c   OpenStreetMap places in those squares, cached for everybody (places.ts)
  *                                -> { tiles: { id: { venues, fetchedAt } }, pending: [id, ...] }
+ *   POST   /people, POST /checkins, GET /checkins/place, GET /checkins/person   nicknames and shared check-ins (checkins.ts)
  *   GET    /health
  *
  * Reports are plain BeerPrice objects with source 'user', so the ranking code on the phones does not change.
@@ -20,6 +21,7 @@ import { tileId } from '../../shared/tiles.ts';
 import { getPlaces, parseTiles, purgePlaces, type PlacesOptions } from './places.ts';
 import { getPrices, parseNear, purgePrices, type PricesOptions } from './prices.ts';
 import { handleAdmin, purgeAdmin } from './admin.ts';
+import { handleCheckins, purgeCheckins } from './checkins.ts';
 
 // ---- the few parts of Cloudflare's runtime we use (no dependency: these are the shapes, nothing more) ----
 export interface D1Result<T = unknown> { results?: T[]; success: boolean; meta: { changes?: number } }
@@ -174,6 +176,11 @@ export async function handle(req: Request, env: Env, opts: Options = {}): Promis
 
   // For the background browser job, not phones: needs the X-Admin-Key header (admin.ts). No ADMIN_KEY set = it does not exist.
   if (path.startsWith('/admin/')) return handleAdmin(req, env, url, path, now);
+  // Nicknames and check-ins (checkins.ts)
+  if (path === '/people' || path.startsWith('/checkins')) {
+    const r = await handleCheckins(req, env, url, path, now, (body, status, extra) => reply(req, env, body, status, extra));
+    if (r) return r;
+  }
   if (path === '/places' && req.method === 'GET') return listPlaces(req, env, url, now, cache, opts);
   if (path === '/prices' && req.method === 'GET') return listPrices(req, env, url, now, opts);
   if (path === '/reports' && req.method === 'GET') return listReports(req, env, url, now, cache, opts);
@@ -336,6 +343,7 @@ export async function purge(env: Env, now = Date.now()): Promise<number> {
   await purgePlaces(env, now);
   await purgePrices(env, now);
   await purgeAdmin(env, now);
+  await purgeCheckins(env, now);
   return res.meta.changes ?? 0;
 }
 

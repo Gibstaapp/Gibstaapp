@@ -11,6 +11,7 @@ import { haversine } from '../geo.ts';
 import Compass, { type CompassTarget } from '../compass/Compass.tsx';
 import { directionsUrl, useLocation } from '../compass/sensors.ts';
 import RefreshBar from '../components/RefreshBar.tsx';
+import PlaceCommunity from '../components/PlaceCommunity.tsx';
 import { ACCENT, CardLink, Chips, EmptyState, FilterRow, LoadBar, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, SelectPill, BEER_VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
 
 const KINDS: readonly (readonly [BeerVenueKind | 'all', string])[] = [['all', 'All'], ['bar', '🍻 Bars'], ['brewery', '🏭 Breweries'], ['restaurant', '🍔 Restaurants'], ['store', '🏪 Stores']];
@@ -258,7 +259,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
   const current = list?.[idx] ?? null;
   shownId.current = current?.venue.id;
   const target: CompassTarget | null = current && {
-    id: current.venue.id, name: `${KIND_ICON[current.venue.kind]} ${current.venue.name}`, placeName: current.venue.name, lat: current.venue.lat, lng: current.venue.lng,
+    id: current.venue.id, name: `${KIND_ICON[current.venue.kind]} ${current.venue.name}`, placeName: current.venue.name, lat: current.venue.lat, lng: current.venue.lng, kind: current.venue.kind,
     headline: current.best ? (
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className={`text-2xl font-bold ${ACCENT.beer.text}`}>{money(current.best.price, current.best.currency)}</span>
@@ -374,6 +375,8 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
           {v.website && <a href={v.website} target="_blank" rel="noreferrer" className="flex-1 text-center rounded-lg bg-zinc-800 py-2">Website</a>}
           {v.phone && <a href={`tel:${v.phone}`} className="rounded-lg bg-zinc-800 px-3 py-2">📞</a>}
         </div>
+
+        <PlaceCommunity venueId={v.id} />
 
         <section>
           <h3 className="font-semibold mb-1">Prices we know</h3>

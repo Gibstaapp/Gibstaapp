@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { dayKey, fmtDistance, fmtNear, placeBadge, visitsToNext, type Badge } from '@gib/shared';
+import { dayKey, firstBadge, fmtDistance, fmtNear, placeBadge, visitsToNext, type Badge, type BeerVenueKind } from '@gib/shared';
 import { useRegion } from '../region.ts';
 import { haversine } from '../geo.ts';
 import { bearing, directionsUrl, shortestArc, useHeading, type Fix } from './sensors.ts';
@@ -7,6 +7,9 @@ import Heat, { closeness, heatLabel } from './Heat.tsx';
 import { ACCENT, type Accent } from '../components/Place.tsx';
 import { CHECKIN_MILES, useVisits } from '../badges.ts';
 import BadgeParty from '../components/BadgeParty.tsx';
+import NickPrompt from '../components/NickPrompt.tsx';
+import PlaceCommunity from '../components/PlaceCommunity.tsx';
+import { checkinsEnabled, declineNick, getNick, nickDeclined, saveFirst, shareCheckIn } from '../checkinsApi.ts';
 
 export interface CompassTarget {
   id: string;
@@ -15,6 +18,8 @@ export interface CompassTarget {
   placeName?: string;
   lat: number;
   lng: number;
+  /** Beer places: what kind of place (shared check-ins need it; weed targets leave it out and stay private). */
+  kind?: BeerVenueKind;
   /** Big line under the name: price, deal… */
   headline?: ReactNode;
   /** Small lines: open status, address… */
@@ -48,6 +53,8 @@ export default function Compass({ fix, target, side, onPrev, onNext, position, l
   const { state, requestPermission } = useHeading();
   const { log, visit } = useVisits();
   const [party, setParty] = useState<Badge[]>([]);
+  const [askNick, setAskNick] = useState(false);
+  const [shared, setShared] = useState(0); // bumped when a check-in has been shared, so the community line reloads
   const heading = state.status === 'live' ? state.heading : 0;
   const brg = target ? bearing(fix.lat, fix.lng, target.lat, target.lng) : 0;
   const dist = target ? haversine(fix.lat, fix.lng, target.lat, target.lng) : 0;
@@ -67,6 +74,23 @@ export default function Compass({ fix, target, side, onPrev, onNext, position, l
   const checkInHint = doneToday ? 'Checked in today. Come back tomorrow for the next one.'
     : fix.source !== 'gps' ? 'Turn on location to check in when you get there.'
       : near ? 'You made it! Tap to count this visit.' : `Get within ${fmtDistance(CHECKIN_MILES, region.units)} to check in.`;
+
+  // Count the visit on this phone, then (beer places, with a nickname) tell everyone; the service says whether you were first.
+  const doCheckIn = () => {
+    if (!target) return;
+    const place = { id: target.id, name: target.placeName ?? target.name, side };
+    setParty(visit(place));
+    if (side === 'beer' && target.kind) {
+      void shareCheckIn({ id: place.id, name: place.name, kind: target.kind, lat: target.lat, lng: target.lng }, { lat: fix.lat, lng: fix.lng }, dayKey()).then((r) => {
+        if (r?.added && r.first) { saveFirst({ id: place.id, name: place.name, day: dayKey() }); setParty((p) => [...p, firstBadge(place)]); }
+        setShared((n) => n + 1);
+      });
+    }
+  };
+  const tryCheckIn = () => {
+    if (side === 'beer' && target?.kind && checkinsEnabled && !getNick() && !nickDeclined()) { setAskNick(true); return; }
+    doCheckIn();
+  };
 
   return (
     <div className="flex flex-col items-center px-4 pt-4 pb-6 gap-4">
@@ -172,15 +196,17 @@ export default function Compass({ fix, target, side, onPrev, onNext, position, l
               <p className="text-[11px] text-zinc-500 mt-1">{checkInHint}</p>
             </div>
             <button disabled={!near || doneToday}
-              onClick={() => setParty(visit({ id: target.id, name: target.placeName ?? target.name, side }))}
+              onClick={tryCheckIn}
               className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-black disabled:bg-zinc-800 disabled:text-zinc-500"
               style={!near || doneToday ? undefined : { background: accent }}>
               {doneToday ? '✔ Checked in' : '📍 Check in'}
             </button>
           </div>
+          {side === 'beer' && target.kind && <div className="pt-2"><PlaceCommunity venueId={target.id} refresh={shared} /></div>}
           {doneToday && afterCheckIn}
         </div>
       )}
+      {askNick && <NickPrompt onCancel={() => setAskNick(false)} onPrivate={() => { declineNick(); setAskNick(false); doCheckIn(); }} onDone={() => { setAskNick(false); doCheckIn(); }} />}
       {party.length > 0 && <BadgeParty badges={party} onClose={() => setParty([])} />}
     </div>
   );

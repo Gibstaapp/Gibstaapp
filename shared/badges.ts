@@ -40,6 +40,14 @@ export interface Badge extends BadgeTier {
   count: number;         // visits (or places) so far
 }
 
+/**
+ * "First Here": the first person to check in at a place (beer places only, decided by the shared service, so it is the same for
+ * everybody). Earned once per place; the phone keeps the list (`web/src/checkinsApi.ts`).
+ */
+export const firstBadge = (place: { id: string; name: string }): Badge => ({
+  visits: 1, emoji: '🥇', title: 'First Here', blurb: 'You were the first person to check in at this place. Everyone can see it.', key: `first:${place.id}`, side: 'beer', place: place.name, count: 1,
+});
+
 const tierFor = (tiers: BadgeTier[], n: number) => [...tiers].reverse().find((t) => n >= t.visits);
 
 /** Highest badge earned at one place, if any. */
