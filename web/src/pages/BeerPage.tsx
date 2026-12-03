@@ -352,7 +352,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
 
       {list && list.length > 0 && view === 'list' && (
         <div className="p-3 space-y-3">
-          <p className="text-xs text-zinc-500 px-1">{list.length} places{openNow ? ' open now' : ''} · {priced} with a price right now · from {fix.source === 'gps' ? 'your location' : `${region.codeName} ${profile.homeZip}`}</p>
+          <p className="text-xs text-zinc-500 px-1">{openNow ? `${list.filter((r) => r.isOpen !== null).length} places open now${list.some((r) => r.isOpen === null) ? ` + ${list.filter((r) => r.isOpen === null).length} with no hours listed` : ''}` : `${list.length} places`} · {priced} with a price right now · from {fix.source === 'gps' ? 'your location' : `${region.codeName} ${profile.homeZip}`}</p>
           <ul className="space-y-3">
             {list.map((r, i) => (<Fragment key={r.venue.id}>
               {openNow && r.isOpen === null && (i === 0 || list[i - 1].isOpen !== null) && (
