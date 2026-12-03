@@ -86,6 +86,7 @@ Two developers each work with their own Claude Code on this repo. Use a branch +
 
 ## Conventions and gotchas
 - **Data honesty:** only show prices that came from a real source (website, user report, team-verified seed). Always label the source and keep the original snippet as fine print. Never invent or "example" beer deals in live data.
+- **Confirmed places stay (owner rule, Dec 2):** once a place and its prices/hours are confirmed and working (team-verified seed, a bar's own website read, a person's report), no refresh, cleanup or new guard may delete it or blank its data unless MORE ACCURATE data replaces it (a newer read of the place's own site, a verified closure such as OSM lifecycle tags or a "permanently closed" homepage). A source that merely fails, times out, is refused, or finds nothing keeps what was there (see "A failed source keeps its previous data"). A new rule that would hide or clear existing confirmed data is checked against the published data first, listing every place it would remove, before it ships. Seed places (`seed:*`) are never removed by OSM/Overture cleanup.
 - **Windows Git Bash:** `sed`, heredocs and `node -e` one-liners mangle regex `\b` (it becomes a backspace) and backticks / `${}`. Edit regex-heavy or template-literal code with the Edit tool.
 - **Times:** the server runs in Pacific time. Beer queries send `tzOffset`, so open/closed and happy hours use the phone's local time.
   Weed store hours are always judged on San Diego time (`wallClockIn`). Tests pin the time zone in `server/vitest.config.ts`.
