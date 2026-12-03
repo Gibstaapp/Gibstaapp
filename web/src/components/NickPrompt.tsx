@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { claimNick } from '../checkinsApi.ts';
+import { claimNick, getNickCode } from '../checkinsApi.ts';
 import { ACCENT } from './Place.tsx';
 
 /**
@@ -10,13 +10,26 @@ export default function NickPrompt({ onDone, onPrivate, onCancel }: { onDone: (n
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [saved, setSaved] = useState('');
   const save = async () => {
     if (busy || name.trim().length < 2) return;
     setBusy(true); setErr('');
     const r = await claimNick(name);
     setBusy(false);
-    if (r.ok) onDone(r.nick); else setErr(r.message);
+    if (r.ok) setSaved(r.nick); else setErr(r.message);
   };
+  // The recovery code is shown once right after the name is claimed, so a person who never opens Badges still has it.
+  if (saved) return (
+    <div className="fixed inset-0 z-50 bg-black/75 grid place-items-center p-6" role="dialog" aria-label="Nickname saved">
+      <div className="w-full max-w-xs rounded-3xl border-2 bg-zinc-950 p-5 space-y-3" style={{ borderColor: ACCENT.beer.hex }}>
+        <h2 className="text-xl font-bold">You are {saved}</h2>
+        <p className="text-sm text-zinc-400">Recovery code, in case you ever clear this browser's data:</p>
+        <p className="font-mono text-lg text-center select-all rounded-lg bg-zinc-900 py-2">{getNickCode()}</p>
+        <p className="text-[11px] text-zinc-500">It is also on the Badges page. Enter your nickname and this code there to get your name and history back.</p>
+        <button onClick={() => onDone(saved)} className="w-full rounded-xl py-2.5 font-semibold text-black" style={{ background: ACCENT.beer.hex }}>Got it, check in</button>
+      </div>
+    </div>
+  );
   return (
     <div className="fixed inset-0 z-50 bg-black/75 grid place-items-center p-6" role="dialog" aria-label="Pick a nickname" onClick={onCancel}>
       <div className="w-full max-w-xs rounded-3xl border-2 bg-zinc-950 p-5 space-y-3" style={{ borderColor: ACCENT.beer.hex }} onClick={(e) => e.stopPropagation()}>

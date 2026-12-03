@@ -75,6 +75,28 @@ describe('recovery after clearing the phone', () => {
     expect(await code(env, 'gibby')).toBe(c1);
   });
 
+  it('a former owner code does not work once someone else holds the name', async () => {
+    const { env } = makeEnv();
+    const old = await code(env, 'Gibby', dev(1));
+    expect((await send(post('/people', { nick: 'Gibby2' }, { device: dev(1) }), env)).status).toBe(200); // renamed away: "Gibby" is free
+    expect((await send(post('/people', { nick: 'Gibby' }, { device: dev(2) }), env, NOW + 1000)).status).toBe(201);
+    await send(post('/checkins', at(), { device: dev(2) }), env, NOW + 2000);
+    const steal = await send(post('/people', { nick: 'Gibby', code: old }, { device: dev(3) }), env, NOW + 3000);
+    expect(steal.status).toBe(403);
+    expect((await json(await send(get('/checkins/person?nick=Gibby'), env))).visits).toBe(1); // Andy's history stayed put
+  });
+
+  it('the owner code keeps working after a rename, a restart of the app and a recovery', async () => {
+    const { env } = makeEnv();
+    const first = await code(env, 'Gibby', dev(1));
+    expect(await code(env, 'Gibby', dev(1))).toBe(first);
+    const second = await code(env, 'Gibby2', dev(1));
+    expect(second).not.toBe(first);
+    const back = await send(post('/people', { nick: 'Gibby2', code: second }, { device: dev(2) }), env);
+    expect(back.status).toBe(200);
+    expect((await json(back)).code).toBe(second);
+  });
+
   it('moves the name and its history to a new phone with the right code, and the old phone loses it', async () => {
     const { env } = makeEnv();
     const c = await code(env, 'Gibby', dev(1));

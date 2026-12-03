@@ -77,10 +77,11 @@ export async function handleCheckins(req: Request, env: Env, url: URL, path: str
 
 // ---- POST /people ----
 /**
- * The recovery code for a nickname: worked out from the name and the secret, so nothing extra is stored. Shown to its owner on the Badges
+ * The recovery code for a nickname: worked out from the name, WHEN IT WAS CLAIMED (people.created_at) and the secret, so nothing extra is stored.
+ * Tying it to the claim means a former owner's code stops working once the name is freed (renamed away, purged) and someone else claims it. Shown to its owner on the Badges
  * page; if the phone's data is cleared (a new device id), the name plus this code moves the nickname and its check-ins to the new phone.
  */
-export const recoveryCode = async (env: Env, nickLc: string) => (await hmac(env.IP_SALT, `recover:${nickLc}`)).slice(0, 16).replace(/(.{4})(?=.)/g, '$1-');
+export const recoveryCode = async (env: Env, nickLc: string, claimedAt: number) => (await hmac(env.IP_SALT, `recover:${nickLc}:${claimedAt}`)).slice(0, 16).replace(/(.{4})(?=.)/g, '$1-');
 async function hmac(key: string, text: string): Promise<string> {
   const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return hex(await crypto.subtle.sign('HMAC', k, enc.encode(text)));
@@ -97,22 +98,22 @@ async function claimNick(req: Request, env: Env, reply: Reply, now: number): Pro
   const device = await deviceHashOf(req, env); if (!device) return reply({ error: 'Missing device id' }, 400);
   const c = checkNick(body.nick); if (!c.ok) return reply({ error: c.error }, 400);
   const lc = c.nick.toLowerCase();
-  const done = async (status = 200) => reply({ nick: c.nick, code: await recoveryCode(env, lc) }, status);
-  const mine = await env.DB.prepare('SELECT nick, nick_lc FROM people WHERE device_hash = ?1').bind(device).first<{ nick: string; nick_lc: string }>();
+  const done = async (claimedAt: number, status = 200) => reply({ nick: c.nick, code: await recoveryCode(env, lc, claimedAt) }, status);
+  const mine = await env.DB.prepare('SELECT nick, nick_lc, created_at FROM people WHERE device_hash = ?1').bind(device).first<{ nick: string; nick_lc: string; created_at: number }>();
   if (mine?.nick_lc === lc) { // same name (maybe different capital letters)
     if (mine.nick !== c.nick) await env.DB.prepare('UPDATE people SET nick = ?2 WHERE device_hash = ?1').bind(device, c.nick).run();
-    return done();
+    return done(mine.created_at);
   }
-  const taken = await env.DB.prepare('SELECT device_hash FROM people WHERE nick_lc = ?1').bind(lc).first<{ device_hash: string }>();
+  const taken = await env.DB.prepare('SELECT device_hash, created_at FROM people WHERE nick_lc = ?1').bind(lc).first<{ device_hash: string; created_at: number }>();
   // Recovery: this phone's data was cleared. The name's code proves it is theirs; the name and all its check-ins move here.
   if (taken && taken.device_hash !== device && typeof body.code === 'string') {
-    if (!sameText(body.code.trim().toLowerCase(), (await recoveryCode(env, lc)).toLowerCase())) return reply({ error: 'That recovery code does not match' }, 403);
+    if (!sameText(body.code.trim().toLowerCase(), (await recoveryCode(env, lc, taken.created_at)).toLowerCase())) return reply({ error: 'That recovery code does not match' }, 403);
     await env.DB.prepare('UPDATE OR IGNORE checkins SET device_hash = ?2 WHERE device_hash = ?1').bind(taken.device_hash, device).run();
     await env.DB.prepare('DELETE FROM checkins WHERE device_hash = ?1').bind(taken.device_hash).run();
     // A name picked since clearing is dropped; this phone's check-ins since then are already under its device and join the recovered name.
     if (mine) await env.DB.prepare('DELETE FROM people WHERE device_hash = ?1').bind(device).run();
     await env.DB.prepare('UPDATE people SET device_hash = ?2 WHERE nick_lc = ?1').bind(lc, device).run();
-    return done();
+    return done(taken.created_at);
   }
   // A phone may rename itself at most once a day (stops name-swapping to dodge a ban or confuse the lists).
   if (mine) {
@@ -131,7 +132,7 @@ async function claimNick(req: Request, env: Env, reply: Reply, now: number): Pro
     const res = await env.DB.prepare('INSERT INTO people (nick_lc, nick, device_hash, ip_hash, created_at, renamed_at) VALUES (?1, ?2, ?3, ?4, ?5, 0) ON CONFLICT DO NOTHING').bind(lc, c.nick, device, ipHash, now).run();
     if (!res.meta.changes) return reply({ error: 'That nickname is taken' }, 409); // two phones picked it at the same moment
   }
-  return done(mine ? 200 : 201);
+  return done(mine ? mine.created_at : now, mine ? 200 : 201);
 }
 
 // ---- POST /checkins ----
