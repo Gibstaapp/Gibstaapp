@@ -113,6 +113,11 @@ describe('shared reports: adding', () => {
     expect(report.start).toBeUndefined();
     const eur = await json(await handle(post(good({ currency: 'EUR' })), env, { now: NOW, cache: null }));
     expect(eur.report.currency).toBe('EUR');
+    // Every currency the app offers is kept as itself (the website shares them all now).
+    for (const c of ['GBP', 'CAD', 'JPY']) {
+      const r = await json(await handle(post(good({ currency: c, price: c === 'JPY' ? 700 : 5 })), env, { now: NOW, cache: null }));
+      expect(r.report?.currency, c).toBe(c);
+    }
     // An unknown currency is refused: keeping the number without it would show it as dollars.
     expect((await handle(post(good({ currency: 'XXX' })), env, { now: NOW, cache: null })).status).toBe(400);
   });

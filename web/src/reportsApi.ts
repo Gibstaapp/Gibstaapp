@@ -1,4 +1,5 @@
 import type { BeerPrice } from '@gib/shared';
+import { isCurrency } from '../../shared/beer.ts';
 
 /**
  * Shared price reports for the website (the Cloudflare Worker in /worker). Everything here is switched on by the
@@ -13,10 +14,10 @@ export const reportsEnabled = BASE !== '';
 export const reportsBase = BASE;
 
 /**
- * Currencies the deployed service understands. An older service saves any other one as dollars, so those stay on the
- * phone. Add the rest here only after the Worker that accepts them has been deployed.
+ * Every currency the app offers is shared: the deployed Worker (Dec 3 2026) validates against the same list and keeps
+ * the currency with the report. (An older Worker saved any other one as dollars; it is gone.)
  */
-export const canShare = (currency: string | undefined) => !currency || currency === 'USD' || currency === 'EUR';
+export const canShare = (currency: string | undefined) => !currency || isCurrency(currency);
 
 /** Reports made on this phone (same key staticApi has always used). */
 export const LOCAL_REPORTS_KEY = 'gib.beerReports';
