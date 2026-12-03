@@ -416,3 +416,15 @@ describe('Overture-only places: carried hours are the site\'s (Duck Foot)', () =
     expect(withoutUnprovenSharedHours([v('a', '978 N Coast Hwy 101'), v('b', '8920 Kenamar Dr')]).dropped).toBe(2);
   });
 });
+
+describe('export check groups by host (Duck Foot: own page + home page, both print both addresses)', () => {
+  const week = 'Mo 14:00-21:00; Tu 13:00-21:00; We 12:00-22:00; Th 12:00-22:00; Fr 12:00-22:00';
+  const v = (id: string, address: string, website: string, extra: object = {}) => ({ id, address, website, openingHours: week, hoursFrom: 'site' as const, ...extra });
+  it('drops both when neither has proof, even though their website fields are different pages', () => {
+    expect(withoutUnprovenSharedHours([v('a', '978 N Coast Hwy 101', 'https://duckfootbeer.com/leucadia'), v('b', '8920 Kenamar Dr', 'https://duckfootbeer.com')]).dropped).toBe(2);
+  });
+  it('keeps a location page that has proof, drops the one without', () => {
+    const r = withoutUnprovenSharedHours([v('a', '978 N Coast Hwy 101', 'https://duckfootbeer.com/leucadia', { hoursAddrOk: true }), v('b', '8920 Kenamar Dr', 'https://duckfootbeer.com')]);
+    expect(r.dropped).toBe(1);
+  });
+});

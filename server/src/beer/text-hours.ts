@@ -280,7 +280,9 @@ export function pageAddressKeys(text: string): Set<string> {
  * The rest lose the hours (the map's own come back at the next map read). Returns the places to publish and how many lost hours.
  */
 export function withoutUnprovenSharedHours<T extends { id: string; website?: string; address?: string; openingHours?: string; hoursFrom?: 'site'; hoursAddrOk?: boolean; mapHours?: string; source?: string }>(venues: T[]): { venues: T[]; dropped: number } {
-  const page = (u?: string) => { try { if (!u) return ''; const x = new URL(u); return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, ''); } catch { return ''; } };
+  // By host, not page: Duck Foot's two locations list their own page (/leucadia) and the home page, and every page prints both addresses.
+  // A location page that prints only its own address carries proof (hoursAddrOk) and stays.
+  const page = (u?: string) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
   const groups = new Map<string, T[]>();
   for (const v of venues) {
     // (an Overture-only place's hours can only be the site's: Overture supplies none)
