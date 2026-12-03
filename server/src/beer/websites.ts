@@ -2,7 +2,7 @@ import { isBeerPrice, type BeerPrice, type BeerVenue, type HappyHour } from '@gi
 import { htmlToText } from './extract.ts';
 import { looksLikeMenu, readDocs } from './site-docs.ts';
 import { MAX_PDF_BYTES, OcrSession, flipbookLinks, flipbookPdf, pdfLinks, pdfToText } from './pdf.ts';
-import { anyTraceOfVenue, looksLikeVenue } from './hints.ts';
+import { looksLikeVenue } from './hints.ts';
 import { addressKey, addressOnPage, pageAddressKeys, pageHours, structuredAddressProves } from './text-hours.ts';
 /**
  * Of a site's pages that give hours, the one that is about THIS place: it prints the place's own address and no other (a branch's own
@@ -215,10 +215,9 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       // (Otherwise another place's prices would end up here. Skipped like a site that didn't load: nothing is wiped.)
       if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, renderedHome?.text ?? htmlToText(home), v.website)) {
         wrongSite++;
-        // A place only Overture knows, whose website doesn't even name it: nothing shows it exists, so it is not shown.
-        // Only when the site shows no trace of the name at all: a branch name with location words ("Old Town") fails the strict check yet is real.
-        // (a site that turned our visit away, e.g. Pendry's 403, says nothing about the place: kept)
-        if (v.source === 'overture' && !refused.has(v.website!) && !anyTraceOfVenue(v.name, renderedHome?.text ?? htmlToText(home), v.website)) closedIds.push(v.id);
+        // Never deleted for this (owner rule, Dec 2: a place stays unless better data replaces it). A site that doesn't name the place
+        // is weak evidence: bars inside hotels, universities and food halls list the parent's website (Level 9 Rooftop Bar, Bleu Bar,
+        // The Apollo Room), and 19 real-looking San Diego places vanished in one run when this deleted them. Only its prices are skipped.
         continue;
       }
       const pages: [string, string, string?][] = [[v.website!, home, renderedHome?.text]];

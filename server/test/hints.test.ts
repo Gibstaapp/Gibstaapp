@@ -144,14 +144,20 @@ describe('domainIsName: a site whose domain carries the whole name is the place\
   });
 });
 
+// A real page has more text than a stub: pad the short samples with unrelated words so they count as a real page.
+const FILLER = ' Reservations gift cards parking directions careers newsletter privacy policy terms contact catering events private parties weekly specials menu items seasonal ingredients locally sourced family owned since nineteen ninety open daily follow us for updates on new arrivals and community events happening around town this month.';
 describe('anyTraceOfVenue: only a site with no trace of the name may delete an Overture-only place (Dec 2 diff of 42 dropped places)', () => {
   it.each([
     ['Societe Brewing Old Town', 'https://www.societebrewing.com', 'Société Brewing Company craft beer in Kearny Mesa', true],
     ['Little Miss Brewing Eastlake', 'http://www.littlemissbrewing.com', 'Little Miss Brewing taproom hours', true],
     ["Wild Wooly's Saloon", 'http://www.wildwoollys.com', 'Welcome to Wild Woolly’s Saloon', true],
     ['Bolt Brewery - Little Italy', 'https://www.boltbrewery.com', 'Bolt Brewery taproom', true],
-    ['Exuberant Theatre Company', 'http://www.exubs.com', 'Skate shop deals and boards', false],
-    ["Bing's Bar", 'http://www.liliansrsf.com', 'Lilian steakhouse reservations', false],
-    ['Bar', 'http://www.spatorreypines.com', 'Spa at Torrey Pines', false],
+    ['Exuberant Theatre Company', 'http://www.exubs.com', 'Skate shop deals and boards' + FILLER, false],
+    ["Bing's Bar", 'http://www.liliansrsf.com', 'Lilian steakhouse reservations' + FILLER, false],
+    // can't judge: nothing distinctive to look for, or a page with no real text: never deleted
+    ['Bar', 'http://www.spatorreypines.com', 'Spa at Torrey Pines' + FILLER, true],
+    ['SD TapRoom', 'http://www.sdtaproom.com', 'Craft beer on tap' + FILLER, true],
+    ['Inzane Brewing Co.', 'http://www.wavelengthbrewco.com', '', true],
+    ['Exuberant Theatre Company', 'http://www.exubs.com', 'Loading', true],
   ])('%s', (name, url, text, want) => { expect(anyTraceOfVenue(name, text, url)).toBe(want); });
 });

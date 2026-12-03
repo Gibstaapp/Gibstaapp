@@ -154,10 +154,15 @@ export function domainIsName(url: string, name: string): boolean {
  * location words ("Societe Brewing Old Town", "Little Miss Brewing Eastlake") that the page never repeats, so the half-the-words
  * rule alone wrongly dropped real, open bars (found by diffing the published San Diego data, Dec 2).
  */
+/** A page with less visible text than this tells us nothing about who the place is. */
+const THIN_PAGE_CHARS = 300;
 export function anyTraceOfVenue(name: string, pageText: string, website?: string): boolean {
   const squash = (s: string) => s.replace(/(.)\1+/g, '$1');
   const tokens = words(name).filter((w) => !GENERIC.has(w) && w.length >= 4);
-  if (!tokens.length) return false;
+  // Can't judge, so never delete (owner rule: a place stays unless better data replaces it): a name of only generic or short words
+  // ("SD TapRoom", "The Pub") has nothing to look for, and a page with almost no text (a JavaScript shell, a redirect stub) shows nothing either way.
+  if (!tokens.length) return true;
+  if (pageText.trim().length < THIN_PAGE_CHARS) return true;
   const hay = words(pageText.slice(0, 30_000)).join(' ');
   let host = '';
   try { host = website ? new URL(website).hostname.toLowerCase().replace(/^www\./, '').replace(/[^a-z0-9]/g, '') : ''; } catch { /* no host */ }
