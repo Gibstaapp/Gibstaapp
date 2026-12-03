@@ -68,19 +68,16 @@ export const builtByScript = (html: string, text: string) => text.replace(/\s+/g
 const CLOSED_PHRASE = /\b(?:permanently closed|closed permanently|(?:we|we've|we have|has|have) (?:officially |now )?closed (?:our|its|the) doors|closed for good(?! (?:behaviou?r|measure|reason|luck))|(?:is|are) now (?:permanently )?closed for business)\b/gi;
 // "Our <Name> location/restaurant/store ... is permanently closed": a notice about another branch of a chain.
 const OTHER_BRANCH = /\bour\s+(?!doors\b|location\b|restaurant\b|bar\b|store\b|taproom\b|shop\b)[\w'’.&-]+(?:\s+[\w'’.&-]+){0,3}\s+(?:location|restaurant|store|taproom|bar|shop|branch)\b/i;
+// A customer review or a quote about ANOTHER business ("view by Yelp Jake S.: Crazy how Le Souk closed permanently"): not this place closing.
+const REVIEW_CONTEXT = /\b(?:yelp|tripadvisor|google reviews?|reviews?|reviewed|testimonials?)\b|\bhow\s+[\w'’.&-]+(?:\s+[\w'’.&-]+){0,5}\s+(?:has\s+|have\s+)?(?:closed|shut)|["“”]/i;
 export function closedForGood(text: string): boolean {
-  for (const m of text.matchAll(CLOSED_PHRASE)) {
-    const around = text.slice(Math.max(0, m.index! - 90), m.index! + m[0].length + 30);
-    if (OTHER_BRANCH.test(around)) continue;
-    return true;
-  }
-  return false;
+  return closedForGoodPhrase(text) !== null;
 }
 /** The sentence that made `closedForGood` say yes (for the log), or null. */
 export function closedForGoodPhrase(text: string): string | null {
   for (const m of text.matchAll(CLOSED_PHRASE)) {
     const around = text.slice(Math.max(0, m.index! - 90), m.index! + m[0].length + 30);
-    if (OTHER_BRANCH.test(around)) continue;
+    if (OTHER_BRANCH.test(around) || REVIEW_CONTEXT.test(around)) continue;
     return text.slice(Math.max(0, m.index! - 50), m.index! + m[0].length + 40).replace(/[ \t\r\n]+/g, ' ').trim();
   }
   return null;
