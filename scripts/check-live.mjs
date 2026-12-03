@@ -52,7 +52,7 @@ console.log(`site ${SITE}, built ${index.builtAt}`);
     }
   }
   check('Restaurants with beer prices (was 399 before the filters)', withBeer >= 300, `${withBeer} of ${restaurants} restaurants`);
-  console.log(`info  bars, breweries and stores with beer prices: ${bars} (no baseline yet: write it down after a good run and turn this into a check)`);
+  check('Bars, breweries and stores with beer prices (was 672 on Dec 3)', bars >= 540, `${bars} places`);
   check('Places with opening hours are at least 30% (was 30%, then 36%)', hoursKnown >= nonRestaurant * 0.3, `${hoursKnown} of ${nonRestaurant}`);
 }
 // Hours that were filled in from sites: North Park Beer Co and Cordova.
