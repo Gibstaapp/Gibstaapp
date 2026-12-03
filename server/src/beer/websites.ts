@@ -46,7 +46,7 @@ export function dropSharedHours(venues: { id: string; website?: string; address?
   }
   return dropped;
 }
-import { CLOSED_FOR_GOOD, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, siteLinks } from './site-links.ts';
+import { CLOSED_FOR_GOOD, closedForGoodPhrase, MAX_PAGES, SKIP_HOST, builtByScript, menuHostLinks, siteLinks } from './site-links.ts';
 // These live in site-links.ts (browser-safe); re-exported so existing imports of them from here keep working.
 export { CLOSED_FOR_GOOD, builtByScript, menuHostLinks, siteLinks };
 import { otherCityPage } from './other-city.ts';
@@ -211,7 +211,7 @@ export async function crawlVenueSites(venues: BeerVenue[], log: (m: string) => v
       if (renderedHome) { rendered++; home = renderedHome.html; }
       if (!home) { unreachable++; continue; }
       // Closed for good, says their own homepage: the place goes.
-      { const homeText = (renderedHome?.text ?? htmlToText(home)).slice(0, 4000); if (CLOSED_FOR_GOOD.test(homeText)) { closedIds.push(v.id); closedNotes.push(`${v.name} (${v.id}): ${homeText.replace(/s+/g, ' ').match(/.{0,50}(?:permanently closed|closed permanently|closed (?:our|its|the) doors|closed for good|now (?:permanently )?closed).{0,40}/i)?.[0] ?? '?'}`); continue; } }
+      { const homeText = (renderedHome?.text ?? htmlToText(home)).slice(0, 4000); if (CLOSED_FOR_GOOD.test(homeText)) { closedIds.push(v.id); closedNotes.push(`${v.name} (${v.id}): ${closedForGoodPhrase(homeText) ?? '?'}`); continue; } }
       // A website we only know from a match with Overture Maps must be about this place: its page names it.
       // (Otherwise another place's prices would end up here. Skipped like a site that didn't load: nothing is wiped.)
       if (v.websiteSource === 'overture' && !looksLikeVenue(v.name, renderedHome?.text ?? htmlToText(home), v.website)) {

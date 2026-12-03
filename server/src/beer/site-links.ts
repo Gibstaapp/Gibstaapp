@@ -76,5 +76,14 @@ export function closedForGood(text: string): boolean {
   }
   return false;
 }
+/** The sentence that made `closedForGood` say yes (for the log), or null. */
+export function closedForGoodPhrase(text: string): string | null {
+  for (const m of text.matchAll(CLOSED_PHRASE)) {
+    const around = text.slice(Math.max(0, m.index! - 90), m.index! + m[0].length + 30);
+    if (OTHER_BRANCH.test(around)) continue;
+    return text.slice(Math.max(0, m.index! - 50), m.index! + m[0].length + 40).replace(/[ \t\r\n]+/g, ' ').trim();
+  }
+  return null;
+}
 /** Shaped like the old regex (callers use .test) so every call site stays as it was. */
 export const CLOSED_FOR_GOOD = { test: (text: string) => closedForGood(text) };

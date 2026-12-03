@@ -161,3 +161,9 @@ describe('anyTraceOfVenue: only a site with no trace of the name may delete an O
     ['Exuberant Theatre Company', 'http://www.exubs.com', 'Loading', true],
   ])('%s', (name, url, text, want) => { expect(anyTraceOfVenue(name, text, url)).toBe(want); });
 });
+
+import { closedForGoodPhrase } from '../src/beer/site-links.ts';
+describe('closedForGoodPhrase gives the sentence the log shows', () => {
+  it('finds it', () => { expect(closedForGoodPhrase('Bar Vacilando has closed its doors. Thank you.')).toMatch(/closed its doors/); });
+  it('is null for a notice about another branch', () => { expect(closedForGoodPhrase('Our Pacific Beach location is permanently closed. Visit us downtown.')).toBeNull(); });
+});
