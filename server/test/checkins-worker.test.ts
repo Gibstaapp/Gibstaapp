@@ -65,6 +65,46 @@ describe('nicknames', () => {
   });
 });
 
+describe('recovery after clearing the phone', () => {
+  const code = async (env: Env, nick: string, device = dev(1)) => (await json(await send(post('/people', { nick }, { device }), env))).code as string;
+
+  it('gives a code when a name is claimed, and the same code again later', async () => {
+    const { env } = makeEnv();
+    const c1 = await code(env, 'Gibby');
+    expect(c1).toMatch(/^[0-9a-f]{4}(-[0-9a-f]{4}){3}$/);
+    expect(await code(env, 'gibby')).toBe(c1);
+  });
+
+  it('moves the name and its history to a new phone with the right code, and the old phone loses it', async () => {
+    const { env } = makeEnv();
+    const c = await code(env, 'Gibby', dev(1));
+    for (let d = 0; d < 3; d++) await send(post('/checkins', at({ day: dayOf(NOW + d * DAY) }), { device: dev(1) }), env, NOW + d * DAY);
+    // site data cleared: a new device id asks for the same name
+    expect((await send(post('/people', { nick: 'Gibby' }, { device: dev(2) }), env)).status).toBe(409);
+    expect((await send(post('/people', { nick: 'Gibby', code: '0000-0000-0000-0000' }, { device: dev(2) }), env)).status).toBe(403);
+    const ok = await send(post('/people', { nick: 'Gibby', code: c }, { device: dev(2) }), env);
+    expect(ok.status).toBe(200);
+    const stats = await json(await send(get('/checkins/person?nick=Gibby'), env));
+    expect(stats).toMatchObject({ nick: 'Gibby', visits: 3, places: 1 });
+    // the new phone can check in as Gibby; the old one is now nobody
+    expect((await send(post('/checkins', at({ venueId: 'osm:node/9', name: 'Other' }), { device: dev(2) }), env, NOW + 1000)).status).toBe(201);
+    expect((await send(post('/checkins', at({ venueId: 'osm:node/10', name: 'Other2' }), { device: dev(1) }), env, NOW + 2000)).status).toBe(403);
+    // and "first here" stays with Gibby
+    expect((await json(await send(get('/checkins/place?venue=seed:chicagofiregrill'), env))).first.nick).toBe('Gibby');
+  });
+
+  it('a name picked after clearing is replaced by the recovered one, keeping the check-ins made since', async () => {
+    const { env } = makeEnv();
+    const c = await code(env, 'Gibby', dev(1));
+    await send(post('/checkins', at(), { device: dev(1) }), env);
+    await person(env, 'Temp', dev(2), '5.5.5.5');
+    await send(post('/checkins', at({ venueId: 'osm:node/9', name: 'Other' }), { device: dev(2), ip: '5.5.5.5' }), env, NOW + 1000);
+    expect((await send(post('/people', { nick: 'Gibby', code: c }, { device: dev(2), ip: '5.5.5.5' }), env)).status).toBe(200);
+    expect(await json(await send(get('/checkins/person?nick=Gibby'), env))).toMatchObject({ visits: 2, places: 2 });
+    expect((await send(get('/checkins/person?nick=Temp'), env)).status).toBe(404);
+  });
+});
+
 describe('check-ins', () => {
   it('needs a nickname first', async () => {
     const { env } = makeEnv();

@@ -25,6 +25,7 @@ export default function NickPrompt({ onDone, onPrivate, onCancel }: { onDone: (n
         <input autoFocus value={name} maxLength={20} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save(); }}
           placeholder="Nickname" aria-label="Nickname" className="w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-base" />
         {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
+        <p className="text-[11px] text-zinc-500">Had a nickname before and cleared your data? Get it back in Badges with its recovery code.</p>
         <button disabled={busy || name.trim().length < 2} onClick={() => void save()} className="w-full rounded-xl py-2.5 font-semibold text-black disabled:opacity-50" style={{ background: ACCENT.beer.hex }}>
           {busy ? 'Saving…' : 'Save and check in'}
         </button>
