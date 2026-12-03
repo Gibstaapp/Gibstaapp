@@ -34,3 +34,21 @@ describe('fillFromStored keeps the map hours as the fallback (Mr B Meadery and L
     expect(out.mapHours).toBeUndefined();
   });
 });
+
+describe('an answer with no hours for a big share of known map hours is a bad answer (Dec 3: 109 of 459 Seattle places)', () => {
+  const base = { name: 'Place', kind: 'bar', lat: 47.6, lng: -122.3, source: 'osm' } as const;
+  const stored = (n: number, mark?: 'site') => Array.from({ length: n }, (_, i) => ({ ...base, id: 'osm:' + i, openingHours: 'Mo 11:00-21:00', ...(mark ? { hoursFrom: mark } : {}) }) as BeerVenue);
+  it('keeps the stored hours unmarked when 24% come back with none', () => {
+    const before = stored(459);
+    const fresh = before.map((v, i) => (i < 109 ? { ...v, openingHours: undefined } : v)) as BeerVenue[];
+    const out = fillFromStored(fresh, before);
+    expect(out.filter((v) => !v.openingHours)).toHaveLength(0);
+    expect(out.filter((v) => v.hoursFrom === 'site')).toHaveLength(0);
+  });
+  it('a handful of removed tags is believed (5 of 202)', () => {
+    const before = stored(202);
+    const fresh = before.map((v, i) => (i < 5 ? { ...v, openingHours: undefined } : v)) as BeerVenue[];
+    const out = fillFromStored(fresh, before);
+    expect(out.filter((v) => v.hoursFrom === 'site')).toHaveLength(5);
+  });
+});

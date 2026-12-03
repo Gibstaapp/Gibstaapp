@@ -160,12 +160,19 @@ export function keepKnown(add: BeerVenue[], existing: BeerVenue[]): BeerVenue[] 
  * A place re-read from OpenStreetMap replaces the stored record. What the map does not have but we learned since (opening hours read from
  * the place's own website, a website from the Overture hints, phone, city, address) is kept; whatever the map has wins.
  */
+const STRIPPED_MIN = 10, STRIPPED_SHARE = 0.1;
 export function fillFromStored(fresh: BeerVenue[], stored: BeerVenue[]): BeerVenue[] {
   const byId = new Map(stored.map((v) => [v.id, v]));
+  // An answer that comes back without opening hours for a large share of places whose map hours we hold is a bad answer (a mirror that strips
+  // tags; run 12 on Dec 3 did this to 109 of 459 Seattle places), not 100 owners deleting their hours: those hours stay what they were.
+  let hadMapHours = 0, lackNow = 0;
+  for (const v of fresh) { const o = byId.get(v.id); if (o && o.source === 'osm' && v.source === 'osm' && o.openingHours && !o.hoursFrom) { hadMapHours++; if (!v.openingHours) lackNow++; } }
+  const tagsStripped = lackNow >= STRIPPED_MIN && lackNow > hadMapHours * STRIPPED_SHARE;
   return fresh.map((v) => {
     const old = byId.get(v.id);
     if (!old) return v;
     const out: BeerVenue = { ...v };
+    if (tagsStripped && !v.openingHours && old.openingHours && !old.hoursFrom && old.source === 'osm' && v.source === 'osm') { out.openingHours = old.openingHours; if (old.phone && !out.phone) out.phone = old.phone; if (old.city && !out.city) out.city = old.city; if (old.address && !out.address) out.address = old.address; if (!out.website && old.website) { out.website = old.website; if (old.websiteSource) out.websiteSource = old.websiteSource; } return out; }
     // Hours the fresh map record lacks can only have come from the crawl (the map would have supplied its own), so they are marked as the
     // site's; hours stored before the mark existed get it here and become judgeable. Seed and team hours stay unmarked.
     if (!out.openingHours && old.openingHours) {
