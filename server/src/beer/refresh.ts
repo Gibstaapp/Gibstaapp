@@ -25,6 +25,16 @@ const HOME_MILES = 25;
 /** Cities we launched in, refreshed every day next to home (so they load instantly on the website). */
 /** Restaurants read per city per run, nearest the center first. */
 export const MAX_RESTAURANTS = 2500;
+/** Ids of the restaurants past the read cap: counted in each area separately, nearest to that area's center first (a place belongs to its nearest area). */
+export function restaurantsPastCap(rest: { id: string; lat: number; lng: number }[], areas: { lat: number; lng: number }[], max: number): Set<string> {
+  const centers = areas.length ? areas : [{ lat: 0, lng: 0 }];
+  const nearest = (v: { lat: number; lng: number }) => centers.reduce((best, a, i) => (haversineMiles(a.lat, a.lng, v.lat, v.lng) < haversineMiles(centers[best].lat, centers[best].lng, v.lat, v.lng) ? i : best), 0);
+  const past = new Set<string>();
+  centers.forEach((a, ai) => {
+    rest.filter((v) => nearest(v) === ai).sort((x, y) => haversineMiles(a.lat, a.lng, x.lat, x.lng) - haversineMiles(a.lat, a.lng, y.lat, y.lng)).forEach((v, i) => { if (i >= max) past.add(v.id); });
+  });
+  return past;
+}
 /** Restaurants are read in turns: each one every RESTAURANT_DAYS days. Hand-checked ones (seed) every day. */
 export const RESTAURANT_DAYS = 4;
 
@@ -260,9 +270,11 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
     // taken earlier, the list had none of the hinted websites (most bars have no website in OpenStreetMap), so those sites were never read.
     applySeed();
     let inUse = beerRepo.venues().filter((v) => mine(v) && areas.some((a) => inArea(a, v)));
-    // Restaurants: the nearest MAX_RESTAURANTS to the city's center get their websites read (a big city has thousands).
-    const center = areas[0] ?? { lat: 0, lng: 0 };
-    const rest = inUse.filter((v) => v.kind === 'restaurant').sort((x, y) => haversineMiles(center.lat, center.lng, x.lat, x.lng) - haversineMiles(center.lat, center.lng, y.lat, y.lng));
+    // Restaurants: in EACH area (San Diego and Seattle share one job) the nearest MAX_RESTAURANTS to that area's center get their websites read
+    // (a big city has thousands). Measured from one shared center, Dec 3 run: 2,146 of San Diego's 2,157 restaurants fell past the cap, so they
+    // were never read again (Applebee's hours, Jewel of India...).
+    const rest = inUse.filter((v) => v.kind === 'restaurant');
+    const pastCap = restaurantsPastCap(rest, areas, MAX_RESTAURANTS);
     // and a quarter of them each day (they keep their last prices in between), so the daily run stays short.
     const day = Math.floor(Date.now() / 86400_000);
     const hash = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -271,10 +283,10 @@ function refreshBeerRegion(region: RegionId, forceOsm: boolean): Promise<SourceS
     const shown = new Set([...beerRepo.prices().filter((x) => x.source === 'website').map((x) => x.venueId), ...beerRepo.happyHours().filter((x) => x.source === 'website').map((x) => x.venueId)]);
     // A deep sweep reads every restaurant at once.
     // READ_ALL_RESTAURANTS=1 (the workflow's "all restaurants" box) reads every one this run, e.g. after a filter bug lost their prices.
-    const skipRest = new Set(deepCrawl() || process.env.READ_ALL_RESTAURANTS === '1' ? [] : rest.filter((v, i) => i >= MAX_RESTAURANTS || (v.source === 'osm' && !shown.has(v.id) && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
+    const skipRest = new Set(deepCrawl() || process.env.READ_ALL_RESTAURANTS === '1' ? [] : rest.filter((v) => pastCap.has(v.id) || (v.source === 'osm' && !shown.has(v.id) && hash(v.id) % RESTAURANT_DAYS !== day % RESTAURANT_DAYS)).map((v) => v.id));
     inUse = inUse.filter((v) => !skipRest.has(v.id));
     // So a city whose restaurants fall past the cap (never re-read) shows up in the log: per area, how many restaurants and how many sit past the cap.
-    const perArea = areas.map((a) => { const inA = rest.filter((v) => inArea(a, v)); return `${a.lat.toFixed(2)},${a.lng.toFixed(2)}: ${inA.length} (${inA.filter((v) => rest.indexOf(v) >= MAX_RESTAURANTS).length} past the cap)`; });
+    const perArea = areas.map((a) => { const inA = rest.filter((v) => inArea(a, v)); return `${a.lat.toFixed(2)},${a.lng.toFixed(2)}: ${inA.length} (${inA.filter((v) => pastCap.has(v.id)).length} past the cap)`; });
     log(region === 'nyc' ? 'nyc' : region === 'europe' ? 'athens' : 'osm')(`${rest.length} restaurants (read cap ${MAX_RESTAURANTS}, ${shown.size} show prices or a happy hour), reading ${rest.length - rest.filter((v) => skipRest.has(v.id)).length} today; by area, ${perArea.join('; ')}`);
     statuses.push({ source: placesSrc, ok: !osmFail, stores: inUse.length, products: 0, error: osmFail, finishedAt: at() });
 
