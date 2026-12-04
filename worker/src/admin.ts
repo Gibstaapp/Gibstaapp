@@ -238,7 +238,7 @@ export async function listHoursPass(env: Env, limit: number, now: number): Promi
     `SELECT r.venue_id AS venue_id, r.tile AS tile FROM site_reads r
        LEFT JOIN site_demand d ON d.tile = r.tile
        LEFT JOIN site_leases l ON l.venue_id = r.venue_id AND l.until > ?2
-      WHERE r.status = 'ok' AND r.needs_browser = 0 AND l.venue_id IS NULL
+      WHERE r.status IN ('ok', 'unreachable', 'refused') AND r.needs_browser = 0 AND l.venue_id IS NULL
         AND json_extract(r.json, '$.h') IS NULL AND json_extract(r.json, '$.openingHours') IS NULL
       ORDER BY COALESCE(d.requested_at, 0) DESC, r.tile, r.venue_id LIMIT ?1`,
   ).bind(limit * 2, now).all<ListRow>()).results ?? [];
