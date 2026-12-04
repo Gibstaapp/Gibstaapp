@@ -462,3 +462,14 @@ describe('column-layout hours (days in one row, times in the next)', () => {
     ['only some of the week', 'FRI SAT 5:00 PM – 11:00 PM 5:00 PM – 1:00 AM'],
   ])('refuses %s', (_n, text) => { expect(extractTextHours(text)).toBeNull(); });
 });
+
+// Champion Wine Cellars (Seattle): a dot between day and time, and "Closed" followed by the next day's label.
+describe('"Sunday · Closed Thursday Tastings": Closed belongs to the day before it', () => {
+  it('reads Monday-Saturday and a closed Sunday', () => {
+    expect(extractTextHours('Visit Us 8515 Greenwood Ave N Seattle, WA 98103 Hours Monday-Saturday · 11AM-7PM Sunday · Closed Thursday Tastings · 5:30PM-7:30PM Get Directions'))
+      .toBe('Mo 11:00-19:00; Tu 11:00-19:00; We 11:00-19:00; Th 11:00-19:00; Fr 11:00-19:00; Sa 11:00-19:00');
+  });
+  it('still reads "Closed Mondays" as a closed Monday', () => {
+    expect(extractTextHours('Hours Tue-Sun 11am-9pm Closed Mondays')).toBe('Tu 11:00-21:00; We 11:00-21:00; Th 11:00-21:00; Fr 11:00-21:00; Sa 11:00-21:00; Su 11:00-21:00');
+  });
+});

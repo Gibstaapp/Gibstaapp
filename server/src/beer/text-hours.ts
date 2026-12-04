@@ -126,7 +126,7 @@ export function extractTextHours(text: string, strict7 = false): string | null {
     if (stop) block = block.slice(0, stop.index);
     // "Closed Mondays" / "Closed on Sunday" is a closed entry too
     // (not after a day name: "Monday Closed Tuesday Closed" is two entries, not "Closed Tuesday")
-    block = block.replace(new RegExp(String.raw`(?<!\b${DAY_RE}\s+)closed\s+(?:on\s+)?(${DAY_RE})s?\b(?!\s*[:\-–—\d])`, 'gi'), '$1: closed');
+    block = block.replace(new RegExp(String.raw`(?<!\b${DAY_RE}\s*[:·|\-–—]?\s+)closed\s+(?:on\s+)?(${DAY_RE})s?\b(?!\s*[:\-–—\d])`, 'gi'), '$1: closed');
     // a heading that itself says "Open Mon-Fri 4pm - 2am" keeps its own words
     const inline = /^open|^we(?:'|’)?re\s+open/i.test(h[0]);
     if (inline || /^(?:daily|every\s*day|mon|tue|wed|thu|fri|sat|sun)/i.test(h[0])) block = h[0].replace(/^(?:we(?:'|’)?re\s+)?open\s*/i, '') + ' ' + block;
