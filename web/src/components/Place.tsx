@@ -151,7 +151,7 @@ export const BEER_VIEWS: typeof VIEWS = [['compass', 'Compass'], ['list', 'List'
 
 /** Small text link at the bottom of a card ("🧭 Point me", "Open menu ↗"). */
 export function CardLink({ accent, children, onClick, href }: { accent: Accent; children: ReactNode; onClick?: () => void; href?: string }) {
-  const cls = `text-xs underline underline-offset-2 ${ACCENT[accent].text}`;
+  const cls = `inline-block py-2.5 -my-2.5 text-xs underline underline-offset-2 ${ACCENT[accent].text}`;
   return href
     ? <a href={href} target="_blank" rel="noreferrer" className={cls} onClick={(e) => e.stopPropagation()}>{children}</a>
     : <button type="button" className={cls} onClick={(e) => { e.stopPropagation(); onClick?.(); }}>{children}</button>;
@@ -199,7 +199,7 @@ export function HiddenNote({ accent, closed, wrongKind, kindWord, unpriced, onSh
   return (
     <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-xl bg-zinc-800 px-3 py-2 text-xs text-zinc-300" role="status" data-testid="hidden-note">
       <span>{total} {total === 1 ? 'place is' : 'places are'} hidden by your filters: {parts.join(', ')}</span>
-      <button className={`shrink-0 font-semibold underline ${ACCENT[accent].text ?? ''}`} onClick={onShowAll}>Show all</button>
+      <button className={`shrink-0 py-2.5 -my-2.5 px-1 font-semibold underline ${ACCENT[accent].text ?? ''}`} onClick={onShowAll}>Show all</button>
     </div>
   );
 }

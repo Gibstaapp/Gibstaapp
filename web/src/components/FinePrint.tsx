@@ -19,7 +19,7 @@ export default function FinePrint({ items }: { items: FinePrintItem[] }) {
           {open ? (
             <ul className="space-y-0.5 pl-1">{rest.map((i) => <li key={i.text}>• {i.text}</li>)}</ul>
           ) : null}
-          <button onClick={() => setOpen(!open)} className="text-zinc-500 underline underline-offset-2">
+          <button onClick={() => setOpen(!open)} className="inline-block py-2.5 -my-2.5 text-zinc-500 underline underline-offset-2">
             {open ? 'less' : `fine print (${rest.length})`}
           </button>
         </div>

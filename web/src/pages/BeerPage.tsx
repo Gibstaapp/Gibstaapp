@@ -292,7 +292,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
     detail: (<>
       <div><OpenBadge s={venueOpen(current)} />{current.venue.address ? ` · ${current.venue.address}` : ''}</div>
       {current.best && <div>{priceNote(current)}</div>}
-      <button onClick={() => setDetail(current)} className="text-xs underline text-zinc-300">Details & report a price</button>
+      <button onClick={() => setDetail(current)} className="inline-block py-2.5 -my-2.5 text-xs underline text-zinc-300">Details & report a price</button>
     </>),
   };
 
