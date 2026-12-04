@@ -49,12 +49,13 @@ async function classify(v: any): Promise<string> {
 const bump = (o, k, by = 1) => { o[k] = (o[k] || 0) + by; };
 for (const name of names) {
   const tiles = tilesOf(AREAS[name]);
-  // places (and their websites) from the Worker, 8 squares per call
-  const venues = new Map();
-  for (let i = 0; i < tiles.length; i += 8) {
-    const j = await (await fetch(`${U}/places?tiles=${tiles.slice(i, i + 8).join(',')}`)).json();
-    for (const k in j.tiles || {}) for (const v of j.tiles[k].venues || []) venues.set(v.id, { ...v, tile: k });
+  // places (and their websites) straight from D1 (never ask /places: that would make the Worker fetch cold squares)
+  const venues = new Map<string, any>();
+  for (let i = 0; i < tiles.length; i += 40) {
+    const list = tiles.slice(i, i + 40).map((t) => `'${t}'`).join(",");
+    for (const r of d1(`SELECT tile, json FROM places WHERE tile IN (${list})`)) for (const v of JSON.parse(r.json)) venues.set(v.id, { ...v, tile: r.tile });
   }
+  console.error(name, venues.size, "places loaded");
   const reads = new Map();
   for (let i = 0; i < tiles.length; i += 40) {
     const list = tiles.slice(i, i + 40).map((t) => `'${t}'`).join(',');
