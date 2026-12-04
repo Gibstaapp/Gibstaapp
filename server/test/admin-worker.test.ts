@@ -680,6 +680,18 @@ describe('admin: opening hours from the job (they used to be thrown away)', () =
     await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [], happyHours: [], status: 'closed', openingHours: HOURS } }) });
     expect(JSON.parse(s.table('site_reads')[0].json).openingHours).toBeUndefined();
   });
+  it('/admin/hours-pass and /admin/needs-browser work when the rows span more than 100 squares (D1 allows 100 bound values per statement)', async () => {
+    const s = setup();
+    const vs = Array.from({ length: 130 }, (_, i) => venue(5000 + i, { lat: 10 + i * 0.2, lng: 20 }));
+    for (const v of vs) {
+      s.place(v);
+      s.sqlite.prepare('INSERT OR REPLACE INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(v.id, tileOf(v), JSON.stringify({ v: READER_VERSION, prices: [], happyHours: [] }), 'ok', v.id.endsWith('0') ? 1 : 0, NOW - DAY);
+    }
+    expect((await j(await s.call('/admin/hours-pass?limit=250'))).venues.length).toBeGreaterThan(100);
+    expect((await j(await s.call('/admin/needs-browser?limit=250'))).venues).toHaveLength(13);
+  });
+
   it('/admin/hours-pass parks reads that have no place to read, so they cannot block the queue head', async () => {
     const s = setup();
     const a = venue(1);

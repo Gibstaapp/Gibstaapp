@@ -15,7 +15,8 @@ export function d1FromSqlite(sqlite: DatabaseSync, onPrepare?: (sql: string) => 
       const st = sqlite.prepare(sql);
       let args: unknown[] = [];
       const self = {
-        bind(...v: unknown[]) { args = v; return self; },
+        // Real D1 refuses more than 100 bound values in one statement; the stand-in does the same so tests catch it (the hours-pass queue stalled on this, Dec 4 2026).
+        bind(...v: unknown[]) { if (v.length > 100) throw new Error(`D1_ERROR: too many SQL variables (${v.length} > 100)`); args = v; return self; },
         async first<T>() { return ((st.get(...(args as never[])) as T | undefined) ?? null); },
         async all<T>() { return { results: st.all(...(args as never[])) as T[], success: true, meta: {} }; },
         async run() { const r = st.run(...(args as never[])); return { success: true, meta: { changes: Number(r.changes) } }; },

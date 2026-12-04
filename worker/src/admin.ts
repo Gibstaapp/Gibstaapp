@@ -92,9 +92,12 @@ export async function listNeedsBrowser(env: Env, limit: number): Promise<BeerVen
   ).bind(limit).all<ListRow>()).results ?? [];
   if (!rows.length) return [];
   const tiles = [...new Set(rows.map((r) => r.tile))];
-  const places = (await env.DB.prepare(`SELECT tile, json FROM places WHERE tile IN (${tiles.map((_, i) => `?${i + 1}`).join(',')})`).bind(...tiles).all<{ tile: string; json: string }>()).results ?? [];
   const byId = new Map<string, BeerVenue>();
-  for (const p of places) for (const v of JSON.parse(p.json) as BeerVenue[]) byId.set(v.id, v);
+  for (let i = 0; i < tiles.length; i += 80) { // D1 allows 100 bound values per statement
+    const part = tiles.slice(i, i + 80);
+    const places = (await env.DB.prepare(`SELECT tile, json FROM places WHERE tile IN (${part.map((_, k) => `?${k + 1}`).join(',')})`).bind(...part).all<{ tile: string; json: string }>()).results ?? [];
+    for (const p of places) for (const v of JSON.parse(p.json) as BeerVenue[]) byId.set(v.id, v);
+  }
   // The website always comes from the stored place. A place that has left the stored squares is skipped.
   return rows.map((r) => byId.get(r.venue_id)).filter((v): v is BeerVenue => !!v && !!v.website);
 }
@@ -251,9 +254,13 @@ export async function listHoursPass(env: Env, limit: number, now: number): Promi
   ).bind(limit * 2, now, HOURS_PASS_VERSION).all<ListRow>()).results ?? [];
   if (!rows.length) return [];
   const tiles = [...new Set(rows.map((r) => r.tile))];
-  const places = (await env.DB.prepare(`SELECT tile, json FROM places WHERE tile IN (${tiles.map((_, i) => `?${i + 1}`).join(',')})`).bind(...tiles).all<{ tile: string; json: string }>()).results ?? [];
   const byId = new Map<string, BeerVenue>();
-  for (const p of places) for (const v of JSON.parse(p.json) as BeerVenue[]) byId.set(v.id, v);
+  // D1 allows 100 bound values per statement: the rows can span more squares than that once the busy squares are done.
+  for (let i = 0; i < tiles.length; i += 80) {
+    const part = tiles.slice(i, i + 80);
+    const places = (await env.DB.prepare(`SELECT tile, json FROM places WHERE tile IN (${part.map((_, k) => `?${k + 1}`).join(',')})`).bind(...part).all<{ tile: string; json: string }>()).results ?? [];
+    for (const p of places) for (const v of JSON.parse(p.json) as BeerVenue[]) byId.set(v.id, v);
+  }
   const out: BeerVenue[] = [];
   for (const r of rows) {
     const v = byId.get(r.venue_id);
