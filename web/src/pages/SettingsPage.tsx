@@ -89,7 +89,7 @@ export default function SettingsPage({ profile, onProfile, onChangeServer, accen
           <>
             <p className="text-sm text-zinc-400">Works on any phone, on Wi-Fi or data.{STATIC ? '' : " They'll need the passcode."}</p>
             <div className="flex gap-2 mt-2">
-              <input readOnly value={publicUrl} className="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-2 font-mono text-xs" />
+              <input readOnly aria-label="Link to share" value={publicUrl} className="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-2 font-mono text-xs" />
               <button onClick={() => navigator.clipboard?.writeText(publicUrl).then(() => { setMsg('Link copied'); setTimeout(() => setMsg(null), 2000); })} className={`rounded-lg ${btn} text-black font-semibold px-3 text-xs`}>Copy</button>
             </div>
             <p className="text-xs text-zinc-500 mt-1">{STATIC ? 'This link is permanent. Prices refresh every morning.' : 'This link changes if the PC restarts. With an ntfy topic set, the new link gets pushed to you.'}</p>

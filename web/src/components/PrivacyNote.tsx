@@ -7,7 +7,7 @@ export function PrivacyNote({ onClose }: { onClose: () => void }) {
       <div className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-zinc-900 border border-zinc-700 p-5 text-sm text-zinc-300 space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-bold text-zinc-100">Terms &amp; privacy</h2>
-          <button onClick={onClose} aria-label="Close" className="text-2xl leading-none text-zinc-400">×</button>
+          <button onClick={onClose} aria-label="Close" className="shrink-0 -mt-2 -mr-2 size-11 grid place-items-center text-2xl leading-none text-zinc-400">×</button>
         </div>
         <p className="text-xs text-zinc-500">Effective December 2, 2026. We will post changes here and change this date.</p>
         <h3 className="font-semibold text-zinc-100 pt-1">Terms of use</h3>
