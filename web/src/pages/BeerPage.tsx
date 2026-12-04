@@ -619,11 +619,11 @@ function HoursForm({ venueId, onDone, onCancel }: { venueId: string; onDone: () 
         const d = week[i];
         return (
           <div key={i} className="flex items-center gap-2 text-sm">
-            <span className="w-10 text-zinc-400">{DAYS[i]}</span>
-            <input type="time" aria-label={`${DAYS[i]} opens`} disabled={d.closed} className={`${inp} flex-1 disabled:opacity-40`} value={d.open ?? ''} onChange={(e) => set(i, { ...d, open: e.target.value })} />
-            <span className="text-zinc-500">to</span>
-            <input type="time" aria-label={`${DAYS[i]} closes`} disabled={d.closed} className={`${inp} flex-1 disabled:opacity-40`} value={d.close ?? ''} onChange={(e) => set(i, { ...d, close: e.target.value })} />
-            <label className="flex items-center gap-1 text-xs text-zinc-400"><input type="checkbox" aria-label={`${DAYS[i]} closed`} checked={!!d.closed} onChange={(e) => set(i, { ...d, closed: e.target.checked })} />Closed</label>
+            <span className="w-9 shrink-0 text-zinc-400">{DAYS[i]}</span>
+            <input type="time" aria-label={`${DAYS[i]} opens`} disabled={d.closed} className={`${inp} flex-1 min-w-0 disabled:opacity-40`} value={d.open ?? ''} onChange={(e) => set(i, { ...d, open: e.target.value })} />
+            <span className="text-zinc-500 shrink-0">to</span>
+            <input type="time" aria-label={`${DAYS[i]} closes`} disabled={d.closed} className={`${inp} flex-1 min-w-0 disabled:opacity-40`} value={d.close ?? ''} onChange={(e) => set(i, { ...d, close: e.target.value })} />
+            <label className="flex items-center gap-1 text-xs text-zinc-400 shrink-0"><input type="checkbox" aria-label={`${DAYS[i]} closed`} checked={!!d.closed} onChange={(e) => set(i, { ...d, closed: e.target.checked })} />Closed</label>
           </div>
         );
       })}
