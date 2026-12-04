@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRealProgress } from '../loadProgress.ts';
 import { fmtDistance, type OpenStatus } from '@gib/shared';
 import { useRegion } from '../region.ts';
+import { friendlyLoadError } from '../../../shared/loadError.ts';
 
 /**
  * Pieces shared by the weed and beer screens so both look the same:
@@ -199,6 +200,16 @@ export function HiddenNote({ accent, closed, wrongKind, kindWord, unpriced, onSh
     <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-xl bg-zinc-800 px-3 py-2 text-xs text-zinc-300" role="status" data-testid="hidden-note">
       <span>{total} {total === 1 ? 'place is' : 'places are'} hidden by your filters: {parts.join(', ')}</span>
       <button className={`shrink-0 font-semibold underline ${ACCENT[accent].text ?? ''}`} onClick={onShowAll}>Show all</button>
+    </div>
+  );
+}
+
+/** The list could not be loaded (offline, data down): say so in words, with one tap to try again. Same on both sides. */
+export function LoadError({ accent, message, onRetry }: { accent: Accent; message: string; onRetry: () => void }) {
+  return (
+    <div className="m-4 p-3 rounded-lg bg-red-950 text-red-200 text-sm flex items-center justify-between gap-3" role="alert">
+      <span>{friendlyLoadError(message)}</span>
+      <button onClick={onRetry} className={`shrink-0 rounded-lg px-3 py-2 font-semibold border ${ACCENT[accent].chip}`}>Try again</button>
     </div>
   );
 }

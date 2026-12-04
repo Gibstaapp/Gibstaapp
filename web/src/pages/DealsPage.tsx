@@ -8,7 +8,7 @@ import DealCard from '../components/DealCard.tsx';
 import RefreshBar from '../components/RefreshBar.tsx';
 import MapView from '../components/MapView.tsx';
 import { snapTo, useRegion } from '../region.ts';
-import { ACCENT, Chips, EmptyState, FilterRow, MilesSelect, OpenNowToggle, Segmented, SelectPill, TogglePill, VIEWS, pref, type PlaceView } from '../components/Place.tsx';
+import { ACCENT, Chips, EmptyState, FilterRow, LoadError, MilesSelect, OpenNowToggle, Segmented, SelectPill, TogglePill, VIEWS, pref, type PlaceView } from '../components/Place.tsx';
 
 const DISTANCES_MI = [5, 10, 15, 20, 30, 50], DISTANCES_KM = [5, 10, 20, 30, 50, 80];
 const CATEGORY_CHIPS = CATEGORIES.map((c) => [c.id, c.label] as const);
@@ -108,7 +108,7 @@ export default function DealsPage({ profile, onProfile, top }: { profile: UserPr
         </div>
       </header>
 
-      {error && <p className="m-4 p-3 rounded-lg bg-red-950 text-red-200 text-sm">{error}</p>}
+      {error && <LoadError accent="weed" message={error} onRetry={load} />}
       {!shown && !error && <p className="p-6 text-zinc-400">Loading deals…</p>}
       {shown && shown.length === 0 && (
         <EmptyState accent="weed" openNow={openNow && !noShops} onShowClosed={() => setOpenNow(false)}>

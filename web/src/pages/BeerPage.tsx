@@ -12,7 +12,7 @@ import Compass, { type CompassTarget } from '../compass/Compass.tsx';
 import { directionsUrl, useLocation } from '../compass/sensors.ts';
 import RefreshBar from '../components/RefreshBar.tsx';
 import PlaceCommunity from '../components/PlaceCommunity.tsx';
-import { ACCENT, CardLink, Chips, EmptyState, FilterRow, HiddenNote, LoadBar, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, SelectPill, BEER_VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
+import { ACCENT, CardLink, Chips, EmptyState, FilterRow, HiddenNote, LoadBar, LoadError, MilesSelect, OpenBadge, OpenNowToggle, PlaceHeader, PricedToggle, Segmented, SelectPill, BEER_VIEWS, cardClass, openText, pref, type PlaceView } from '../components/Place.tsx';
 
 const KINDS: readonly (readonly [BeerVenueKind | 'all', string])[] = [['all', 'All'], ['bar', '🍻 Bars'], ['brewery', '🏭 Breweries'], ['restaurant', '🍔 Restaurants'], ['store', '🏪 Stores']];
 const SORTS: readonly (readonly [BeerSort, string])[] = [['best', 'Best'], ['cheapest', 'Cheapest'], ['closest', 'Closest']];
@@ -331,10 +331,10 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
       {showingAll && !hideNote && view !== 'map' && (
         <div className="mx-4 mt-3 flex items-start justify-between gap-3 rounded-xl bg-zinc-800 px-3 py-2 text-xs text-zinc-300">
           <span>Few prices are known around here yet, so other places are shown too (priced ones first). Saw a price? Tap a place, then "Report a price".</span>
-          <button className="shrink-0 text-base leading-none text-zinc-400" aria-label="Dismiss" onClick={() => setHideNote(true)}>×</button>
+          <button className="shrink-0 -my-2 -mr-2 size-11 grid place-items-center text-base leading-none text-zinc-400" aria-label="Dismiss" onClick={() => setHideNote(true)}>×</button>
         </div>
       )}
-      {error && <p className="m-4 p-3 rounded-lg bg-red-950 text-red-200 text-sm">{error}</p>}
+      {error && <LoadError accent="beer" message={error} onRetry={load} />}
       {list && list.length === 0 && !loadingNote && (
         <EmptyState accent="beer" openNow={openNow} onShowClosed={() => setOpenNow(false)}>
           No places{openNow ? ' open right now' : ''} within {fmtDistance(maxMiles, region.units, 0)}.
@@ -392,7 +392,7 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
             <p className="text-sm text-zinc-400">{fmtDistance(r.distanceMiles, units)} · <OpenBadge s={venueOpen(r)} />{v.hoursReportId && <span className="text-[10px] ml-1.5 px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">{VISITOR_HOURS_LABEL}</span>}</p>
             {v.address && <p className="text-sm text-zinc-400">{v.address}</p>}
           </div>
-          <button onClick={onClose} className="text-zinc-400 text-2xl leading-none">×</button>
+          <button onClick={onClose} aria-label="Close" className="shrink-0 -mt-2 -mr-2 size-11 grid place-items-center text-zinc-400 text-2xl leading-none">×</button>
         </div>
         <div className="flex gap-2 text-sm">
           <button onClick={onCompass} className="flex-1 rounded-lg bg-amber-500 text-black font-semibold py-2">🧭 Compass</button>
