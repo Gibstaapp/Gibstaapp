@@ -72,6 +72,13 @@ const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,
 /** True when an item listed as beer is really something else. `snippet` = the text it was read from. */
 export function isNotBeer(item: string, snippet = ''): boolean {
   const name = item.trim();
+  // A discount or an add-on read as a price: the number right after the name is "$2 off ..." ("Draft Beer $2 off draft beer",
+  // "Member Monday: $2 Off Beers") or the name itself starts with "add" ("(add 7oz Sidecar of Modelo $3)", "Add Any 5 oz Beer $2.25").
+  if (/^\(?\s*add\b/i.test(name)) return true;
+  if (snippet) {
+    const at = snippet.toLowerCase().indexOf(name.toLowerCase());
+    if (at >= 0 && /^[\s:\-–—.]{0,4}\$\s?\d+(?:[.,]\d+)?\s*(?:off(?!\s+color)|discount)\b/i.test(snippet.slice(at + name.length, at + name.length + 24))) return true;
+  }
   if (((name.match(/\p{L}/gu)?.length ?? 0) < 2 && !NUMBER_BEER.test(name)) || SIZE_AND_ABV.test(name) || isDish(name)) return true;
   // Spirits, champagne and rice wine even when "IPA" is in the name ("Jameson Caskmates IPA Edition"); "00" and "anef" (Greek: without) mean alcohol-free.
   if (SPIRIT_BRAND.test(name) || NO_ALCOHOL_NAME.test(name)) return true;

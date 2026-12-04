@@ -63,3 +63,26 @@ describe('items found in live data that were not beer (audit of 2 Dec 2026)', ()
     expect(isNotBeer(n)).toBe(false);
   });
 });
+
+// Discounts and add-ons that live data showed as regular beer prices (found by the UI sweep and a scan of stored reads, Dec 4 2026).
+describe('a "$N off" or an add-on is never a beer price', () => {
+  it.each([
+    ['Draft Beer', 'Draft Beer $2 off draft beer 7'],
+    ['Member Monday', 'Member Monday: $2 Off Beers for Members All Day December 14, 2026'],
+    ['ALL DAY SUNDAY', 'ALL DAY SUNDAY $2 OFF ALL COCKTAILS, BEER & WINE $1 Pool EveryDay'],
+    ['Tuesday', "Tuesday - $2 off Tito's cocktails ALL DAY! Wednesday - $7 Pacifico ALL DAY!"],
+    ['Available Until 5pm', 'Available Until 5pm $2 Off Resident Tap Beer $ 5.50 - $ 6.50'],
+    ['(add 7oz Sidecar of Modelo Especial', '(add 7oz Sidecar of Modelo Especial $3) $ 10'],
+    ['Add Any 5 oz Beer', 'Add Any 5 oz Beer $2.25 GROWLERS/CROWLERS'],
+  ])('%s is not beer', (item, snippet) => { expect(isNotBeer(item, snippet)).toBe(true); });
+  it.each([
+    ['Draft Beer', 'Draft Beer $6 Pint $5 off your first visit'],
+    ['Modelo', 'Modelo $5 Pacifico $5 $2 off any pitcher'],
+    ['Pacifico', 'Wednesday - $7 Pacifico ALL DAY!'],
+  ])('%s with a real price stays beer', (item, snippet) => { expect(isNotBeer(item, snippet)).toBe(false); });
+});
+
+it('"Off Color Brewing" is a brewery, not a discount', () => {
+  expect(isNotBeer('Ireland, Stout 4.2%', 'Ireland, Stout 4.2% $ 9.50 Off Color Brewing Apex Predator')).toBe(false);
+  expect(isNotBeer('apex predator', 'apex predator $ 9 Off Color \ Saison')).toBe(false);
+});
