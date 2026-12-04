@@ -29,9 +29,9 @@ import { tileId } from '../../shared/tiles.ts';
 /**
  * What the job's hours look (`h` in a stored read) stands for. Bump it whenever the hours reading rules change: reads marked with an older
  * number and still without hours are handed out again by /admin/hours-pass, so a parser fix reaches places already looked at.
- * 1 = first pass (Dec 4 2026).
+ * 1 = first pass (Dec 4 2026); 2 = after the column-layout and "Sunday · Closed Thursday" fixes.
  */
-export const HOURS_PASS_VERSION = 1;
+export const HOURS_PASS_VERSION = 2;
 
 export const ADMIN_LIMITS = {
   /** Places listed per call (default / most). */

@@ -466,7 +466,7 @@ describe('admin: POST /admin/ingest', () => {
     const s = setup();
     const v = venue(1); s.place(v); s.read(v, { prices: [price(v)] });
     expect(await j(await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [], happyHours: [] } }) }))).toEqual({ accepted: 1, dropped: 0 });
-    expect(JSON.parse(s.table('site_reads')[0].json)).toEqual({ v: READER_VERSION, prices: [], happyHours: [], h: 1 }); // h: the job has looked for hours here
+    expect(JSON.parse(s.table('site_reads')[0].json)).toEqual({ v: READER_VERSION, prices: [], happyHours: [], h: HOURS_PASS_VERSION }); // h: the job has looked for hours here
   });
 
   describe('size and shape', () => {
@@ -663,7 +663,7 @@ describe('admin: opening hours from the job (they used to be thrown away)', () =
     expect(await j(await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [], happyHours: [], status: 'ok', openingHours: HOURS } }) }))).toEqual({ accepted: 1, dropped: 0 });
     const stored = JSON.parse(s.table('site_reads')[0].json);
     expect(stored.openingHours).toBe(HOURS);
-    expect(stored.h).toBe(1);
+    expect(stored.h).toBe(HOURS_PASS_VERSION);
   });
   it('refuses hours that are not opening-hours text, and keeps hours already stored when the job found none', async () => {
     const s = setup();
