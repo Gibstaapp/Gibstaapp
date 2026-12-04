@@ -240,7 +240,7 @@ export async function listHoursPass(env: Env, limit: number, now: number): Promi
        LEFT JOIN site_leases l ON l.venue_id = r.venue_id AND l.until > ?2
       WHERE r.status IN ('ok', 'unreachable', 'refused') AND r.needs_browser = 0 AND l.venue_id IS NULL
         AND json_extract(r.json, '$.h') IS NULL AND json_extract(r.json, '$.openingHours') IS NULL
-      ORDER BY COALESCE(d.requested_at, 0) DESC, r.tile, r.venue_id LIMIT ?1`,
+      ORDER BY (r.status <> 'ok'), COALESCE(d.requested_at, 0) DESC, r.tile, r.venue_id LIMIT ?1`,
   ).bind(limit * 2, now).all<ListRow>()).results ?? [];
   if (!rows.length) return [];
   const tiles = [...new Set(rows.map((r) => r.tile))];
