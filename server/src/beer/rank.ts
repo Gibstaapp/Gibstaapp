@@ -31,7 +31,7 @@ export function ouncesOf(size?: string): number {
 const derived = new WeakMap<BeerPrice, { sized: BeerPrice; notBeer: boolean }>();
 function derive(p: BeerPrice) {
   let d = derived.get(p);
-  if (!d) { d = { sized: withStatedSize(p), notBeer: p.source === 'website' && isNotBeer(p.item, p.snippet) }; derived.set(p, d); }
+  if (!d) { d = { sized: withStatedSize(p), notBeer: p.source === 'website' && isNotBeer(p.item, p.snippet, p.kind === 'regular' && !p.size ? p.price : undefined) }; derived.set(p, d); }
   return d;
 }
 

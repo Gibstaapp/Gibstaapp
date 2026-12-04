@@ -34,6 +34,9 @@ const GREEK_OTHER = /χωρις(?!\s+γλουτ)|ανευ|αναψυκτικ|ν�
 const CONTAINER_ONLY = /^(?:(?:\d+(?:\.\d+)?\s*(?:oz|ml|l)\.?|oz|bottled?|bottles?|cans?|canned|large|small|regular|glass|cold|ice|to go|ginger|bot|six[- ]?packs?|\d+[- ]?(?:packs?|pks?))\s*)+$/i;
 const SOFT_CONTEXT = /\b(?:soda|soft drinks?|coke|cola|pepsi|sprite|dr\.? ?pepper|lemonade|iced tea|juice|water|fountain|snapple|jarritos|fanta|limca|beverages?|drink)\b/i;
 
+// Formats that really do cost more than $16 ('4-pack', 'pitcher', 'growler', 'tower', a 22oz bomber, a flight...).
+const BIG_FORMAT = /(?:pitchers?|towers?|buckets?|packs?|cases?|kegs?|growlers?|crowlers?|bombers?|bottles?|cans?|flights?|mugs?|boots?|\d+\s?(?:oz|ml|l)\b|\d+[- ]?(?:pk|pack))/i;
+
 // Dishes that land under a beer heading (a sushi bar's list runs straight on from its Sapporo). A beer style wins.
 export const DISH = /\b(?:sashimi|nigiri|sushi|edamame|tempura|hand rolls?|cut rolls?|spring rolls?|steamed buns?|dumplings?|ground beef|salmon eggs)\b/i;
 // A whole name that is only a protein.
@@ -70,8 +73,11 @@ const NOT_A_DRINK = /(?:\b(?:chips|corkage|tournament|pong|tickets?|cover charge
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 /** True when an item listed as beer is really something else. `snippet` = the text it was read from. */
-export function isNotBeer(item: string, snippet = ''): boolean {
+export function isNotBeer(item: string, snippet = '', price?: number): boolean {
   const name = item.trim();
+  // A price over $16 on a line with no sign of a beer (no style word, no size, no pack / pitcher / growler / bottle word) is a cocktail,
+  // a bottle of wine or a dish that landed under a drinks heading ("Espresso Martini $25", "Charcuterie Board $33").
+  if (price !== undefined && price > 16 && !BEER_STYLE.test(name) && !BIG_FORMAT.test(`${name} ${snippet.slice(0, 160)}`)) return true;
   // A discount or an add-on read as a price: the number right after the name is "$2 off ..." ("Draft Beer $2 off draft beer",
   // "Member Monday: $2 Off Beers") or the name itself starts with "add" ("(add 7oz Sidecar of Modelo $3)", "Add Any 5 oz Beer $2.25").
   if (/^\(?\s*add\b/i.test(name)) return true;

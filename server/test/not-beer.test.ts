@@ -86,3 +86,18 @@ it('"Off Color Brewing" is a brewery, not a discount', () => {
   expect(isNotBeer('Ireland, Stout 4.2%', 'Ireland, Stout 4.2% $ 9.50 Off Color Brewing Apex Predator')).toBe(false);
   expect(isNotBeer('apex predator', 'apex predator $ 9 Off Color \ Saison')).toBe(false);
 });
+
+describe('a price over $16 with no sign of a beer is not a beer price', () => {
+  it.each([
+    ['Espresso Martini', 'Espresso Martini $25.00 Tito\'s Vodka, Kahlua', 25],
+    ['Charcuterie Board', 'Charcuterie Board $33 Chef\'s Selection of Seasonal Cheeses', 33],
+    ['The Garden', 'The Garden $22.00 Condesa Prickly Pear Gin, Fresh Basil', 22],
+  ])('%s', (item, snippet, price) => { expect(isNotBeer(item, snippet, price)).toBe(true); });
+  it.each([
+    ['Hazy IPA 4-pack', 'Hazy IPA 4-pack $18', 18],
+    ['Stone IPA', 'Stone IPA $17', 17],
+    ['Pitcher of Bud', 'Pitcher of Bud $18', 18],
+    ['Russian Imperial', 'Russian Imperial 22oz $19', 19],
+    ['Modelo', 'Modelo $7', 7],
+  ])('%s stays', (item, snippet, price) => { expect(isNotBeer(item, snippet, price)).toBe(false); });
+});
