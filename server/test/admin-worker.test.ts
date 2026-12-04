@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { BeerPrice, BeerVenue, HappyHour } from '@gib/shared';
 import { handle, purge, type Env } from '../../worker/src/index.ts';
 import { applySchema, d1FromSqlite } from '../../worker/src/d1-node.ts';
-import { ADMIN_LIMITS, cleanHappyHour, cleanPrice } from '../../worker/src/admin.ts';
+import { ADMIN_LIMITS, HOURS_PASS_VERSION, cleanHappyHour, cleanPrice } from '../../worker/src/admin.ts';
 import { tileId } from '../../shared/tiles.ts';
 import { READER_VERSION } from '../src/beer/site-fetch.ts';
 
@@ -680,6 +680,17 @@ describe('admin: opening hours from the job (they used to be thrown away)', () =
     await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [], happyHours: [], status: 'closed', openingHours: HOURS } }) });
     expect(JSON.parse(s.table('site_reads')[0].json).openingHours).toBeUndefined();
   });
+  it('/admin/hours-pass hands a read out again when its h mark is older than HOURS_PASS_VERSION (a parser fix reaches places already looked at)', async () => {
+    const s = setup();
+    const a = venue(1), b = venue(2);
+    for (const v of [a, b]) s.place(v);
+    const put = (v: BeerVenue, h: number) => s.sqlite.prepare('INSERT OR REPLACE INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?, ?, ?, ?, 0, ?)')
+      .run(v.id, tileOf(v), JSON.stringify({ v: READER_VERSION, prices: [], happyHours: [], h }), 'ok', NOW - DAY);
+    put(a, HOURS_PASS_VERSION - 1); // looked at under older rules
+    put(b, HOURS_PASS_VERSION);     // looked at under the current rules
+    expect((await j(await s.call('/admin/hours-pass'))).venues.map((v: BeerVenue) => v.id)).toEqual([a.id]);
+  });
+
   it('/admin/hours-pass hands out answered or unreachable reads that were never looked at for hours, once, and not after the ingest', async () => {
     const s = setup();
     const a = venue(1), b = venue(2), c = venue(3), d = venue(4);

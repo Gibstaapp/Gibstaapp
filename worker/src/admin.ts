@@ -26,6 +26,13 @@ import { READER_VERSION } from '../../server/src/beer/site-fetch.ts';
 import { takeLease } from './prices.ts';
 import { tileId } from '../../shared/tiles.ts';
 
+/**
+ * What the job's hours look (`h` in a stored read) stands for. Bump it whenever the hours reading rules change: reads marked with an older
+ * number and still without hours are handed out again by /admin/hours-pass, so a parser fix reaches places already looked at.
+ * 1 = first pass (Dec 4 2026).
+ */
+export const HOURS_PASS_VERSION = 1;
+
 export const ADMIN_LIMITS = {
   /** Places listed per call (default / most). */
   listDefault: 100, listMax: 300,
@@ -239,9 +246,9 @@ export async function listHoursPass(env: Env, limit: number, now: number): Promi
        LEFT JOIN site_demand d ON d.tile = r.tile
        LEFT JOIN site_leases l ON l.venue_id = r.venue_id AND l.until > ?2
       WHERE r.status IN ('ok', 'unreachable', 'refused') AND r.needs_browser = 0 AND l.venue_id IS NULL
-        AND json_extract(r.json, '$.h') IS NULL AND json_extract(r.json, '$.openingHours') IS NULL
+        AND COALESCE(json_extract(r.json, '$.h'), 0) < ?3 AND json_extract(r.json, '$.openingHours') IS NULL
       ORDER BY (r.status <> 'ok'), COALESCE(d.requested_at, 0) DESC, r.tile, r.venue_id LIMIT ?1`,
-  ).bind(limit * 2, now).all<ListRow>()).results ?? [];
+  ).bind(limit * 2, now, HOURS_PASS_VERSION).all<ListRow>()).results ?? [];
   if (!rows.length) return [];
   const tiles = [...new Set(rows.map((r) => r.tile))];
   const places = (await env.DB.prepare(`SELECT tile, json FROM places WHERE tile IN (${tiles.map((_, i) => `?${i + 1}`).join(',')})`).bind(...tiles).all<{ tile: string; json: string }>()).results ?? [];
@@ -308,7 +315,7 @@ export async function ingest(env: Env, results: Record<string, unknown>, now: nu
       const prev = await env.DB.prepare('SELECT json FROM site_reads WHERE venue_id = ?1').bind(id).first<{ json: string }>();
       try { openingHours = cleanOpeningHours((JSON.parse(prev?.json ?? '{}') as { openingHours?: unknown }).openingHours); } catch { /* unreadable old row: no hours */ }
     }
-    const stored = JSON.stringify({ v: READER_VERSION, prices, happyHours, ...(openingHours ? { openingHours } : {}), h: 1 });
+    const stored = JSON.stringify({ v: READER_VERSION, prices, happyHours, ...(openingHours ? { openingHours } : {}), h: HOURS_PASS_VERSION });
     if (created) await env.DB.prepare('INSERT OR IGNORE INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?1, ?2, ?3, ?4, 0, ?5)').bind(id, created, stored, status, now).run();
     else await env.DB.prepare('UPDATE site_reads SET json = ?2, status = ?3, needs_browser = 0, fetched_at = ?4 WHERE venue_id = ?1').bind(id, stored, status, now).run();
     await env.DB.prepare('INSERT INTO site_browser (venue_id, read_at) VALUES (?1, ?2) ON CONFLICT(venue_id) DO UPDATE SET read_at = excluded.read_at').bind(id, now).run();
