@@ -238,20 +238,21 @@ export function cleanOpeningHours(v: unknown): string | undefined {
   return /\d{1,2}:\d{2}|24\/7/.test(s) ? s : undefined;
 }
 
+/** The hours re-read queue's query. Its WHERE terms match the partial index `site_reads_hpass` in schema.sql word for word; change both together. */
+export const HOURS_PASS_SQL = `SELECT r.venue_id AS venue_id, r.tile AS tile FROM site_reads r
+       LEFT JOIN site_demand d ON d.tile = r.tile
+       LEFT JOIN site_leases l ON l.venue_id = r.venue_id AND l.until > ?2
+      WHERE r.status IN ('ok', 'unreachable', 'refused') AND r.needs_browser = 0 AND l.venue_id IS NULL
+        AND COALESCE(json_extract(r.json, '$.h'), 0) < ?3 AND json_extract(r.json, '$.openingHours') IS NULL
+      ORDER BY (r.status <> 'ok'), COALESCE(d.requested_at, 0) DESC, r.tile, r.venue_id LIMIT ?1`;
+
 /**
  * Places whose site answered when the job last read them but whose stored read has no `h` mark: they were read before the job
  * sent opening hours, so their hours were thrown away. Handed out (most recently asked-about squares first, a day's claim each) so
  * the job reads them once more; the ingest then sets `h`. Nothing here for a place that has been looked at since.
  */
 export async function listHoursPass(env: Env, limit: number, now: number): Promise<BeerVenue[]> {
-  const rows = (await env.DB.prepare(
-    `SELECT r.venue_id AS venue_id, r.tile AS tile FROM site_reads r
-       LEFT JOIN site_demand d ON d.tile = r.tile
-       LEFT JOIN site_leases l ON l.venue_id = r.venue_id AND l.until > ?2
-      WHERE r.status IN ('ok', 'unreachable', 'refused') AND r.needs_browser = 0 AND l.venue_id IS NULL
-        AND COALESCE(json_extract(r.json, '$.h'), 0) < ?3 AND json_extract(r.json, '$.openingHours') IS NULL
-      ORDER BY (r.status <> 'ok'), COALESCE(d.requested_at, 0) DESC, r.tile, r.venue_id LIMIT ?1`,
-  ).bind(limit * 2, now, HOURS_PASS_VERSION).all<ListRow>()).results ?? [];
+  const rows = (await env.DB.prepare(HOURS_PASS_SQL).bind(limit * 2, now, HOURS_PASS_VERSION).all<ListRow>()).results ?? [];
   if (!rows.length) return [];
   const tiles = [...new Set(rows.map((r) => r.tile))];
   const byId = new Map<string, BeerVenue>();

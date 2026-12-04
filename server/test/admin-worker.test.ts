@@ -692,6 +692,13 @@ describe('admin: opening hours from the job (they used to be thrown away)', () =
     expect((await j(await s.call('/admin/needs-browser?limit=250'))).venues).toHaveLength(13);
   });
 
+  it('/admin/hours-pass query uses the partial index, so a call reads the waiting places and not the whole table (D1 Free counts scanned rows)', async () => {
+    const s = setup();
+    const sql = (await import('../../worker/src/admin.ts')).HOURS_PASS_SQL;
+    const plan = s.sqlite.prepare('EXPLAIN QUERY PLAN ' + sql).all(10, 1, HOURS_PASS_VERSION).map((r) => String(r.detail)).join(' ');
+    expect(plan).toMatch(/USING INDEX site_reads_hpass/);
+  });
+
   it('/admin/hours-pass parks reads that have no place to read, so they cannot block the queue head', async () => {
     const s = setup();
     const a = venue(1);
