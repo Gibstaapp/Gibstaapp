@@ -43,15 +43,17 @@ export type HoursReportResult = { ok: true; hours: string } | { ok: false; error
 /** Check the form and build the opening_hours text. */
 export function buildOpeningHours(week: unknown): HoursReportResult {
   if (!Array.isArray(week) || week.length !== 7) return { ok: false, error: 'Fill in all seven days' };
-  const days: ({ closed: true } | { open: string; close: string })[] = [];
-  for (let i = 0; i < 7; i++) {
+  const days: ({ closed: true } | { open: string; close: string })[] = new Array(7);
+  // Checked Monday first, the order the form shows, so the first complaint is the first row the person sees.
+  for (const { index: i } of WEEK_ORDER) {
     const d = week[i] as DayHours | null;
     if (!d || typeof d !== 'object') return { ok: false, error: `Fill in ${DAY_NAMES[i]}` };
-    if (d.closed === true) { days.push({ closed: true }); continue; }
-    if (typeof d.open !== 'string' || typeof d.close !== 'string') return { ok: false, error: `${DAY_NAMES[i]}: enter the times, or mark it closed` };
+    if (d.closed === true) { days[i] = { closed: true }; continue; }
+    // An untouched form field arrives as '' (never pre-filled): say what to do, not "enter hours and minutes"
+    if (typeof d.open !== 'string' || typeof d.close !== 'string' || !d.open || !d.close) return { ok: false, error: `${DAY_NAMES[i]}: enter the times, or mark it closed` };
     const problem = daySpanProblem(d.open, d.close);
     if (problem) return { ok: false, error: `${DAY_NAMES[i]}: ${problem}` };
-    days.push({ open: d.open, close: d.close });
+    days[i] = { open: d.open, close: d.close };
   }
   if (days.every((d) => 'closed' in d)) return { ok: false, error: 'Every day is marked closed. Leave the hours out if you do not know them' };
   // Runs of neighbouring days with the same hours become one range: Mo-Fr 11:00-02:00

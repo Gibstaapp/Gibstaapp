@@ -34,6 +34,11 @@ describe('buildOpeningHours', () => {
     expect(buildOpeningHours(week({ 2: day('25:00', '01:00') })).ok).toBe(false);
     expect(buildOpeningHours(week({ 2: day('11:0', '01:00') })).ok).toBe(false);
   });
+  it('an untouched (empty) form names Monday first, the form\'s first row, and says what to do', () => {
+    const blank = Array.from({ length: 7 }, () => ({ open: '', close: '' }));
+    expect(buildOpeningHours(blank)).toEqual({ ok: false, error: 'Monday: enter the times, or mark it closed' });
+    expect(buildOpeningHours(week({ 1: { closed: true } }, { open: '', close: '' }))).toEqual({ ok: false, error: 'Tuesday: enter the times, or mark it closed' });
+  });
   it('refuses times that look wrong (the same rules the website reader uses)', () => {
     expect(daySpanProblem('11:00', '11:00')).toMatch(/same/);
     expect(daySpanProblem('00:00', '23:59')).toMatch(/22 hours/);
