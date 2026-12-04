@@ -199,7 +199,7 @@ export default function BeerPage({ profile, top }: { profile: UserProfile; top: 
           listAt.current = { lat: q.lat, lng: q.lng };
           setSearchingArea(false);
           setList(shown.venues); setLoadingNote(shown.loading); setShowingAll(all && !looking);
-          setLookup(looking && r.pricing ? { checked: r.pricing.checked, total: r.pricing.total } : null);
+          setLookup(looking && r.pricing && r.pricing.checked < r.pricing.total ? { checked: r.pricing.checked, total: r.pricing.total } : null); // all checked: no bar left at 100%
           setIdx(Math.max(0, shown.venues.findIndex((x) => x.venue.id === keepId.current))); keepId.current = undefined;
         }
       })
