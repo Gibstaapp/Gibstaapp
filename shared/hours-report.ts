@@ -70,6 +70,29 @@ export function buildOpeningHours(week: unknown): HoursReportResult {
 /** A form with the same hours on every day (the "copy to all days" helper, and the form's starting point). */
 export const sameEveryDay = (d: DayHours): WeekHours => Array.from({ length: 7 }, () => ({ ...d }));
 
+/** The shapes buildOpeningHours writes, and nothing else: anything else coming from storage or the network is ignored. */
+const BUILT_HOURS = /^(?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:[-,](?:Mo|Tu|We|Th|Fr|Sa|Su))? (?:off|\d\d:\d\d-\d\d:\d\d))(?:; (?:Mo|Tu|We|Th|Fr|Sa|Su)(?:[-,](?:Mo|Tu|We|Th|Fr|Sa|Su))? (?:off|\d\d:\d\d-\d\d:\d\d)){0,6}$/;
+
+/**
+ * Use visitor reports ONLY for places that have no hours from the map or the place's own website: a place with `openingHours` is
+ * returned untouched, always. For a place with none, the newest report (by reportedAt) wins. The place carries `hoursReportId`
+ * so the page can say "Reported by a visitor" and its author can remove it.
+ */
+export function withReportedHours<V extends { id: string; openingHours?: string; hoursReportId?: string }>(venues: V[], reports: HoursReport[]): V[] {
+  if (!reports.length) return venues;
+  const newest = new Map<string, HoursReport>();
+  for (const r of reports) {
+    if (!r || typeof r.hours !== 'string' || !BUILT_HOURS.test(r.hours)) continue;
+    const have = newest.get(r.venueId);
+    if (!have || String(r.reportedAt) > String(have.reportedAt)) newest.set(r.venueId, r);
+  }
+  return venues.map((v) => {
+    if (v.openingHours) return v;
+    const r = newest.get(v.id);
+    return r ? { ...v, openingHours: r.hours, hoursReportId: r.id } : v;
+  });
+}
+
 /** What the phone shows beside a report. */
 export const VISITOR_HOURS_LABEL = 'Reported by a visitor';
 

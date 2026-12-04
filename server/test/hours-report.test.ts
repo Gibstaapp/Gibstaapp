@@ -5,7 +5,7 @@ import { openStateDetail } from '../src/hours.ts';
 
 const day = (open: string, close: string) => ({ open, close });
 // index 0 = Sunday
-const week = (o: Partial<Record<number, { open?: string; close?: string; closed?: boolean }>>, base = day('11:00', '23:00')): WeekHours =>
+const week = (o: Partial<Record<number, { open?: string; close?: string; closed?: boolean }>>, base: { open?: string; close?: string; closed?: boolean } = day('11:00', '23:00')): WeekHours =>
   Array.from({ length: 7 }, (_, i) => o[i] ?? { ...base });
 
 describe('buildOpeningHours', () => {

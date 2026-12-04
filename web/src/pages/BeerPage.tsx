@@ -1,10 +1,10 @@
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BEER_STATUS_SOURCES, CURRENCIES, CURRENCY_SYMBOL, DRINKS, fixedCurrencyAt, isCurrency, distanceChoices, fmtDistance, type BeerPrice, type BeerSort, type BeerVenueKind, type Currency, type DrinkCategory, type OpenStatus, type RankedVenue, type UserProfile } from '@gib/shared';
+import { BEER_STATUS_SOURCES, CURRENCIES, CURRENCY_SYMBOL, DRINKS, fixedCurrencyAt, isCurrency, distanceChoices, fmtDistance, VISITOR_HOURS_LABEL, sameEveryDay, buildOpeningHours, type WeekHours, type BeerPrice, type BeerSort, type BeerVenueKind, type Currency, type DrinkCategory, type OpenStatus, type RankedVenue, type UserProfile } from '@gib/shared';
 import { snapTo, useRegion } from '../region.ts';
 import { money, venueOpen } from '../beerFormat.ts';
 import { LoadGuard, lazyPage } from '../components/LazyGuard.tsx';
 import { api, STATIC } from '../api.ts';
-import { canShare, isMyReport, reportsEnabled } from '../reportsApi.ts';
+import { canShare, isMyHoursReport, isMyReport, reportsEnabled } from '../reportsApi.ts';
 import { PLACES_MORE_EVENT } from '../placesApi.ts';
 import { DATA_RECHECK_EVENT } from '../recheck.ts';
 import { haversine } from '../geo.ts';
@@ -378,6 +378,7 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
   const v = r.venue;
   const { units } = useRegion();
   const [reporting, setReporting] = useState(false);
+  const [reportingHours, setReportingHours] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => { sheet.current?.scrollTo(0, 0); }, [r.venue.id]);
   // Escape closes the sheet (a keyboard or desktop user has no other way besides the x)
@@ -388,7 +389,7 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
         <div className="flex justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold leading-tight">{KIND_ICON[v.kind]} {v.name}</h2>
-            <p className="text-sm text-zinc-400">{fmtDistance(r.distanceMiles, units)} · <OpenBadge s={venueOpen(r)} /></p>
+            <p className="text-sm text-zinc-400">{fmtDistance(r.distanceMiles, units)} · <OpenBadge s={venueOpen(r)} />{v.hoursReportId && <span className="text-[10px] ml-1.5 px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">{VISITOR_HOURS_LABEL}</span>}</p>
             {v.address && <p className="text-sm text-zinc-400">{v.address}</p>}
           </div>
           <button onClick={onClose} className="text-zinc-400 text-2xl leading-none">×</button>
@@ -459,6 +460,18 @@ function VenueSheet({ r, onClose, onChanged, onCompass }: { r: RankedVenue; onCl
             <p className="text-[11px] text-zinc-500 mt-1">{r.happyHours.every((h) => h.source === 'seed') ? 'From their website, checked by us.' : 'Read automatically from their website.'} Double-check before you go.</p>
           </section>
         )}
+
+        {/* Hours: only for a place with none from the map or its website. A visitor's report fills the gap and is labelled. */}
+        {STATIC && v.hoursReportId && (
+          <section className="rounded-2xl border border-zinc-800 p-3 text-sm" data-testid="reported-hours">
+            <h3 className="font-semibold mb-1">Hours</h3>
+            <p className="text-zinc-300">{v.openingHours}</p>
+            <p className="text-[11px] text-zinc-500 mt-1">{VISITOR_HOURS_LABEL}, not checked by us. Double-check before you go.{isMyHoursReport(v.hoursReportId) && <button onClick={async () => { await api.beer.removeHoursReport(v.hoursReportId!); onChanged(); }} className="underline ml-2">remove</button>}</p>
+          </section>
+        )}
+        {STATIC && !v.openingHours && (reportingHours
+          ? <HoursForm venueId={v.id} onDone={() => { setReportingHours(false); onChanged(); }} onCancel={() => setReportingHours(false)} />
+          : <button onClick={() => setReportingHours(true)} className="w-full rounded-lg border border-amber-500/60 text-amber-300 py-2 text-sm font-semibold">+ Report opening hours</button>)}
 
         {reporting ? <ReportForm venue={v} onDone={() => { setReporting(false); onChanged(); }} onCancel={() => setReporting(false)} />
           : <button onClick={() => setReporting(true)} className="w-full rounded-lg border border-amber-500/60 text-amber-300 py-2 text-sm font-semibold">+ Report a price</button>}
@@ -578,6 +591,49 @@ function ReportForm({ venue, onDone, onCancel }: { venue: { id: string; lat: num
         <button onClick={onCancel} className="rounded-lg bg-zinc-800 px-4 py-2 text-sm">Cancel</button>
       </div>
       <p className="text-[11px] text-zinc-500">{STATIC ? (reportsEnabled && !canShare(currency) ? 'Prices in this currency are saved on this phone only for now.' : reportsEnabled ? 'Shared with everyone using the website, marked "Reported". You can remove your own.' : 'Saved on this phone only for now (shared reports need the PC version).') : 'Everyone using this link sees reports, marked "Reported".'}</p>
+    </section>
+  );
+}
+
+/** The weekly form for a place with no hours. Nothing is pre-filled: a hurried tap can't invent hours. */
+function HoursForm({ venueId, onDone, onCancel }: { venueId: string; onDone: () => void; onCancel: () => void }) {
+  const ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first, like a calendar
+  const [week, setWeek] = useState<WeekHours>(() => sameEveryDay({ open: '', close: '' }));
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (i: number, d: WeekHours[number]) => setWeek(week.map((x, k) => (k === i ? d : x)));
+  const first = week[ORDER[0]];
+  const submit = async () => {
+    setErr(null);
+    const built = buildOpeningHours(week);
+    if (!built.ok) { setErr(built.error); return; }
+    setBusy(true);
+    try { await api.beer.reportHours(venueId, week); onDone(); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const inp = 'bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm';
+  return (
+    <section className="rounded-2xl border border-zinc-800 p-3 space-y-2" data-testid="hours-form">
+      <h3 className="font-semibold">Report opening hours</h3>
+      <p className="text-[11px] text-zinc-500">Only if you know them (a sign on the door, their menu). A close after midnight is fine: 11:00 to 02:00 means 2 AM the next morning.</p>
+      {ORDER.map((i) => {
+        const d = week[i];
+        return (
+          <div key={i} className="flex items-center gap-2 text-sm">
+            <span className="w-10 text-zinc-400">{DAYS[i]}</span>
+            <input type="time" aria-label={`${DAYS[i]} opens`} disabled={d.closed} className={`${inp} flex-1 disabled:opacity-40`} value={d.open ?? ''} onChange={(e) => set(i, { ...d, open: e.target.value })} />
+            <span className="text-zinc-500">to</span>
+            <input type="time" aria-label={`${DAYS[i]} closes`} disabled={d.closed} className={`${inp} flex-1 disabled:opacity-40`} value={d.close ?? ''} onChange={(e) => set(i, { ...d, close: e.target.value })} />
+            <label className="flex items-center gap-1 text-xs text-zinc-400"><input type="checkbox" aria-label={`${DAYS[i]} closed`} checked={!!d.closed} onChange={(e) => set(i, { ...d, closed: e.target.checked })} />Closed</label>
+          </div>
+        );
+      })}
+      <button onClick={() => setWeek(sameEveryDay(first))} className="text-xs text-amber-300 underline">Copy {DAYS[ORDER[0]]} to all days</button>
+      {err && <p className="text-sm text-red-400">{err}</p>}
+      <div className="flex gap-2">
+        <button onClick={submit} disabled={busy} className="flex-1 rounded-lg bg-amber-500 text-black font-semibold py-2 text-sm disabled:opacity-50">Save hours</button>
+        <button onClick={onCancel} className="rounded-lg bg-zinc-800 px-4 py-2 text-sm">Cancel</button>
+      </div>
+      <p className="text-[11px] text-zinc-500">{reportsEnabled ? 'Shared with everyone using the website, marked "Reported by a visitor". Used only while the place has no hours of its own. You can remove yours.' : 'Saved on this phone only for now. Used only while the place has no hours of its own.'}</p>
     </section>
   );
 }

@@ -22,6 +22,11 @@ export interface BeerVenue {
   hoursAddrOk?: boolean;
   /** The map's own hours, kept while the website's hours are shown instead, so they can come back if the site's are later refused. */
   mapHours?: string;
+  /**
+   * Set on the phone only (never in the data files): `openingHours` is a visitor's report (shared/hours-report.ts), used because the
+   * map and the place's website gave none. The value is the report's id, so its author can remove it.
+   */
+  hoursReportId?: string;
   /** 'overture' = listed by Overture Maps and not by OpenStreetMap (server/overture-places.json, gated in server/src/beer/overture.ts). */
   source: 'osm' | 'seed' | 'user' | 'overture';
 }

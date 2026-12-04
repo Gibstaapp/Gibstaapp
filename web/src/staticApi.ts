@@ -11,7 +11,7 @@ import { rankItems, effectiveStore, haversineMiles } from '../../server/src/pric
 import { rankVenues } from '../../server/src/beer/rank.ts';
 import { ensureHoursLibrary } from '../../server/src/hours.ts';
 import { fetchOsmVenues } from '../../server/src/beer/osm.ts';
-import { AREAS, WEED_FILES, localRules, regionOf, reportCategory, reportProblem, type WeedCityId } from '@gib/shared';
+import { AREAS, WEED_FILES, buildOpeningHours, withReportedHours, type HoursReport, type WeekHours, localRules, regionOf, reportCategory, reportProblem, type WeedCityId } from '@gib/shared';
 import { getHere, NEW_PLACE_EVENT } from './here.ts';
 import { loadCachedAreas, rememberSeenTiles, saveCachedArea } from './areaCache.ts';
 import { edgeEnabled, firstTiles, PLACES_MORE_EVENT, tilesVenues } from './placesApi.ts';
@@ -20,7 +20,7 @@ import { pricingEnabled, pricingSnapshot, startPricing } from './pricesApi.ts';
 import { DATA_RECHECK_EVENT, returnWatcher } from './recheck.ts';
 import { loadProgress } from './loadProgress.ts';
 import { TILE_INDEX, tileBounds, tileFile, tilesForCircle, type TileIndex } from '../../shared/tiles.ts';
-import { LOCAL_REPORTS_KEY, canShare, fetchNearbyReports, removeSharedReport, reportsEnabled, shareReport } from './reportsApi.ts';
+import { LOCAL_HOURS_KEY, LOCAL_REPORTS_KEY, canShare, fetchNearbyHoursReports, fetchNearbyReports, removeSharedHoursReport, removeSharedReport, reportsEnabled, shareHoursReport, shareReport } from './reportsApi.ts';
 
 interface WeedSnapshot { stores: Store[]; products: import('@gib/shared').Product[]; deals: import('@gib/shared').Deal[]; status: RefreshStatus }
 /** One square of the map (data/beer/<square>.json): the places in it and their prices. */
@@ -195,6 +195,7 @@ const reports = () => load<BeerPrice[]>(LOCAL_REPORTS_KEY, []);
 const withShared = (shared: BeerPrice[]) => (shared.length ? [...new Map([...shared, ...reports()].map((p) => [p.id, p])).values()] : reports());
 /** Places seen in recent searches, so a report can say where the place is (the service files it by map square). */
 const knownVenues = new Map<string, BeerVenue>();
+const localHours = () => load<HoursReport[]>(LOCAL_HOURS_KEY, []);
 
 export const staticApi = {
   auth: async (_pass: string) => ({ ok: true }),
@@ -253,7 +254,7 @@ export const staticApi = {
       const wanted = tilesForCircle(lat, lng, Math.min(q.maxMiles ?? 10, 25)).filter((id) => exists.has(id)).sort((a, b) => dist(a) - dist(b)).slice(0, MAX_TILES);
       // Other people's reports for the squares around you (only when shared reports are switched on; never holds up the search).
       const around = tilesForCircle(lat, lng, Math.min(q.maxMiles ?? 10, 25)).sort((a, b) => dist(a) - dist(b)).slice(0, MAX_TILES);
-      const [tiles, loading, shared] = await Promise.all([
+      const [tiles, loading, [shared, sharedHours]] = await Promise.all([
         (() => {
           // Bytes, not squares: one big square (Midtown Manhattan) is most of the wait. Squares already downloaded count as done.
           const size = (id: string) => idx.sizes?.[id] ?? 150_000;
@@ -264,7 +265,10 @@ export const staticApi = {
         })(),
         // Places come from OpenStreetMap only when your search reaches outside what the daily data covers.
         ensureArea(idx.venues > 0 ? idx.areas : [], lat, lng, q.maxMiles ?? 10).then((x) => { loadProgress.part('area', 1); return x; }), // an empty daily file = load places in the browser
-        (reportsEnabled ? fetchNearbyReports(around) : Promise.resolve([] as BeerPrice[])).then((x) => { loadProgress.part('reports', 1); return x; }),
+        Promise.all([
+          reportsEnabled ? fetchNearbyReports(around) : Promise.resolve([] as BeerPrice[]),
+          reportsEnabled ? fetchNearbyHoursReports(around) : Promise.resolve([] as HoursReport[]),
+        ]).then((x) => { loadProgress.part('reports', 1); return x; }),
       ]);
       await hoursReady.catch(() => {});
       loadProgress.part('hours', 1); // if it cannot load, unusual hours show as unknown rather than open or closed
@@ -287,7 +291,9 @@ export const staticApi = {
       const once = collapseTwins(withoutOvertureTwins([...byId.values()]), (id) => info.get(id) ?? 0);
       const follow = <T extends { venueId: string }>(x: T): T => (once.moved.has(x.venueId) ? { ...x, venueId: once.moved.get(x.venueId)! } : x);
       const withHours = once.venues.map((v) => (!v.openingHours && onDemand?.hours[v.id] ? { ...v, openingHours: onDemand.hours[v.id] } : v));
-      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, withHours, [...allPrices, ...withShared(shared)].map(follow), allHh.map(follow));
+      // Visitor-reported hours fill in ONLY places that still have none (map and website hours always win); this phone's own copy wins by id.
+      const reportedHours = withReportedHours(withHours, [...new Map([...sharedHours, ...localHours()].map((r) => [r.id, r])).values()]);
+      const venues = rankVenues({ ...q, lat, lng, limit: Math.min(q.limit ?? 150, 400) }, reportedHours, [...allPrices, ...withShared(shared)].map(follow), allHh.map(follow));
       if (reportsEnabled) for (const r of venues) knownVenues.set(r.venue.id, r.venue);
       return { venues, loading, ...(onDemand ? { pricing: onDemand.state } : {}) };
       } finally { loadProgress.end(); }
@@ -319,6 +325,27 @@ export const staticApi = {
       }
       save(LOCAL_REPORTS_KEY, [...reports(), p]);
       return p;
+    },
+    /** A weekly form for a place with no hours. Kept on this phone; with shared reports on it is also sent (the service builds the hours from the form). */
+    reportHours: async (venueId: string, week: WeekHours): Promise<HoursReport> => {
+      const built = buildOpeningHours(week);
+      if (!built.ok) throw new Error(built.error);
+      const report: HoursReport = { id: `hrs:${crypto.randomUUID()}`, venueId, hours: built.hours, reportedAt: new Date().toISOString() };
+      const venue = reportsEnabled ? knownVenues.get(venueId) : undefined;
+      if (venue) {
+        const sent = await shareHoursReport({ id: report.id, venueId, lat: venue.lat, lng: venue.lng, week });
+        if (sent.status === 'rejected') throw new Error(sent.message);
+      }
+      // one report per place on this phone: a new one replaces the old (and takes it off the shared list)
+      const old = localHours().filter((r) => r.venueId === venueId);
+      for (const o of old) void removeSharedHoursReport(o.id);
+      save(LOCAL_HOURS_KEY, [...localHours().filter((r) => r.venueId !== venueId), report]);
+      return report;
+    },
+    removeHoursReport: async (id: string) => {
+      save(LOCAL_HOURS_KEY, localHours().filter((r) => r.id !== id));
+      void removeSharedHoursReport(id);
+      return { ok: true };
     },
     removeReport: async (id: string) => {
       save(LOCAL_REPORTS_KEY, reports().filter((p) => p.id !== id));

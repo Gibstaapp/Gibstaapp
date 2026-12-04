@@ -1,4 +1,4 @@
-import type { BeerPrice, BeerQuery, BeerReport, Category, HomeArea, Mode, PricedItem, RankedVenue, RefreshStatus, Store, StoreOverride, UserProfile } from '@gib/shared';
+import type { HoursReport, WeekHours, BeerPrice, BeerQuery, BeerReport, Category, HomeArea, Mode, PricedItem, RankedVenue, RefreshStatus, Store, StoreOverride, UserProfile } from '@gib/shared';
 
 const SERVER_KEY = 'gib.serverUrl';
 const PASS_KEY = 'gib.pass';
@@ -132,6 +132,9 @@ const serverApi = {
     refresh: (region?: 'us' | 'nyc' | 'europe') => call<RefreshStatus>('/api/beer/refresh', { method: 'POST', body: JSON.stringify(region ? { region } : {}) }),
     report: (r: BeerReport) => call<BeerPrice>('/api/beer/report', { method: 'POST', body: JSON.stringify(r) }),
     removeReport: (id: string) => call<{ ok: boolean }>(`/api/beer/report/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    // Opening-hours reports exist on the website only (the form is hidden on the PC version).
+    reportHours: (_venueId: string, _week: WeekHours): Promise<HoursReport> => Promise.reject(new Error('Opening-hours reports are on the website version only.')),
+    removeHoursReport: (_id: string): Promise<{ ok: boolean }> => Promise.resolve({ ok: true }),
   },
 };
 
