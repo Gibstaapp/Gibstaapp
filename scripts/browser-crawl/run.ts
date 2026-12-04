@@ -43,9 +43,13 @@ const fresh = room > 0
   ? await call<{ venues: BeerVenue[]; tiles: Record<string, string>; neverRead?: string[] }>(`/admin/unread?limit=${room}`)
   : { venues: [] as BeerVenue[], tiles: {} as Record<string, string>, neverRead: [] as string[] };
 const seen = new Set(needing.map((v) => v.id));
-const venues = [...needing, ...fresh.venues.filter((v) => !seen.has(v.id))].slice(0, limit);
+const queued = [...needing, ...fresh.venues.filter((v) => !seen.has(v.id))].slice(0, limit);
+// Room left: places read before this job sent opening hours (their hours were never stored) are read once more, for the hours.
+const spare = limit - queued.length;
+const hoursPass = spare > 0 ? (await call<{ venues: BeerVenue[] }>(`/admin/hours-pass?limit=${spare}`).catch(() => ({ venues: [] as BeerVenue[] }))).venues.filter((v) => !queued.some((q) => q.id === v.id)) : [];
+const venues = [...queued, ...hoursPass];
 const tiles: Record<string, string> = Object.fromEntries(venues.filter((v) => fresh.tiles[v.id]).map((v) => [v.id, fresh.tiles[v.id]]));
-console.log(`${needing.length} places need a browser, ${fresh.venues.length} have never been read`);
+console.log(`${needing.length} places need a browser, ${fresh.venues.length} have never been read, ${hoursPass.length} re-read for their opening hours`);
 if (!venues.length) process.exit(3); // 3 = nothing to read right now (loop.ts waits longer after this; after a round that did work it goes straight on)
 
 const t0 = Date.now();
@@ -60,7 +64,7 @@ const usdVenues = venues.filter((v) => money(v) === 'USD'), eurVenues = venues.f
 const opts = { renderPages: 200, ocrPages: 60 };
 const ru = usdVenues.length ? await crawlVenueSites(usdVenues, log, concurrency, 'USD', opts) : empty;
 const re = eurVenues.length ? await crawlVenueSites(eurVenues, log, concurrency, 'EUR', opts) : empty;
-const r = { prices: [...ru.prices, ...re.prices], happyHours: [...ru.happyHours, ...re.happyHours], readIds: [...ru.readIds, ...re.readIds], closedIds: [...ru.closedIds, ...re.closedIds] };
+const r = { prices: [...ru.prices, ...re.prices], happyHours: [...ru.happyHours, ...re.happyHours], readIds: [...ru.readIds, ...re.readIds], closedIds: [...ru.closedIds, ...re.closedIds], hours: { ...(ru as { hours?: Record<string, string> }).hours, ...(re as { hours?: Record<string, string> }).hours } as Record<string, string> };
 if (unsupported.length) console.log(`  ${unsupported.length} places are outside the U.S. and Athens (other money): recorded as skipped, not read`);
 
 // Only places the crawler really read are sent: a site that did not answer today must not wipe what is stored.
@@ -72,7 +76,7 @@ const neverRead = new Set(fresh.neverRead ?? []);
 const tried = venues.filter((v) => money(v) && !closed.has(v.id)).length;
 const offline = tried >= 10 && read.size < tried * 0.25;
 if (offline) console.log(`  only ${read.size} of ${tried} places answered: the connection was probably down (offline), so none are marked as unreachable`);
-const results: Record<string, { prices: BeerPrice[]; happyHours: HappyHour[]; status: string }> = {};
+const results: Record<string, { prices: BeerPrice[]; happyHours: HappyHour[]; status: string; openingHours?: string }> = {};
 let withBeer = 0, withAny = 0, beerPrices = 0, happyHours = 0;
 for (const v of venues) {
   if (!money(v)) { results[v.id] = { prices: [], happyHours: [], status: 'skipped' }; continue; }
@@ -82,7 +86,7 @@ for (const v of venues) {
   const prices = r.prices.filter((p) => p.venueId === v.id);
   const hh = r.happyHours.filter((h) => h.venueId === v.id);
   const beer = prices.filter((p) => p.category !== 'food').length;
-  results[v.id] = { prices, happyHours: hh, status: 'ok' };
+  results[v.id] = { prices, happyHours: hh, status: 'ok', ...(r.hours[v.id] ? { openingHours: r.hours[v.id] } : {}) };
   if (beer) withBeer++;
   if (beer || hh.length) withAny++;
   beerPrices += beer; happyHours += hh.length;
@@ -100,6 +104,6 @@ console.log(`\nbrowser crawl: ${venues.length} places asked for, ${ids.length} r
 console.log(`  ${withAny} now have a beer price or happy hour (${withBeer} with a beer price): ${beerPrices} beer prices, ${happyHours} happy hours`);
 console.log(`  the Worker accepted ${accepted} places and dropped ${dropped} items`);
 // Nothing new from the queue (only a place that keeps needing a browser): tell loop.ts to wait instead of starting the next round at once.
-if (!fresh.venues.length) process.exit(3);
+if (!fresh.venues.length && !hoursPass.length) process.exit(3);
 // Leave explicitly: a leftover browser or OCR worker kept one round alive for 75 minutes (loop.ts had to kill it).
 process.exit(0);

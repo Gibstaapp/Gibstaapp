@@ -216,6 +216,47 @@ export function cleanHappyHour(venueId: string, h: unknown): HappyHour | null {
   return out;
 }
 
+/**
+ * Opening hours from a job, or undefined. The Worker has no opening_hours parser (it must stay dependency-free), so this is a shape
+ * check only: short, made of the characters that syntax uses, and with at least one time or "24/7". The job already refused hours it
+ * could not prove were this place's own (several branches sharing one page).
+ */
+export function cleanOpeningHours(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const s = v.trim();
+  if (s.length < 5 || s.length > 300 || !/^[A-Za-z0-9 :;,.\-+"()\/]+$/.test(s)) return undefined;
+  return /\d{1,2}:\d{2}|24\/7/.test(s) ? s : undefined;
+}
+
+/**
+ * Places whose site answered when the job last read them but whose stored read has no `h` mark: they were read before the job
+ * sent opening hours, so their hours were thrown away. Handed out (most recently asked-about squares first, a day's claim each) so
+ * the job reads them once more; the ingest then sets `h`. Nothing here for a place that has been looked at since.
+ */
+export async function listHoursPass(env: Env, limit: number, now: number): Promise<BeerVenue[]> {
+  const rows = (await env.DB.prepare(
+    `SELECT r.venue_id AS venue_id, r.tile AS tile FROM site_reads r
+       LEFT JOIN site_demand d ON d.tile = r.tile
+       LEFT JOIN site_leases l ON l.venue_id = r.venue_id AND l.until > ?2
+      WHERE r.status = 'ok' AND r.needs_browser = 0 AND l.venue_id IS NULL
+        AND json_extract(r.json, '$.h') IS NULL AND json_extract(r.json, '$.openingHours') IS NULL
+      ORDER BY COALESCE(d.requested_at, 0) DESC, r.tile, r.venue_id LIMIT ?1`,
+  ).bind(limit * 2, now).all<ListRow>()).results ?? [];
+  if (!rows.length) return [];
+  const tiles = [...new Set(rows.map((r) => r.tile))];
+  const places = (await env.DB.prepare(`SELECT tile, json FROM places WHERE tile IN (${tiles.map((_, i) => `?${i + 1}`).join(',')})`).bind(...tiles).all<{ tile: string; json: string }>()).results ?? [];
+  const byId = new Map<string, BeerVenue>();
+  for (const p of places) for (const v of JSON.parse(p.json) as BeerVenue[]) byId.set(v.id, v);
+  const out: BeerVenue[] = [];
+  for (const r of rows) {
+    const v = byId.get(r.venue_id);
+    if (!v || !v.website || out.length >= limit) continue;
+    if ((await takeLease(env, v.id, now, ADMIN_LIMITS.rereadClaimMs)) === null) continue;
+    out.push(v);
+  }
+  return out;
+}
+
 export interface IngestResult { accepted: number; dropped: number }
 
 /**
@@ -260,7 +301,14 @@ export async function ingest(env: Env, results: Record<string, unknown>, now: nu
     const happyHours: HappyHour[] = [];
     for (const h of rawHh.slice(0, ADMIN_LIMITS.happyHoursPerVenue)) { const c = cleanHappyHour(id, h); if (c) happyHours.push(c); else dropped++; }
     dropped += Math.max(0, rawHh.length - ADMIN_LIMITS.happyHoursPerVenue);
-    const stored = JSON.stringify({ v: READER_VERSION, prices, happyHours });
+    // Opening hours the site's own pages gave the job (opening_hours text). Only for a place whose site answered; a read with none
+    // keeps the hours already stored (the Worker's own reader may have found them). `h: 1` = the job has looked for hours here.
+    let openingHours = status === 'ok' ? cleanOpeningHours((r as { openingHours?: unknown }).openingHours) : undefined;
+    if (openingHours === undefined && !created && status === 'ok') {
+      const prev = await env.DB.prepare('SELECT json FROM site_reads WHERE venue_id = ?1').bind(id).first<{ json: string }>();
+      try { openingHours = cleanOpeningHours((JSON.parse(prev?.json ?? '{}') as { openingHours?: unknown }).openingHours); } catch { /* unreadable old row: no hours */ }
+    }
+    const stored = JSON.stringify({ v: READER_VERSION, prices, happyHours, ...(openingHours ? { openingHours } : {}), h: 1 });
     if (created) await env.DB.prepare('INSERT OR IGNORE INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?1, ?2, ?3, ?4, 0, ?5)').bind(id, created, stored, status, now).run();
     else await env.DB.prepare('UPDATE site_reads SET json = ?2, status = ?3, needs_browser = 0, fetched_at = ?4 WHERE venue_id = ?1').bind(id, stored, status, now).run();
     await env.DB.prepare('INSERT INTO site_browser (venue_id, read_at) VALUES (?1, ?2) ON CONFLICT(venue_id) DO UPDATE SET read_at = excluded.read_at').bind(id, now).run();
@@ -279,6 +327,11 @@ export async function handleAdmin(req: Request, env: Env, url: URL, path: string
       const asked = Number(url.searchParams.get('limit') ?? ADMIN_LIMITS.listDefault);
       const limit = Math.min(ADMIN_LIMITS.listMax, Math.max(1, Number.isFinite(asked) ? Math.floor(asked) : ADMIN_LIMITS.listDefault));
       return json({ venues: await listNeedsBrowser(env, limit) });
+    }
+    if (path === '/admin/hours-pass' && req.method === 'GET') {
+      const asked = Number(url.searchParams.get('limit') ?? ADMIN_LIMITS.listDefault);
+      const limit = Math.min(ADMIN_LIMITS.listMax, Math.max(1, Number.isFinite(asked) ? Math.floor(asked) : ADMIN_LIMITS.listDefault));
+      return json({ venues: await listHoursPass(env, limit, now) });
     }
     if (path === '/admin/unread' && req.method === 'GET') {
       const asked = Number(url.searchParams.get('limit') ?? ADMIN_LIMITS.listDefault);
