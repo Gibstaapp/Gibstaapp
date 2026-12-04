@@ -58,8 +58,13 @@ export const CITY_TAXES: Record<string, CityTax> = {
   // BUSINESS, not on the buyer, so like Los Angeles it is not itemized (localCannabisRate 0):
   // https://www.monocounty.ca.gov/sites/default/files/fileattachments/elections/page/29102/toml_impartial_analysis_by_town_attorney.pdf
   // Mono County's Measure D applies only to the unincorporated area, not the Town.
-  // Bishop (CDTFA 8.75%) is deliberately NOT a row: its city cannabis tax could not be confirmed from an official page.
+  // Bishop (Inyo County), the nearest other storefronts: sales tax 8.75% (6% state + 0.25% county + 1% city + 1.5% districts),
+  // CDTFA city rate table effective Jul 1 2026 (https://cdtfa.ca.gov/taxes-and-fees/rates.aspx). Recheck on Jan 1 2027
+  // (CDTFA L-1048 announces new district rates). City Ordinance 572 (Chapter 5.32 Commercial Cannabis Activity, Jun 2021:
+  // https://cms9files1.revize.com/bishopca/Document%20Center/Department/Planning/Cannabis/Ordinance%20572.pdf) puts no tax on
+  // the buyer: the dispensary "shall pay all sales, use, business and other applicable taxes". No Bishop cannabis tax was found.
   'mammoth lakes':  { salesRate: 0.0775, localCannabisRate: 0, verified: true, note: 'Town cannabis tax (Measure C) is on the business, not the buyer; not itemized here' },
+  'bishop':         { salesRate: 0.0875, localCannabisRate: 0, verified: true, note: 'Sales tax 8.75% (CDTFA); the city\'s cannabis rules (Ordinance 572) put no tax on the buyer' },
 };
 
 /**

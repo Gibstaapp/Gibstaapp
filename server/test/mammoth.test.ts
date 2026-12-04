@@ -22,11 +22,13 @@ describe('Mammoth Lakes weed city', () => {
     expect(t.local).toBe(0);
     expect(t.sales).toBe(r2(0.0775 * 46));
   });
-  it('only Mammoth Lakes has a verified row; Bishop is left out until its local tax is confirmed', () => {
+  it('Mammoth Lakes and Bishop have verified rows; other towns do not', () => {
     expect(hasVerifiedCityTax('Mammoth Lakes')).toBe(true);
-    expect(hasVerifiedCityTax('Bishop')).toBe(false);
+    expect(hasVerifiedCityTax('Bishop')).toBe(true);
+    expect(hasVerifiedCityTax('Lone Pine')).toBe(false);
     expect(inRegion('mammoth')({ ...MAMMOTH, city: 'Mammoth Lakes' })).toBe(true);
-    expect(inRegion('mammoth')({ ...BISHOP, city: 'Bishop' })).toBe(false);
+    expect(inRegion('mammoth')({ ...BISHOP, city: 'Bishop' })).toBe(true);
+    expect(computeTax(40, 'Bishop').sales).toBe(r2(0.0875 * 46));
     expect(inRegion('mammoth')({ ...MAMMOTH, city: '' })).toBe(false);
   });
   it('does not take San Diego or Los Angeles shops', () => {
