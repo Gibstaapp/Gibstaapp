@@ -1,6 +1,6 @@
 {
  "release": "2026-11-18.0",
- "generatedAt": "2026-12-01T08:28:27.671Z",
+ "generatedAt": "2026-12-04T04:44:15.539Z",
  "license": "Websites from Overture Maps Foundation places (release 2026-11-18.0). Every source record is licensed CDLA-Permissive-2.0, Apache-2.0 or CC0-1.0; see https://docs.overturemaps.org/attribution/",
  "hints": [
   {
@@ -450,14 +450,6 @@
    "overtureId": "47521550-b819-4ec7-a819-838767165f6c",
    "confidence": 0.85,
    "metres": 17
-  },
-  {
-   "id": "osm:node/11959321244",
-   "url": "https://www.proletariatny.com",
-   "name": "Proletariat",
-   "overtureId": "1ea9a174-a356-4617-a3a2-28c392e4e10e",
-   "confidence": 0.96,
-   "metres": 9
   },
   {
    "id": "osm:node/12037313253",
@@ -1284,14 +1276,6 @@
    "metres": 10
   },
   {
-   "id": "osm:node/1451291376",
-   "url": "http://www.karlstrauss.com",
-   "name": "Karl Strauss Brewing Company",
-   "overtureId": "2336257e-e239-4ca3-87b8-6592bbd09a35",
-   "confidence": 0.99,
-   "metres": 4
-  },
-  {
    "id": "osm:node/1499578385",
    "url": "http://balboastaphouse.com/about-us",
    "name": "Balboa's Tap House",
@@ -2020,6 +2004,14 @@
    "metres": 4
   },
   {
+   "id": "osm:node/3582273593",
+   "url": "http://twosaints.nyc",
+   "name": "Two Saints",
+   "overtureId": "86215819-42a9-4f8c-8b01-151f180c46b1",
+   "confidence": 0.99,
+   "metres": 3
+  },
+  {
    "id": "osm:node/365317142",
    "url": "http://www.petesplacelamesa.com",
    "name": "Pete's Place",
@@ -2186,14 +2178,6 @@
    "overtureId": "a6e52afc-962e-46b6-a502-9e9ba269fbc5",
    "confidence": 0.99,
    "metres": 1
-  },
-  {
-   "id": "osm:node/365317560",
-   "url": "http://www.islandsportsandspirits.com",
-   "name": "Island Sports & Spirits",
-   "overtureId": "5cc8237f-7f62-46a5-a53a-f8e6ac96269f",
-   "confidence": 0.92,
-   "metres": 4
   },
   {
    "id": "osm:node/365317564",
@@ -2580,6 +2564,14 @@
    "metres": 10
   },
   {
+   "id": "osm:node/4030596184",
+   "url": "https://corkstogo.gr/el",
+   "name": "Corks & Forks",
+   "overtureId": "4fea4a2d-6e32-4682-8b1b-84c0294c684b",
+   "confidence": 1,
+   "metres": 24
+  },
+  {
    "id": "osm:node/4041663181",
    "url": "http://www.playerssportsbar.com",
    "name": "Players Sports Bar",
@@ -2634,14 +2626,6 @@
    "overtureId": "e6b14cc1-f7d4-46c0-88ca-1b24140da8e2",
    "confidence": 0.99,
    "metres": 16
-  },
-  {
-   "id": "osm:node/4269296291",
-   "url": "http://www.foxsportsgrill.com",
-   "name": "Fox Sports San Diego Grill",
-   "overtureId": "304dfedf-c33d-4663-8630-c233b54ff3c8",
-   "confidence": 0.92,
-   "metres": 54
   },
   {
    "id": "osm:node/4285022983",
@@ -3082,14 +3066,6 @@
    "overtureId": "44ac0c3c-0419-4a43-9309-8e1c3f644a53",
    "confidence": 0.99,
    "metres": 17
-  },
-  {
-   "id": "osm:node/5413554330",
-   "url": "http://monkeyroomnewyork.net",
-   "name": "Monkey Room",
-   "overtureId": "4ecb6403-7989-4ddf-ac95-5f1f2d1fffb3",
-   "confidence": 0.99,
-   "metres": 1
   },
   {
    "id": "osm:node/5414820121",
@@ -4218,6 +4194,14 @@
    "overtureId": "e2d6b555-8703-44e8-b785-a9aea8d359b7",
    "confidence": 0.99,
    "metres": 10
+  },
+  {
+   "id": "osm:node/6958104281",
+   "url": "http://theroyalundergroundnyc.com",
+   "name": "The Royal Underground",
+   "overtureId": "17aa722b-727c-4471-8a6f-fe876251b5c3",
+   "confidence": 0.92,
+   "metres": 13
   },
   {
    "id": "osm:node/6960179302",
