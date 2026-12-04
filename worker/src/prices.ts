@@ -47,6 +47,9 @@ export const PRICE_LIMITS = {
   readsPerIpHour: 600, readsPerDay: 6000,
   /** Places answered per request (nearest first), so one dense square can't make a giant answer. */
   maxReturned: 600,
+  /** Places that have something to show (a price, a happy hour or hours) are always answered, up to this many, even past maxReturned:
+   *  in a dense city the nearest 600 are mostly empty, and the places beyond them with prices must not be cut. */
+  maxWithInfo: 2500,
   /** Rows older than this are deleted by the nightly job. */
   keepMs: 60 * DAY,
 };
@@ -237,7 +240,11 @@ export async function getPrices(input: PricesInput): Promise<PricesResult> {
   const where = new Map(candidates.map((c) => [c.venue.id, c]));
   if (near) ids.sort((a, b) => dist(where.get(a)!) - dist(where.get(b)!));
   const venues: Record<string, VenuePrices> = {};
-  for (const id of ids.slice(0, L.maxReturned)) venues[id] = out.get(id)!;
+  const hasInfo = (id: string) => { const r = out.get(id)!; return r.prices.length > 0 || r.happyHours.length > 0 || !!r.openingHours; };
+  const withInfo = ids.filter(hasInfo).slice(0, L.maxWithInfo);
+  for (const id of withInfo) venues[id] = out.get(id)!;
+  let count = withInfo.length;
+  for (const id of ids) { if (count >= L.maxReturned) break; if (!(id in venues)) { venues[id] = out.get(id)!; count++; } }
   const pending = candidates.filter((c) => !out.has(c.venue.id)).map((c) => c.venue.id);
   return { venues, pending, total: candidates.length, checked: out.size };
 }

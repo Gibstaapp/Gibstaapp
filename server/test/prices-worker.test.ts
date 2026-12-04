@@ -479,12 +479,23 @@ describe('on-demand prices: what the request may and may not do', () => {
     expect((await s.call(T)).headers.get('Cache-Control')).toBe('public, max-age=300');
   });
 
-  it('returns at most 600 places in one answer, nearest first, and still counts them all', async () => {
+  it('returns at most 600 places with nothing to show in one answer, nearest first, and still counts them all', async () => {
     const s = setup();
+    for (const n of [1, 2, 3]) s.state.bodies.set(`synth${n}.example.com`, '<html><body>Welcome</body></html>'); // read fine, nothing on the page
     s.addPlaces([synth(1), synth(2), synth(3)]);
     await s.call(T);
     const body = await json(await s.call(T, { limits: { maxReturned: 2 }, near: `${synth(3).lat},${synth(3).lng}` }));
     expect(Object.keys(body.venues)).toEqual([synth(3).id, synth(2).id]);
+    expect(body.checked).toBe(3);
+  });
+
+  it('always returns places that have a price or happy hour, even past the 600 limit (a dense city cut them off)', async () => {
+    const s = setup();
+    s.state.bodies.set('synth1.example.com', '<html><body>Welcome</body></html>'); // nearest to the phone, nothing to show
+    s.addPlaces([synth(1), synth(2), synth(3)]); // 2 and 3 have a happy hour (the default test page)
+    await s.call(T);
+    const body = await json(await s.call(T, { limits: { maxReturned: 1 }, near: `${synth(1).lat},${synth(1).lng}` }));
+    expect(Object.keys(body.venues).sort()).toEqual([synth(2).id, synth(3).id].sort());
     expect(body.checked).toBe(3);
   });
 
