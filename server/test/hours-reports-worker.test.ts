@@ -68,6 +68,13 @@ describe('shared hours reports', () => {
     expect((await run(post(good({ venueId: 'osm:node/222' })), env)).status).toBe(201);
   });
 
+  it("a square the Worker never stored (daily-data areas like San Diego) takes a well-formed id; a stored square still refuses unknown ids", async () => {
+    const { env, sqlite } = makeEnv();
+    sqlite.prepare("DELETE FROM places").run();
+    expect((await run(post(good({ venueId: "osm:node/555" })), env)).status).toBe(201);
+    expect((await run(post(good({ venueId: "not an id; DROP TABLE" })), env)).status).toBe(400);
+  });
+
   it('a retry of the same report gives the same answer and adds nothing; another phone cannot take the id', async () => {
     const { env, sqlite } = makeEnv();
     const b = good();

@@ -70,7 +70,11 @@ async function knownVenue(env: Env, venueId: string, tile: string): Promise<bool
   ).bind(tile, venueId).first<{ ok: number }>();
   if (inPlaces) return true;
   const read = await env.DB.prepare('SELECT 1 AS ok FROM site_reads WHERE venue_id = ?1 AND tile = ?2').bind(venueId, tile).first<{ ok: number }>();
-  return !!read;
+  if (read) return true;
+  // A square that was never put in `places` (San Diego and the other daily-data areas live in the static files only): trust a well-formed
+  // place id; the per-phone / per-address / per-place limits still apply. A square we DO hold refuses ids it does not list.
+  const held = await env.DB.prepare('SELECT 1 AS ok FROM places WHERE tile = ?1 LIMIT 1').bind(tile).first<{ ok: number }>();
+  return !held && /^(?:osm:(?:node|way|relation)\/\d{1,15}|overture:[0-9a-f-]{36}|seed:[A-Za-z0-9_-]{1,60})$/.test(venueId);
 }
 
 async function add(req: Request, env: Env, now: number, reply: Reply): Promise<Response> {
