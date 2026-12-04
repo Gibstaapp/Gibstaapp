@@ -11,6 +11,7 @@
  *   DELETE /reports/:id          remove one (reporter's token, or the admin key)
  *   GET    /places?tiles=a,b,c   OpenStreetMap places in those squares, cached for everybody (places.ts)
  *                                -> { tiles: { id: { venues, fetchedAt } }, pending: [id, ...] }
+ *   POST/GET/DELETE /hours-reports   visitor-reported opening hours for places that have none (hours-reports.ts)
  *   POST   /people, POST /checkins, GET /checkins/place, GET /checkins/person   nicknames and shared check-ins (checkins.ts)
  *   GET    /health
  *
@@ -22,6 +23,7 @@ import { getPlaces, parseTiles, purgePlaces, type PlacesOptions } from './places
 import { getPrices, parseNear, purgePrices, type PricesOptions } from './prices.ts';
 import { handleAdmin, purgeAdmin } from './admin.ts';
 import { handleCheckins, purgeCheckins } from './checkins.ts';
+import { handleHoursReports, purgeHoursReports } from './hours-reports.ts';
 
 // ---- the few parts of Cloudflare's runtime we use (no dependency: these are the shapes, nothing more) ----
 export interface D1Result<T = unknown> { results?: T[]; success: boolean; meta: { changes?: number } }
@@ -179,6 +181,11 @@ export async function handle(req: Request, env: Env, opts: Options = {}): Promis
   // Nicknames and check-ins (checkins.ts)
   if (path === '/people' || path.startsWith('/checkins')) {
     const r = await handleCheckins(req, env, url, path, now, (body, status, extra) => reply(req, env, body, status, extra));
+    if (r) return r;
+  }
+  // Visitor-reported opening hours (hours-reports.ts)
+  if (path === '/hours-reports' || path.startsWith('/hours-reports/')) {
+    const r = await handleHoursReports(req, env, url, path, now, (body, status, extra) => reply(req, env, body, status, extra));
     if (r) return r;
   }
   if (path === '/places' && req.method === 'GET') return listPlaces(req, env, url, now, cache, opts);
@@ -344,6 +351,7 @@ export async function purge(env: Env, now = Date.now()): Promise<number> {
   await purgePrices(env, now);
   await purgeAdmin(env, now);
   await purgeCheckins(env, now);
+  await purgeHoursReports(env, now);
   return res.meta.changes ?? 0;
 }
 

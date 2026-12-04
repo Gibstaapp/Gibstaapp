@@ -218,3 +218,4 @@ export * from './areas.ts';
 export * from './athens-postcodes.ts';
 export * from './nyc-zips.ts';
 export * from './freshness.ts';
+export * from './hours-report.ts';

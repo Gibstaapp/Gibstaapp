@@ -126,3 +126,22 @@ CREATE TABLE IF NOT EXISTS checkins (
 CREATE INDEX IF NOT EXISTS checkins_device ON checkins (device_hash, created_at);
 CREATE INDEX IF NOT EXISTS checkins_venue  ON checkins (venue_id, created_at);
 CREATE INDEX IF NOT EXISTS checkins_ip     ON checkins (ip_hash, created_at);
+
+-- ---- Visitor-reported opening hours: /hours-reports (worker/src/hours-reports.ts) ----
+-- Append-only like `reports`: inserted once, "deleting" sets deleted_at, a nightly job removes old rows. `hours` is
+-- opening_hours text the Worker built itself from the phone's weekly form (shared/hours-report.ts); no free text is stored.
+CREATE TABLE IF NOT EXISTS hours_reports (
+  id          TEXT PRIMARY KEY,      -- "hrs:<uuid>", made by the phone (retry key)
+  tile        TEXT NOT NULL,         -- map square of the place
+  venue_id    TEXT NOT NULL,
+  hours       TEXT NOT NULL,         -- e.g. "Mo-Fr 11:00-02:00; Sa 10:00-02:00; Su off"
+  device_hash TEXT NOT NULL,         -- sha256(IP_SALT + device id)
+  ip_hash     TEXT NOT NULL,         -- sha256(IP_SALT + IP address): the raw address is never stored
+  created_at  INTEGER NOT NULL,
+  expires_at  INTEGER NOT NULL,      -- created_at + 90 days
+  deleted_at  INTEGER
+);
+CREATE INDEX IF NOT EXISTS hours_reports_tile   ON hours_reports (tile, expires_at);
+CREATE INDEX IF NOT EXISTS hours_reports_device ON hours_reports (device_hash, created_at);
+CREATE INDEX IF NOT EXISTS hours_reports_ip     ON hours_reports (ip_hash, created_at);
+CREATE INDEX IF NOT EXISTS hours_reports_venue  ON hours_reports (venue_id, expires_at);
