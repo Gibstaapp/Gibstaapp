@@ -680,6 +680,20 @@ describe('admin: opening hours from the job (they used to be thrown away)', () =
     await s.call('/admin/ingest', { body: ingestBody({ [v.id]: { prices: [], happyHours: [], status: 'closed', openingHours: HOURS } }) });
     expect(JSON.parse(s.table('site_reads')[0].json).openingHours).toBeUndefined();
   });
+  it('/admin/hours-pass parks reads that have no place to read, so they cannot block the queue head', async () => {
+    const s = setup();
+    const a = venue(1);
+    s.place(a);
+    const put = (id: string, tile: string) => s.sqlite.prepare('INSERT OR REPLACE INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?, ?, ?, ?, 0, ?)')
+      .run(id, tile, JSON.stringify({ v: READER_VERSION, prices: [], happyHours: [], h: 1 }), 'ok', NOW - DAY);
+    put(a.id, tileOf(a));
+    put('osm:node/0001', tileOf(a)); put('osm:node/0002', tileOf(a)); // reads whose place is gone; they sort first
+    const first = (await j(await s.call('/admin/hours-pass?limit=1'))).venues;
+    expect(first).toHaveLength(0);                                    // the head was all orphans: parked now
+    const second = (await j(await s.call('/admin/hours-pass?limit=1'))).venues.map((v: BeerVenue) => v.id);
+    expect(second).toEqual([a.id]);                                   // the real place is reached on the next call
+  });
+
   it('/admin/hours-pass hands a read out again when its h mark is older than HOURS_PASS_VERSION (a parser fix reaches places already looked at)', async () => {
     const s = setup();
     const a = venue(1), b = venue(2);

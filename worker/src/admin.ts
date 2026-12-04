@@ -257,7 +257,13 @@ export async function listHoursPass(env: Env, limit: number, now: number): Promi
   const out: BeerVenue[] = [];
   for (const r of rows) {
     const v = byId.get(r.venue_id);
-    if (!v || !v.website || out.length >= limit) continue;
+    if (!v || !v.website) {
+      // A read with no place or no website to read again (an orphan row): park it for a day, or it would sit at the head of the queue
+      // forever and every call would come back empty (the loop stalled on 8,500 waiting places this way, Dec 4 2026).
+      await takeLease(env, r.venue_id, now, ADMIN_LIMITS.rereadClaimMs);
+      continue;
+    }
+    if (out.length >= limit) continue;
     if ((await takeLease(env, v.id, now, ADMIN_LIMITS.rereadClaimMs)) === null) continue;
     out.push(v);
   }
