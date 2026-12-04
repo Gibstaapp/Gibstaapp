@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+const SP = 'C:/Users/andre/AppData/Local/Temp/claude/e9a56d55afb093fb/055affbd-4122-4cfc-b01e-4858c691f2df/scratchpad/';
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 412, height: 900 }, geolocation: { latitude: 32.7157, longitude: -117.1611 }, permissions: ['geolocation'], deviceScaleFactor: 1 });
+const p = await ctx.newPage();
+const errs: string[] = [];
+p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 160)); });
+p.on('pageerror', (e) => errs.push('pageerror: ' + e.message.slice(0, 160)));
+p.on('requestfailed', (r) => errs.push('reqfail: ' + r.url().slice(0, 100)));
+await p.goto('https://gibstaapp.github.io/Gibstaapp/', { waitUntil: 'networkidle', timeout: 60000 });
+await p.screenshot({ path: SP + 'ui-1-open.png' });
+console.log('buttons:', (await p.locator('button:visible').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').slice(0, 30)).join(' | '));
+console.log('errors so far:', errs);
+await b.close();

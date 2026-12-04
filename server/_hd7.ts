@@ -1,0 +1,13 @@
+import { htmlToText } from './src/beer/extract.ts';
+import { extractTextHours } from './src/beer/text-hours.ts';
+const UA = 'Mozilla/5.0 (compatible; GibstaappBot/1.0; +https://gibstaapp.github.io/Gibstaapp/)';
+console.log('direct  ', extractTextHours('Hours MONDAY: CLOSED TUESDAY-THURSDAY : 3PM – 11PM FRIDAY–SATURDAY: 3PM – 12AM SUNDAY: 1PM - 9PM Get Directions', true));
+const r = await fetch('https://www.barmajorette.com/', { headers: { 'User-Agent': UA } });
+const text = htmlToText((await r.text()).slice(0, 600000));
+const flat = text.replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+console.log(flat.length, JSON.stringify(flat.slice(0, 700)));
+console.log('whole', extractTextHours(text));
+const i = flat.indexOf('MONDAY');
+console.log('from MONDAY', extractTextHours('Hours ' + flat.slice(i), true));
+const j = flat.indexOf('KITCHEN');
+console.log('addresses', [...flat.matchAll(/\b\d{2,5}\s+(?:[NSEW]\.?\s+)?[A-Z0-9][A-Za-z0-9]+(?:\s+[A-Z][a-z]+)?\s+(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Hwy|Pkwy)\b/g)].map((m) => m[0]));

@@ -1,0 +1,16 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { withoutUnprovenSharedHours } from './src/beer/text-hours.ts';
+const SP = 'C:/Users/andre/AppData/Local/Temp/claude/e9a56d55afb093fb/055affbd-4122-4cfc-b01e-4858c691f2df/scratchpad/';
+const P = JSON.parse(readFileSync(SP + 'beer-after8.json', 'utf8')), B = JSON.parse(readFileSync(SP + 'beer-after9.json', 'utf8'));
+const mb = new Map(B.venues.map((x: any) => [x.id, x]));
+const r = withoutUnprovenSharedHours(P.venues.map((v: any) => ({ ...v })));
+const dropped = new Set(P.venues.filter((v: any, i: number) => v.openingHours && !r.venues[i].openingHours).map((v: any) => v.id));
+const lost = P.venues.filter((v: any) => v.openingHours && mb.get(v.id) && !(mb.get(v.id) as any).openingHours);
+const reproduced = lost.filter((v: any) => dropped.has(v.id));
+console.log({ actualLostVsPrev: lost.length, reproducedByFunction: reproduced.length });
+for (const v of lost.filter((v: any) => !dropped.has(v.id))) console.log('NOT REPRODUCED', v.name, v.source, v.website);
+const host = (u?: string) => { try { return new URL(u!).hostname.replace(/^www\./, ''); } catch { return '-'; } };
+const hosts: Record<string, string[]> = {};
+for (const v of lost) (hosts[host(v.website)] = hosts[host(v.website)] || []).push(v.name.slice(0, 22));
+for (const [h, n] of Object.entries(hosts).sort((a, b) => b[1].length - a[1].length)) console.log(String(n.length).padStart(2), h.padEnd(34), [...new Set(n)].slice(0, 4).join(' / '));
+writeFileSync(SP + 'lost9.json', JSON.stringify(lost.map((x: any) => ({ id: x.id, name: x.name, src: x.source, region: 'x' }))));

@@ -1,0 +1,12 @@
+import { readFileSync } from 'node:fs';
+const SP = 'C:/Users/andre/AppData/Local/Temp/claude/e9a56d55afb093fb/055affbd-4122-4cfc-b01e-4858c691f2df/scratchpad/';
+const A = JSON.parse(readFileSync(SP + 'beer-after10.json', 'utf8')), P = JSON.parse(readFileSync(SP + 'beer-after8.json', 'utf8'));
+const nb = new Map(A.venues.map((x: any) => [x.id, x]));
+const lost = P.venues.filter((x: any) => /applebee/i.test(x.name) && x.openingHours && !(nb.get(x.id) as any)?.openingHours);
+const sd = A.venues.filter((x: any) => x.kind === 'restaurant' && x.lat > 32.5 && x.lat < 33.3 && x.lng > -117.45 && x.lng < -116.8);
+const c = { lat: 32.7157, lng: -117.1611 };
+const d = (x: any) => Math.hypot((x.lat - c.lat) * 69, (x.lng - c.lng) * 58);
+sd.sort((a: any, b: any) => d(a) - d(b));
+const shown = new Set([...A.prices.filter((p: any) => p.source === 'website').map((p: any) => p.venueId), ...A.happyHours.filter((h: any) => h.source === 'website').map((h: any) => h.venueId)]);
+console.log('SD restaurants in published data', sd.length);
+for (const v of lost) console.log(String(v.address).slice(0, 28).padEnd(28), 'rank', sd.findIndex((x: any) => x.id === v.id) + 1, '| shown(website price/hh):', shown.has(v.id), '| has address', !!v.address, '| in after10 as restaurant:', nb.has(v.id));

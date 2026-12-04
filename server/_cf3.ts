@@ -1,0 +1,22 @@
+import { chromium } from 'playwright';
+const SP = 'C:/Users/andre/AppData/Local/Temp/claude/e9a56d55afb093fb/055affbd-4122-4cfc-b01e-4858c691f2df/scratchpad/';
+const b = await chromium.launch();
+const run = async (label: string, prefs: Record<string, string>, geo: boolean) => {
+  const ctx = await b.newContext({ viewport: { width: 412, height: 900 }, timezoneId: 'America/Los_Angeles', ...(geo ? { geolocation: { latitude: 32.8714, longitude: -117.2143 }, permissions: ['geolocation'] } : {}) });
+  await ctx.addInitScript((p) => { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); localStorage.setItem('gib.defaults', '2'); localStorage.setItem('gib.app', 'beer'); localStorage.setItem('gib.beer.view', 'list'); }, prefs);
+  const p = await ctx.newPage();
+  await p.goto('https://gibstaapp.github.io/Gibstaapp/', { waitUntil: 'networkidle', timeout: 60000 });
+  const g = p.getByRole('button', { name: /Let's go|Skip|Not now/ }); if (await g.count()) await g.first().click();
+  await p.waitForTimeout(8000);
+  const t = await p.locator('body').innerText();
+  const m = t.replace(/\s+/g, ' ').match(/\d+ places?[^#]{0,70}/);
+  console.log(label.padEnd(34), 'Chicago shown:', /Chicago Fire/i.test(t), '|', m?.[0]);
+  await ctx.close();
+};
+await run('baseline (gps, default prefs)', {}, true);
+await run('saved chip = Bars', { 'gib.beer.kind': 'bar' }, true);
+await run('saved chip = Breweries', { 'gib.beer.kind': 'brewery' }, true);
+await run('saved drink = cocktail', { 'gib.beer.drink': 'cocktail' }, true);
+await run('saved radius 1 mi', { 'gib.beer.miles': '1' }, true);
+await run('no GPS, default ZIP', {}, false);
+await b.close();

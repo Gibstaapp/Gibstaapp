@@ -78,6 +78,33 @@ function daysOf(spec: string): number[] | null {
 const PLACE_HOURS = /\b(?!(?:Business|Store|Opening|Our|Regular|Bar|Normal|Open|Taproom|Tasting|Hours|Today|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b)([A-Z][A-Za-z']+(?: [A-Z][A-Za-z']+)?) Hours\b/g;
 const DAY_WORD = new RegExp(String.raw`\b${DAY_RE}[a-z]*\b`, 'gi');
 
+/**
+ * Hours laid out as columns: a row of day names, then a row of times ("SUN MON TUE-THUR FRI SAT 9:00 AM – 11:00 PM 11:30 AM – 11:00 PM
+ * 11:30 AM – 12:00 AM 11:30 AM – 1:00 AM 9:00 AM – 1:00 AM"). Read only when the number of day names equals the number of time ranges,
+ * every day is covered exactly once and all seven days are accounted for; anything else is not sure enough and gives null.
+ */
+const DAY_TOKEN = String.raw`${DAY_RE}(?:${SEP}${DAY_RE})?`;
+const COLUMN_LAYOUT = new RegExp(String.raw`((?:${DAY_TOKEN}\s+){2,7})((?:${TIME_RE}${SEP}${TIME_RE}\s*){2,7})`, 'gi');
+function columnHours(flat: string): string | null {
+  for (const m of flat.matchAll(COLUMN_LAYOUT)) {
+    const back = flat.slice(Math.max(0, m.index! - 90), m.index!);
+    if (OTHER.test(back)) continue; // a happy-hour / kitchen / delivery table
+    const tokens = m[1].trim().split(/\s+/);
+    const ranges = [...m[2].matchAll(new RegExp(String.raw`(${TIME_RE})${SEP}(${TIME_RE})`, 'gi'))];
+    if (!tokens.length || tokens.length !== ranges.length) continue;
+    const per: (string | null)[] = Array(7).fill(null);
+    let bad = false;
+    tokens.forEach((tok, i) => {
+      const days = daysOf(tok), val = range(ranges[i][1], ranges[i][2]);
+      if (!days || !val) { bad = true; return; }
+      for (const d of days) { if (per[d]) bad = true; per[d] = val; }
+    });
+    if (bad || per.some((x) => x == null)) continue;
+    return per.map((v, d) => `${DAYS[d]} ${v}`).join('; ');
+  }
+  return null;
+}
+
 /** opening_hours text for the hours block written in this page text, or null when there is no block we are sure of. */
 export function extractTextHours(text: string, strict7 = false): string | null {
   const flat = text.replace(/&amp;/g, '&').replace(/&nbsp;|&ndash;|&mdash;/g, (m) => (m === '&nbsp;' ? ' ' : '–')).replace(/\s+/g, ' ')
@@ -167,6 +194,7 @@ export function extractTextHours(text: string, strict7 = false): string | null {
       const r = extractTextHours('Hours ' + flat.slice(m.index!, m.index! + 420), true);
       if (r) return r;
     }
+    return columnHours(flat); // day names in one row, the times in the next
   }
   return null;
 }

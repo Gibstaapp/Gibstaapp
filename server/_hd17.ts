@@ -1,0 +1,10 @@
+import { htmlToText } from './src/beer/extract.ts';
+import { extractSiteHours } from './src/beer/site-hours.ts';
+const r = await fetch('http://www.tradewindsliquorstore.com', { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GibstaappBot/1.0)' }, signal: AbortSignal.timeout(10000) });
+const html = await r.text();
+console.log('markup:', extractSiteHours(html));
+const i = html.search(/openingHours/i);
+if (i >= 0) console.log(html.slice(i, i + 420).replace(/\s+/g, ' '));
+const flat = htmlToText(html).replace(/\s+/g, ' ');
+const m = /(?:hours|open)[^.]{0,200}?(?:am|pm)/i.exec(flat);
+console.log('text:', m ? flat.slice(Math.max(0, m.index - 40), m.index + 400) : 'none');

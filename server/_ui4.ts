@@ -1,0 +1,24 @@
+import { chromium } from 'playwright';
+const SP = 'C:/Users/andre/AppData/Local/Temp/claude/e9a56d55afb093fb/055affbd-4122-4cfc-b01e-4858c691f2df/scratchpad/';
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 412, height: 900 }, geolocation: { latitude: 32.7157, longitude: -117.1611 }, permissions: ['geolocation'] });
+const p = await ctx.newPage();
+const errs: string[] = [];
+p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 160)); });
+p.on('pageerror', (e) => errs.push('pageerror: ' + e.message.slice(0, 160)));
+const step = async (n: string, fn: () => Promise<void>) => { try { await fn(); await p.waitForTimeout(1800); await p.screenshot({ path: SP + `ui-${n}.png` }); const t = (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 260); console.log(`[${n}]`, t); } catch (e: any) { console.log(`[${n}] FAILED`, e.message.slice(0, 100)); } };
+await p.goto('https://gibstaapp.github.io/Gibstaapp/', { waitUntil: 'networkidle', timeout: 60000 });
+await p.getByRole('button', { name: /Let's go/ }).click(); await p.waitForTimeout(6000);
+await step('20-list', async () => { await p.getByText(/^List$/).first().click(); });
+await step('21-detail', async () => { await p.getByText(/Details & report/).first().click(); });
+await step('22-detail-scroll', async () => { await p.mouse.wheel(0, 600); });
+await p.keyboard.press('Escape'); await p.waitForTimeout(600); const open = await p.getByText(/Prices we know/).count(); console.log('Escape closes the detail sheet:', open === 0); if (open) { await p.getByRole('button', { name: /close|×|✕/i }).first().click().catch(async () => { await p.locator('button:has-text("✕"), button:has-text("×")').first().click(); }); await p.waitForTimeout(600); }
+await step('23-bars', async () => { const c = p.getByText(/^🍻 Bars$/).first(); if (await c.count()) await c.click(); });
+await step('24-stores', async () => { await p.getByText(/🏪 Stores/).first().click(); });
+await step('25-badges', async () => { await p.getByText(/Badges/).last().click(); });
+await step('26-history', async () => { await p.getByText(/History/).last().click(); });
+await step('27-settings', async () => { await p.getByText(/Settings/).last().click(); });
+await step('28-weed', async () => { await p.getByText(/Deals/).last().click(); await p.getByText(/🌿 Weed/).first().click(); await p.waitForTimeout(3000); });
+await step('29-weed-map', async () => { await p.getByText(/^Map$/).first().click(); });
+console.log('errors:', errs);
+await b.close();

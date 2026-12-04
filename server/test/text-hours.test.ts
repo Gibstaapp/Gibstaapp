@@ -448,3 +448,17 @@ describe('structured data proof (Applebee\'s location pages)', () => {
     expect(dropSharedHours(venues, hours, new Map([['a', both], ['b', both]]), {}, new Set(['a']))).toBe(1);
   });
 });
+
+// Hours laid out as a row of day names and a row of times (Junkyard Sports Bar & Grill, Oceanside, Dec 4 2026).
+describe('column-layout hours (days in one row, times in the next)', () => {
+  const junkyard = 'NEIGHBORHOOD SPORTSBAR Order Online! SUN MON TUE-THUR FRI SAT 9:00 AM – 11:00 PM 11:30 AM – 11:00 PM 11:30 AM – 12:00 AM 11:30 AM – 1:00 AM 9:00 AM – 1:00 AM 3617 Ocean Ranch Blvd.';
+  it('matches each day name to the time under it', () => {
+    expect(extractTextHours(junkyard)).toBe('Mo 11:30-23:00; Tu 11:30-24:00; We 11:30-24:00; Th 11:30-24:00; Fr 11:30-01:00; Sa 09:00-01:00; Su 09:00-23:00');
+  });
+  it.each([
+    ['fewer times than day names', 'SUN MON TUE-THUR FRI SAT 9:00 AM – 11:00 PM 11:30 AM – 11:00 PM 11:30 AM – 12:00 AM'],
+    ['a happy-hour table', 'HAPPY HOUR SUN MON TUE-THUR FRI SAT 3:00 PM – 6:00 PM 3:00 PM – 6:00 PM 3:00 PM – 6:00 PM 3:00 PM – 6:00 PM 3:00 PM – 6:00 PM'],
+    ['a day named twice', 'MON-FRI TUE SAT SUN 9:00 AM – 5:00 PM 9:00 AM – 5:00 PM 9:00 AM – 5:00 PM 9:00 AM – 5:00 PM'],
+    ['only some of the week', 'FRI SAT 5:00 PM – 11:00 PM 5:00 PM – 1:00 AM'],
+  ])('refuses %s', (_n, text) => { expect(extractTextHours(text)).toBeNull(); });
+});

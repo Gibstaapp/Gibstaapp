@@ -1,0 +1,14 @@
+import { htmlToText } from './src/beer/extract.ts';
+import { extractTextHours, pageHours } from './src/beer/text-hours.ts';
+const UA = 'Mozilla/5.0 (compatible; GibstaappBot/1.0; +https://gibstaapp.github.io/Gibstaapp/)';
+const r = await fetch('https://kennedyskarne.com/', { headers: { 'User-Agent': UA } });
+const html = (await r.text()).slice(0, 600000);
+const text = htmlToText(html);
+const flat = text.replace(/\s+/g, ' ');
+const PLACE_HOURS = /\b(?!(?:Business|Store|Opening|Our|Regular|Bar|Normal|Open|Taproom|Tasting|Hours|Today|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b)([A-Z][A-Za-z']+(?: [A-Z][A-Za-z']+)?) Hours\b/g;
+console.log('PLACE_HOURS', [...flat.matchAll(PLACE_HOURS)].map((m) => m[0]));
+const hs = [...flat.matchAll(/\bhours\b/gi)].map((m) => flat.slice(Math.max(0, m.index! - 40), m.index! + 110));
+console.log(hs.slice(0, 6));
+console.log('pageHours (no venue):', pageHours(html));
+console.log('pageHours (El Centro address):', pageHours(html, { address: '1239 Adams Ave' }));
+console.log('text only:', extractTextHours(text));
