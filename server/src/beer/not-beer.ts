@@ -83,6 +83,8 @@ export function isNotBeer(item: string, snippet = ''): boolean {
   if (WINE_COLOUR.test(name) || NEVER.test(name) || FREE_AT_END.test(name) || GREEK_OTHER.test(plain(name))) return true;
   if ((OTHER_DRINK.test(name) || INGREDIENTS.test(name) || WINE_EXTRA.test(name)) && !BEER_STYLE.test(name)) return true;
   if (NA_MARK.test(name) || ABV_NAME.test(name)) return true;
+  // A surcharge sentence read as an item ("we can add $3 to each item ordered" -> "Can add", $3): not a drink at all.
+  if (/^(?:we\s+)?can\s+add(?![a-z])|^add[- ]?ons?$|^extras?$/i.test(name)) return true;
   if (EVENT_OR_FEE.test(name)) return true; // even when the name says "beer" ("Annual Beer Pong Tournament")
   if ((SODA_WATER_WINE.test(name) || NOT_A_DRINK.test(name)) && !BEER_STYLE.test(name)) return true;
   if (OFFER_WORD.test(name) || ((COMMERCE.test(name) || COMMERCE_TEXT.test(snippet.slice(0, 160))) && !BEER_STYLE.test(name))) return true;
