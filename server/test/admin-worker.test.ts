@@ -724,16 +724,16 @@ describe('admin: opening hours from the job (they used to be thrown away)', () =
     expect((await j(await s.call('/admin/hours-pass'))).venues.map((v: BeerVenue) => v.id)).toEqual([a.id]);
   });
 
-  it('/admin/hours-pass hands out answered or unreachable reads that were never looked at for hours, once, and not after the ingest', async () => {
+  it('/admin/hours-pass hands out answered reads (not unreachable ones: from the PC only about 2% answer, and listing them cost D1 45,000 row reads a call) that were never looked at for hours, once, and not after the ingest', async () => {
     const s = setup();
     const a = venue(1), b = venue(2), c = venue(3), d = venue(4);
     for (const v of [a, b, c, d]) s.place(v);
     s.read(a, { needsBrowser: false });                       // answered, no hours looked for: listed
-    s.read(b, { needsBrowser: false, status: 'unreachable' }); // did not answer the Worker: listed (the PC may get in)
+    s.read(b, { needsBrowser: false, status: 'unreachable' }); // did not answer the Worker: not listed
     s.read(c, { needsBrowser: true });                         // waiting for the browser: that queue's work
     s.sqlite.prepare('INSERT OR REPLACE INTO site_reads (venue_id, tile, json, status, needs_browser, fetched_at) VALUES (?, ?, ?, ?, 0, ?)')
       .run(d.id, tileOf(d), JSON.stringify({ v: READER_VERSION, prices: [], happyHours: [], openingHours: HOURS }), 'ok', NOW - DAY); // already has hours: not listed
-    expect((await j(await s.call('/admin/hours-pass'))).venues.map((v: BeerVenue) => v.id)).toEqual([a.id, b.id]);
+    expect((await j(await s.call('/admin/hours-pass'))).venues.map((v: BeerVenue) => v.id)).toEqual([a.id]);
     expect((await j(await s.call('/admin/hours-pass'))).venues).toHaveLength(0); // claimed
     s.sqlite.prepare('DELETE FROM site_leases').run();
     await s.call('/admin/ingest', { body: ingestBody({ [a.id]: { prices: [], happyHours: [], status: 'ok' }, [b.id]: { prices: [], happyHours: [], status: 'unreachable' } }) }); // looked at: no hours found, still marked

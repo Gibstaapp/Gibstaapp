@@ -149,4 +149,4 @@ CREATE INDEX IF NOT EXISTS hours_reports_venue  ON hours_reports (venue_id, expi
 -- The PC crawler's hours re-read queue (/admin/hours-pass): an index over exactly the rows it asks for, so each call reads the waiting
 -- places only. Without it every call scanned all of site_reads (about 45,000 rows) and a night of rounds used up D1 Free's 5M daily row reads (Dec 4 2026).
 CREATE INDEX IF NOT EXISTS site_reads_hpass ON site_reads (COALESCE(json_extract(json, '$.h'), 0))
-  WHERE status IN ('ok', 'unreachable', 'refused') AND needs_browser = 0 AND json_extract(json, '$.openingHours') IS NULL;
+  WHERE status = 'ok' AND needs_browser = 0 AND json_extract(json, '$.openingHours') IS NULL;
